@@ -531,6 +531,8 @@ public sealed class F1ServerDbContext : DbContext
         modelBuilder.Entity<ChampionshipEntity>();
         modelBuilder.Entity<ChampionshipTrackEntity>();
         modelBuilder.Entity<ChampionshipPointsEntity>();
+        modelBuilder.Entity<TrackShapeEntity>();
+        modelBuilder.Entity<TrackShapePointEntity>();
 
         modelBuilder.Entity<ParticipantEntity>().Navigation(p => p.Nationality).AutoInclude();
         modelBuilder.Entity<ParticipantEntity>().Navigation(p => p.Team).AutoInclude();
@@ -584,6 +586,13 @@ public sealed class F1ServerDbContext : DbContext
                     .HasForeignKey(obj => obj.ChampionshipId)
                     .IsRequired()
                     .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<TrackShapeEntity>()
+                    .HasMany(obj => obj.Points)
+                    .WithOne(obj => obj.TrackShape)
+                    .HasForeignKey(obj => obj.TrackShapeId)
+                    .IsRequired()
+                    .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.ApplyConfiguration(new TrackSeedConfiguration());
         modelBuilder.ApplyConfiguration(new DriverSeedConfiguration());

@@ -13,22 +13,27 @@ namespace F1Server.Db.MySqlMigrations.Migrations
     [DbContext(typeof(F1ServerDbContext))]
     partial class F1ServerDbContextModelSnapshot : ModelSnapshot
     {
+        // If you encounter a merge conflict in the line below, it means you need to
+        // discard one of the migration branches and recreate its migrations on top of
+        // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+        public override string LastMigrationId => "20261128173129_Update24";
+
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "11.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.CarTelemetryEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<float>("Brake")
                         .HasColumnType("float");
@@ -132,11 +137,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.ChampionshipEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<ushort>("DbIsFinished")
                         .HasColumnType("smallint unsigned")
@@ -171,11 +176,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.ChampionshipPointsEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<int>("AdditionalPoints")
                         .HasColumnType("int");
@@ -219,11 +224,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.ChampionshipTrackEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<long>("ChampionshipId")
                         .HasColumnType("bigint");
@@ -267,11 +272,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.DriverEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<int>("DbIsHumanDriver")
                         .HasColumnType("int")
@@ -2728,11 +2733,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.FinalClassificationEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<uint>("FastestLapTime")
                         .HasColumnType("int unsigned");
@@ -2783,11 +2788,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.GameVersionEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<DateTime?>("LastUsed")
                         .HasColumnType("datetime(6)");
@@ -2818,11 +2823,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.LapEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<ushort>("CarPosition")
                         .HasColumnType("smallint unsigned");
@@ -2899,11 +2904,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.NationalityEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -3473,11 +3478,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.ParticipantEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<ushort>("ArrayIndex")
                         .HasColumnType("smallint unsigned");
@@ -3532,11 +3537,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.SessionAttributesEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<int>("BrakingAssistFirst")
                         .HasColumnType("int");
@@ -3613,11 +3618,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.SessionEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<int>("ActiveCars")
                         .HasColumnType("int");
@@ -3672,11 +3677,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.TeamEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -6136,11 +6141,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
 
             modelBuilder.Entity("F1Server.Db.Entity.Tables.TrackEntity", b =>
                 {
-                    b.Property<long>("Id")
+                    var id = b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
 
                     b.Property<uint>("LapReferenceTime")
                         .HasColumnType("int unsigned");
@@ -6544,6 +6549,82 @@ namespace F1Server.Db.MySqlMigrations.Migrations
                         });
                 });
 
+            modelBuilder.Entity("F1Server.Db.Entity.Tables.TrackShapeEntity", b =>
+                {
+                    var id = b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
+
+                    b.Property<DateTime>("CreationTimestamp")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<long>("GameVersionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<float>("PointSpacing")
+                        .HasColumnType("float");
+
+                    b.Property<int>("SampleCount")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TrackId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("TrackLength")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameVersionId");
+
+                    b.HasIndex("TrackId", "GameVersionId")
+                        .IsUnique();
+
+                    b.ToTable("TrackShapes", t =>
+                        {
+                            t.HasComment("TrackShapes table containing the track outline learned from the car positions of a game version.");
+                        });
+                });
+
+            modelBuilder.Entity("F1Server.Db.Entity.Tables.TrackShapePointEntity", b =>
+                {
+                    var id = b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(id);
+
+                    b.Property<float>("LapDistance")
+                        .HasColumnType("float");
+
+                    b.Property<int>("PointIndex")
+                        .HasColumnType("int");
+
+                    b.Property<float>("PositionX")
+                        .HasColumnType("float");
+
+                    b.Property<float>("PositionY")
+                        .HasColumnType("float");
+
+                    b.Property<float>("PositionZ")
+                        .HasColumnType("float");
+
+                    b.Property<long>("TrackShapeId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackShapeId", "PointIndex")
+                        .IsUnique();
+
+                    b.ToTable("TrackShapePoints", t =>
+                        {
+                            t.HasComment("TrackShapePoints table containing the points of a learned track outline in world coordinates.");
+                        });
+                });
+
             modelBuilder.Entity("F1Server.Db.Entity.Tables.CarTelemetryEntity", b =>
                 {
                     b.HasOne("F1Server.Db.Entity.Tables.LapEntity", "Lap")
@@ -6735,6 +6816,36 @@ namespace F1Server.Db.MySqlMigrations.Migrations
                     b.Navigation("Track");
                 });
 
+            modelBuilder.Entity("F1Server.Db.Entity.Tables.TrackShapeEntity", b =>
+                {
+                    b.HasOne("F1Server.Db.Entity.Tables.GameVersionEntity", "GameVersion")
+                        .WithMany()
+                        .HasForeignKey("GameVersionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("F1Server.Db.Entity.Tables.TrackEntity", "Track")
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("GameVersion");
+
+                    b.Navigation("Track");
+                });
+
+            modelBuilder.Entity("F1Server.Db.Entity.Tables.TrackShapePointEntity", b =>
+                {
+                    b.HasOne("F1Server.Db.Entity.Tables.TrackShapeEntity", "TrackShape")
+                        .WithMany("Points")
+                        .HasForeignKey("TrackShapeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TrackShape");
+                });
+
             modelBuilder.Entity("F1Server.Db.Entity.Tables.ChampionshipEntity", b =>
                 {
                     b.Navigation("Points");
@@ -6757,6 +6868,11 @@ namespace F1Server.Db.MySqlMigrations.Migrations
                     b.Navigation("FinalClassifications");
 
                     b.Navigation("Participants");
+                });
+
+            modelBuilder.Entity("F1Server.Db.Entity.Tables.TrackShapeEntity", b =>
+                {
+                    b.Navigation("Points");
                 });
 #pragma warning restore 612, 618
         }

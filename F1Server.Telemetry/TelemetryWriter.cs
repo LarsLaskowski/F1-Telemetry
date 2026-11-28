@@ -100,16 +100,88 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
 
     #endregion // Properties
 
-    #region ITelemetryWriter
+    #region Task methods
 
-    #region Properties
+    /// <summary>
+    /// Checks InfluxDB readiness asynchronously and updates <see cref="IsReady"/> once the check completes
+    /// </summary>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    private async Task InitializeReadinessAsync()
+    {
+        using var currentActivity = AppActivity.SrvSource.StartActivity("TelemetryWriter");
+
+        try
+        {
+            var readyTask = _influxDBClient?.ReadyAsync();
+
+            if (readyTask != null)
+            {
+                var isReady = await readyTask.ConfigureAwait(false);
+
+                IsReady = isReady.Status == Ready.StatusEnum.Ready;
+
+                currentActivity?.SetStatus(IsReady ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            currentActivity?.SetStatus(ActivityStatusCode.Error);
+            currentActivity?.AddException(ex);
+        }
+    }
+
+    /// <summary>
+    /// Writes data from the internal channel to InfluxDB asynchronously until the channel is completed or the token is cancelled
+    /// </summary>
+    /// <param name="cancellationToken">A token that can be used to signal the cancellation of the write operation</param>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    private async Task WriteToInflux(CancellationToken cancellationToken)
+    {
+        var records = new List<string>(WriteCapacity);
+
+        try
+        {
+            while (await _writeChannel.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                while (_writeChannel.Reader.TryRead(out var writeData))
+                {
+                    if (string.IsNullOrEmpty(writeData))
+                    {
+                        continue;
+                    }
+
+                    records.Add(writeData);
+
+                    // If we have reached the write capacity, write the records to InfluxDB
+                    if (records.Count == records.Capacity)
+                    {
+                        await WriteRecordsToInflux(records, cancellationToken).ConfigureAwait(false);
+
+                        records.Clear();
+                    }
+                }
+
+                // If there are any remaining records after the channel is momentarily empty, write them to InfluxDB
+                if (records.Count > 0)
+                {
+                    await WriteRecordsToInflux(records, cancellationToken).ConfigureAwait(false);
+
+                    records.Clear();
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutdown was requested, remaining records are dropped intentionally
+        }
+    }
+
+    #endregion // Task methods
+
+    #region ITelemetryWriter
 
     /// <inheritdoc/>
     public bool IsReady { get; private set; }
-
-    #endregion // Properties
-
-    #region Methods
 
     /// <inheritdoc/>
     public void WriteSessionData(ISessionRuntimeData sessionRuntimeData, ILiveDriverData liveDriverData)
@@ -289,86 +361,6 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
             currentActivity?.AddException(ex);
         }
     }
-
-    #endregion // Methods
-
-    #region Task methods
-
-    /// <summary>
-    /// Checks InfluxDB readiness asynchronously and updates <see cref="IsReady"/> once the check completes
-    /// </summary>
-    /// <returns>A task that represents the asynchronous operation</returns>
-    private async Task InitializeReadinessAsync()
-    {
-        using var currentActivity = AppActivity.SrvSource.StartActivity("TelemetryWriter");
-
-        try
-        {
-            var readyTask = _influxDBClient?.ReadyAsync();
-
-            if (readyTask != null)
-            {
-                var isReady = await readyTask.ConfigureAwait(false);
-
-                IsReady = isReady.Status == Ready.StatusEnum.Ready;
-
-                currentActivity?.SetStatus(IsReady ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
-            }
-        }
-        catch (Exception ex)
-        {
-            currentActivity?.SetStatus(ActivityStatusCode.Error);
-            currentActivity?.AddException(ex);
-        }
-    }
-
-    /// <summary>
-    /// Writes data from the internal channel to InfluxDB asynchronously until the channel is completed or the token is cancelled
-    /// </summary>
-    /// <param name="cancellationToken">A token that can be used to signal the cancellation of the write operation</param>
-    /// <returns>A task that represents the asynchronous operation</returns>
-    private async Task WriteToInflux(CancellationToken cancellationToken)
-    {
-        var records = new List<string>(WriteCapacity);
-
-        try
-        {
-            while (await _writeChannel.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                while (_writeChannel.Reader.TryRead(out var writeData))
-                {
-                    if (string.IsNullOrEmpty(writeData))
-                    {
-                        continue;
-                    }
-
-                    records.Add(writeData);
-
-                    // If we have reached the write capacity, write the records to InfluxDB
-                    if (records.Count == records.Capacity)
-                    {
-                        await WriteRecordsToInflux(records, cancellationToken).ConfigureAwait(false);
-
-                        records.Clear();
-                    }
-                }
-
-                // If there are any remaining records after the channel is momentarily empty, write them to InfluxDB
-                if (records.Count > 0)
-                {
-                    await WriteRecordsToInflux(records, cancellationToken).ConfigureAwait(false);
-
-                    records.Clear();
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Shutdown was requested, remaining records are dropped intentionally
-        }
-    }
-
-    #endregion // Task methods
 
     #endregion // ITelemetryWriter
 

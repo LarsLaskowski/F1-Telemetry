@@ -70,11 +70,39 @@ tooling workaround.
    **`ProcessorFactory.GetProcessor`** (`F1Server.Service/Processors/ProcessorFactory.cs`)
    for a `BaseProcessor` keyed by `PacketTypes` (Session, Participants, LapData,
    SessionHistory, CarStatus, CarTelemetry, FinalClassification, TimeTrial,
-   LapPositions). Processors are cached **per session** and the cache is cleared
+   LapPositions, Motion). Processors are cached **per session** and the cache is cleared
    whenever the session changes, because processor instances hold header
    information for the session they were created for and must not leak state
    across sessions.
 6. The processor persists the object through **`RepositoryFactory`** (see below).
+
+## Learned track shapes
+
+EA publishes no track maps, and the telemetry carries no track outline either, so
+the outline of every track is learned from the cars driving on it
+(`F1Server.Service/Tracks`):
+
+- The world position of a car comes from the **Motion** packet, its lap distance
+  from the **LapData** packet. Both are sent as separate packets per frame, so
+  **`TrackShapeRecorder`** pairs them by `FrameIdentifier` instead of using the
+  latest lap distance; at low packet rates the car would otherwise have moved tens
+  of meters between both packets. Only active cars on track outside the pit lane
+  contribute positions, so the pit lane never becomes part of the outline.
+- **`TrackShapeBuilder`** groups the positions of all cars by lap distance into
+  5 m segments, takes the per-coordinate median of each segment (robust against
+  spins and different racing lines), resamples the result to one point every 5 m
+  starting at the start/finish line, and smooths it with a short moving average.
+  Stretches of up to 50 m without a position are interpolated, which keeps
+  recordings with a low packet rate usable.
+- The shape is stored once the lap is covered and a car crossed the start/finish
+  line afterwards, so the last stretch of the first driven lap is recorded rather
+  than interpolated. `SessionProcessor` only creates a recorder when no shape of
+  the track exists yet, and `MotionProcessor` stores it through
+  `TrackShapeRepository`.
+- Shapes are stored **per track and game version** (`TrackShapes` with its
+  `TrackShapePoints`), because the world coordinates of a track can change
+  between game releases. Motion packets are only decoded since F1 2021, so
+  older games learn no shapes.
 
 ## Game version specifications
 

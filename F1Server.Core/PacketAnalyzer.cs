@@ -153,8 +153,8 @@ public class PacketAnalyzer
                     {
                         // Motion packets are decoded since F1 2021, older versions keep the generic packet data
                         packetData = receivedData.PacketHeader.GameVersion >= 2021
-                                     ? GetMotionData(receivedData.PacketHeader, receivedData.PacketRawData)
-                                     : new UnknownData(receivedData.PacketHeader);
+                                         ? GetMotionData(receivedData.PacketHeader, receivedData.PacketRawData)
+                                         : new UnknownData(receivedData.PacketHeader);
                     }
                     break;
 

@@ -1,3 +1,4 @@
+using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
@@ -85,6 +86,45 @@ public class TrackService
         }
 
         return trackData;
+    }
+
+    /// <summary>
+    /// Loads the learned shape of a track for a game version
+    /// </summary>
+    /// <param name="trackId">Database id of the track</param>
+    /// <param name="gameVersionId">Database id of the game version</param>
+    /// <returns>Points of the closed track outline ordered from the start/finish line, or <see langword="null"/> when no shape was learned yet</returns>
+    public async Task<List<TrackShapePointData>?> GetTrackShapeAsync(long trackId, long gameVersionId)
+    {
+        List<TrackShapePointData>? points = null;
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var shapeQuery = dbFactory.GetRepository<TrackShapeRepository>()?.GetQuery();
+
+            var shape = shapeQuery == null
+                            ? null
+                            : await shapeQuery.Include(s => s.Points)
+                                              .FirstOrDefaultAsync(s => s.TrackId == trackId && s.GameVersionId == gameVersionId)
+                                              .ConfigureAwait(false);
+
+            if (shape != null)
+            {
+                points = shape.Points
+                              .OrderBy(p => p.PointIndex)
+                              .Select(p => new TrackShapePointData
+                                           {
+                                               PointIndex = p.PointIndex,
+                                               LapDistance = p.LapDistance,
+                                               PositionX = p.PositionX,
+                                               PositionY = p.PositionY,
+                                               PositionZ = p.PositionZ
+                                           })
+                              .ToList();
+            }
+        }
+
+        return points;
     }
 
     #endregion // Methods

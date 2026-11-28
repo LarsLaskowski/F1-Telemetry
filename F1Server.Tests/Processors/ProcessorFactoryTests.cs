@@ -71,7 +71,8 @@ public class ProcessorFactoryTests
                                          (PacketType: PacketTypes.CarTelemetry, ProcessorType: typeof(CarTelemetryProcessor)),
                                          (PacketType: PacketTypes.FinalClassification, ProcessorType: typeof(FinalClassificationProcessor)),
                                          (PacketType: PacketTypes.TimeTrial, ProcessorType: typeof(TimeTrialProcessor)),
-                                         (PacketType: PacketTypes.LapPositions, ProcessorType: typeof(LapPositionsProcessor))
+                                         (PacketType: PacketTypes.LapPositions, ProcessorType: typeof(LapPositionsProcessor)),
+                                         (PacketType: PacketTypes.Motion, ProcessorType: typeof(MotionProcessor))
                                      };
 
             foreach (var expectedProcessor in expectedProcessors)
@@ -96,7 +97,7 @@ public class ProcessorFactoryTests
     {
         using (var processorFactory = new ProcessorFactory(TestData.ServiceProvider))
         {
-            var processor = processorFactory.GetProcessor(CreatePacketHeader(PacketTypes.Motion, 1, 1), CreateGameInfo());
+            var processor = processorFactory.GetProcessor(CreatePacketHeader(PacketTypes.CarDamage, 1, 1), CreateGameInfo());
 
             Assert.IsNull(processor, "A processor was created for an unsupported packet type!");
         }
