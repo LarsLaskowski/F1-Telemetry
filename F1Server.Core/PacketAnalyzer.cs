@@ -74,6 +74,11 @@ public class PacketAnalyzer
     /// </summary>
     private readonly PacketToFinalClassification _finalClassificationTransformation = new();
 
+    /// <summary>
+    /// Reusable transformation for motion packets
+    /// </summary>
+    private readonly PacketToMotionData _motionTransformation = new();
+
     #endregion // Fields
 
     #region Properties
@@ -144,8 +149,16 @@ public class PacketAnalyzer
                     }
                     break;
 
-                case PacketTypes.CarDamage:
                 case PacketTypes.Motion:
+                    {
+                        // Motion packets are decoded since F1 2021, older versions keep the generic packet data
+                        packetData = receivedData.PacketHeader.GameVersion >= 2021
+                                         ? GetMotionData(receivedData.PacketHeader, receivedData.PacketRawData)
+                                         : new UnknownData(receivedData.PacketHeader);
+                    }
+                    break;
+
+                case PacketTypes.CarDamage:
                 case PacketTypes.LobbyInfo:
                 case PacketTypes.CarSetups:
                 case PacketTypes.TyreSets:
@@ -430,6 +443,28 @@ public class PacketAnalyzer
         }
 
         return finalClassificationData;
+    }
+
+    /// <summary>
+    /// Get motion data with the world positions of all cars
+    /// </summary>
+    /// <param name="packetHeader">Packet header</param>
+    /// <param name="dataPacket">Received data packet</param>
+    /// <returns>Return motion data, depending on game version</returns>
+    public object? GetMotionData(PacketHeader packetHeader, ReadOnlySpan<byte> dataPacket)
+    {
+        object? motionData = null;
+
+        LastError = string.Empty;
+
+        if (dataPacket.Length > 0 && packetHeader is not null)
+        {
+            motionData = _motionTransformation.ExtractMotionData(packetHeader, dataPacket);
+
+            UpdateLastError(motionData, _motionTransformation);
+        }
+
+        return motionData;
     }
 
     #endregion // Methods

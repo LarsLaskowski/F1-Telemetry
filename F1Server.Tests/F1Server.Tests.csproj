@@ -25,6 +25,7 @@
     <None Remove="SampleData\F1-2021-LapData.packet" />
     <None Remove="SampleData\F1-2021-MonzaRace-Session.packet" />
     <None Remove="SampleData\F1-2021-MonzaRace-SessionFirst.packet" />
+    <None Remove="SampleData\F1-2021-Motion.packet" />
     <None Remove="SampleData\F1-2021-Participants.packet" />
     <None Remove="SampleData\F1-2021-Session.packet" />
     <None Remove="SampleData\F1-2021-SessionHistory.packet" />
@@ -38,6 +39,7 @@
     <None Remove="SampleData\F1-2022-LapData.packet" />
     <None Remove="SampleData\F1-2022-MiamiQ1-Session.packet" />
     <None Remove="SampleData\F1-2022-MiamiQ1-SessionFirst.packet" />
+    <None Remove="SampleData\F1-2022-Motion.packet" />
     <None Remove="SampleData\F1-2022-Participants.packet" />
     <None Remove="SampleData\F1-2022-Session.packet" />
     <None Remove="SampleData\F1-2022-SessionHistory.packet" />
@@ -51,6 +53,7 @@
     <None Remove="SampleData\F1-2023-JeddahQ3-Session.packet" />
     <None Remove="SampleData\F1-2023-JeddahQ3-SessionFirst.packet" />
     <None Remove="SampleData\F1-2023-LapData.packet" />
+    <None Remove="SampleData\F1-2023-Motion.packet" />
     <None Remove="SampleData\F1-2023-Participants.packet" />
     <None Remove="SampleData\F1-2023-Session.packet" />
     <None Remove="SampleData\F1-2023-SessionHistory.packet" />
@@ -63,6 +66,7 @@
     <None Remove="SampleData\F1-2024-FinalClassification.packet" />
     <None Remove="SampleData\F1-2024-HeaderCheck.packet" />
     <None Remove="SampleData\F1-2024-LapData.packet" />
+    <None Remove="SampleData\F1-2024-Motion.packet" />
     <None Remove="SampleData\F1-2024-Participants.packet" />
     <None Remove="SampleData\F1-2024-Session.packet" />
     <None Remove="SampleData\F1-2024-SessionHistory.packet" />
@@ -82,6 +86,7 @@
     <None Remove="SampleData\F1-2025-MelbourneRace-Event-SessionStart.packet" />
     <None Remove="SampleData\F1-2025-MelbourneRace-Session.packet" />
     <None Remove="SampleData\F1-2025-MelbourneRace-SessionFirst.packet" />
+    <None Remove="SampleData\F1-2025-Motion.packet" />
     <None Remove="SampleData\F1-2025-Participants.packet" />
     <None Remove="SampleData\F1-2025-Session.packet" />
     <None Remove="SampleData\F1-2025-SessionHistory.packet" />
@@ -97,6 +102,7 @@
     <None Remove="SampleData\F1-2026-MelbourneQ3-SessionFirst.packet" />
     <None Remove="SampleData\F1-2026-MelbourneRace-Event-SessionStart.packet" />
     <None Remove="SampleData\F1-2026-MelbourneRace-SessionFirst.packet" />
+    <None Remove="SampleData\F1-2026-Motion.packet" />
     <None Remove="SampleData\F1-2026-Participants.packet" />
     <None Remove="SampleData\F1-2026-Session.packet" />
     <None Remove="SampleData\F1-2026-SessionHistory.packet" />
@@ -104,6 +110,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="SampleData\F1-2021-Motion.packet">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="SampleData\F1-2022-CarTelemetry.packet">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -201,6 +210,9 @@
     <Content Include="SampleData\F1-2022-LapData.packet">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="SampleData\F1-2022-Motion.packet">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="SampleData\F1-2022-Participants.packet">
        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -246,6 +258,9 @@
     <Content Include="SampleData\F1-2023-LapData.packet">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="SampleData\F1-2023-Motion.packet">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="SampleData\F1-2023-Participants.packet">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -283,6 +298,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="SampleData\F1-2024-LapData.packet">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="SampleData\F1-2024-Motion.packet">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="SampleData\F1-2024-Participants.packet">
@@ -342,6 +360,9 @@
     <Content Include="SampleData\F1-2025-MelbourneRace-SessionFirst.packet">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="SampleData\F1-2025-Motion.packet">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="SampleData\F1-2025-Participants.packet">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -385,6 +406,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="SampleData\F1-2026-MelbourneRace-SessionFirst.packet">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="SampleData\F1-2026-Motion.packet">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="SampleData\F1-2026-Participants.packet">
