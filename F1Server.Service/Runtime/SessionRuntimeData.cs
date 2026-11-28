@@ -50,6 +50,16 @@ public class SessionRuntimeData : ISessionRuntimeData
     public bool IsTrackShapeChecked { get; set; }
 
     /// <summary>
+    /// Database id of the track of this session, 0 if the track is not known
+    /// </summary>
+    public long TrackDbId { get; set; }
+
+    /// <summary>
+    /// Session time in seconds of the last published snapshot of the live positions, <see langword="null"/> if none was published yet
+    /// </summary>
+    public float? LastLivePositionsSessionTime { get; set; }
+
+    /// <summary>
     /// Number of players (human or ai controlled) in this session
     /// </summary>
     public ushort Players

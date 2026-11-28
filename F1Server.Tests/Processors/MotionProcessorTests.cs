@@ -8,6 +8,8 @@ using F1Server.Service.Runtime;
 using F1Server.Service.Tracks;
 using F1Server.Tests.Data;
 
+using Microsoft.Extensions.DependencyInjection;
+
 namespace F1Server.Tests.Processors;
 
 /// <summary>
@@ -152,9 +154,114 @@ public class MotionProcessorTests
         }
     }
 
+    /// <summary>
+    /// Creates a service provider with its own application data, so the published live positions of a test are not
+    /// overwritten by other tests
+    /// </summary>
+    /// <param name="appData">Application data of the service provider</param>
+    /// <returns>Service provider</returns>
+    private static ServiceProvider CreateServiceProvider(F1ServerApplicationData appData)
+    {
+        var services = new ServiceCollection();
+
+        services.AddSingleton(appData);
+
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>
+    /// Sends the motion packets of one second at 60 Hz and counts the published snapshots of the live positions
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    /// <param name="sessionRuntimeData">Session runtime data</param>
+    /// <param name="appData">Application data receiving the snapshots</param>
+    /// <returns>Number of published snapshots</returns>
+    private static int SendOneSecondOfMotionPackets(int gameVersion, SessionRuntimeData sessionRuntimeData, F1ServerApplicationData appData)
+    {
+        using (var serviceProvider = CreateServiceProvider(appData))
+        {
+            var processor = new MotionProcessor(serviceProvider, CreatePacketHeader(gameVersion, PacketTypes.Motion, 0), CreateGameInfo(gameVersion));
+            var snapshots = new HashSet<LivePositionsData>(ReferenceEqualityComparer.Instance);
+
+            foreach (var frame in Enumerable.Range(1, 60))
+            {
+                var motionPacket = CreateMotionPacket(gameVersion, (uint)frame, frame * 10f);
+
+                motionPacket.PacketHeader.SessionTime = 300f + (frame / 60f);
+
+                Assert.IsTrue(processor.Process(motionPacket, sessionRuntimeData), $"F1 {gameVersion}: Motion packet was not processed!");
+
+                if (appData.LivePositions is not null)
+                {
+                    snapshots.Add(appData.LivePositions);
+                }
+            }
+
+            return snapshots.Count;
+        }
+    }
+
     #endregion // Static methods
 
     #region Methods
+
+    /// <summary>
+    /// Verifies that the motion packets of a valid session are published as live positions about 10 times per second
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    [TestMethod]
+    [DataRow(2021)]
+    [DataRow(2022)]
+    [DataRow(2023)]
+    [DataRow(2024)]
+    [DataRow(2025)]
+    [DataRow(2026)]
+    public void MotionProcessorProcessValidSessionPublishesLivePositions(int gameVersion)
+    {
+        var appData = new F1ServerApplicationData();
+        var sessionRuntimeData = CreateSessionRuntimeData(gameVersion, 940400);
+
+        sessionRuntimeData.TrackShapeRecorder = null;
+        sessionRuntimeData.TrackDbId = 940400;
+        sessionRuntimeData.Participants[0] = new ParticipantRuntimeData(sessionRuntimeData)
+                                             {
+                                                 ArrayIndex = 0,
+                                                 DriverName = "Test Driver",
+                                                 TeamName = "Test Team"
+                                             };
+
+        var snapshots = SendOneSecondOfMotionPackets(gameVersion, sessionRuntimeData, appData);
+
+        Assert.AreEqual(10, snapshots, $"F1 {gameVersion}: One second at 60 Hz must be published 10 times!");
+        Assert.IsNotNull(appData.LivePositions, $"F1 {gameVersion}: The latest snapshot must be available!");
+        Assert.AreEqual(SessionDbId, appData.LivePositions.SessionDbId, $"F1 {gameVersion}: The snapshot must belong to the session!");
+        Assert.AreEqual(940400L, appData.LivePositions.TrackDbId, $"F1 {gameVersion}: The snapshot must name the track!");
+        Assert.AreEqual(GameVersionDbId, appData.LivePositions.GameVersionDbId, $"F1 {gameVersion}: The snapshot must name the game version!");
+        Assert.HasCount(1, appData.LivePositions.Cars, $"F1 {gameVersion}: The participant must be sent!");
+        Assert.AreEqual("Test Driver", appData.LivePositions.Cars[0].DriverName, $"F1 {gameVersion}: The driver must be named!");
+        Assert.AreEqual("Test Team", appData.LivePositions.Cars[0].TeamName, $"F1 {gameVersion}: The team must be named!");
+    }
+
+    /// <summary>
+    /// Verifies that the motion packets of a session that is not recorded are not published
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    [TestMethod]
+    [DataRow(2021)]
+    [DataRow(2026)]
+    public void MotionProcessorProcessInvalidSessionPublishesNoLivePositions(int gameVersion)
+    {
+        var appData = new F1ServerApplicationData();
+        var sessionRuntimeData = CreateSessionRuntimeData(gameVersion, 940500);
+
+        sessionRuntimeData.TrackShapeRecorder = null;
+        sessionRuntimeData.IsRecordable = false;
+
+        var snapshots = SendOneSecondOfMotionPackets(gameVersion, sessionRuntimeData, appData);
+
+        Assert.AreEqual(0, snapshots, $"F1 {gameVersion}: A session that is not recorded must not be published!");
+        Assert.IsNull(appData.LivePositions, $"F1 {gameVersion}: No snapshot must be available!");
+    }
 
     /// <summary>
     /// Verifies that one driven lap of motion and lap data packets is learned and stored as track shape

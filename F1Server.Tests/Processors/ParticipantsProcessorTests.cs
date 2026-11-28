@@ -2,7 +2,9 @@ using F1Server.Core;
 using F1Server.Core.Data;
 using F1Server.Core.Enumerations;
 using F1Server.Core.PacketData;
+using F1Server.Data;
 using F1Server.Service.Processors;
+using F1Server.Service.Runtime;
 using F1Server.Tests.Data;
 
 namespace F1Server.Tests.Processors;
@@ -105,6 +107,47 @@ public class ParticipantsProcessorTests
 
             Assert.IsNotNull(participantData.LiveData, $"Live driver data is not cached for participant {participantData.ParticipantDbId}!");
             Assert.AreSame(driverListEntry, participantData.LiveData, $"Cached live driver data is not the list entry for participant {participantData.ParticipantDbId}!");
+        }
+    }
+
+    /// <summary>
+    /// Method to test that the first participants packet of a session already stores the filled runtime data of every
+    /// participant in the session, the live positions need driver and team from the first packet on
+    /// </summary>
+    [TestMethod]
+    public void ProcessParticipantsPacketFirstPacketStoresFilledRuntimeData()
+    {
+        const long sessionDbId = 480500;
+
+        var packetHeader = _packetData.PacketHeader;
+        var sessionRuntimeData = new SessionRuntimeData(TestData.LiveSessionGameVersion, (ulong)sessionDbId, SessionType.Race)
+                                 {
+                                     IsRecordable = true,
+                                     SessionDbId = sessionDbId,
+                                     CurrentSession = new LiveSessionData
+                                                      {
+                                                          DbId = sessionDbId,
+                                                          SessionGameId = (ulong)sessionDbId,
+                                                          SessionType = SessionType.Race
+                                                      }
+                                 };
+
+        Assert.IsNotNull(packetHeader, $"Packet header variable ({TestData.LiveSessionGameVersion}) is null!");
+
+        var participantsProcessor = TestData.LiveSessionProcessor.GetProcessor(packetHeader);
+
+        Assert.IsNotNull(participantsProcessor, $"No participants processor ({TestData.LiveSessionGameVersion}) created!");
+
+        var isProcessed = participantsProcessor.Process(_participantsData, sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, $"Participants packet ({TestData.LiveSessionGameVersion}) not correctly processed!");
+        Assert.IsNotEmpty(sessionRuntimeData.Participants, $"No participants created ({TestData.LiveSessionGameVersion})!");
+
+        foreach (var participantData in sessionRuntimeData.Participants.Values)
+        {
+            Assert.IsFalse(string.IsNullOrEmpty(participantData.DriverName), $"The driver of car {participantData.ArrayIndex} must be known after the first packet!");
+            Assert.IsGreaterThan(0L, participantData.ParticipantDbId, $"The participant of car {participantData.ArrayIndex} must be stored after the first packet!");
+            Assert.IsNotNull(participantData.LiveData, $"The live data of car {participantData.ArrayIndex} must exist after the first packet!");
         }
     }
 

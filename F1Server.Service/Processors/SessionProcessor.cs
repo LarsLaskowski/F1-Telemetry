@@ -512,17 +512,15 @@ internal class SessionProcessor : BaseProcessor
     }
 
     /// <summary>
-    /// Creates the track shape recorder of the session once the track is known, if no shape of this track was learned
-    /// for the current game version yet. Motion packets are only decoded since F1 2021
+    /// Remembers the track of the session and creates the track shape recorder once the track is known, if no shape
+    /// of this track was learned for the current game version yet. Motion packets are only decoded since F1 2021
     /// </summary>
     /// <param name="sessionRuntimeData">Session runtime data</param>
     /// <param name="sessionData">Session data from received packet</param>
     /// <param name="dbFactory">Database factory, created on first access</param>
     private void PrepareTrackShapeRecorder(SessionRuntimeData sessionRuntimeData, ISessionDataBase sessionData, ref RepositoryFactory? dbFactory)
     {
-        if (sessionRuntimeData.IsTrackShapeChecked
-            || sessionRuntimeData.GameVersion < 2021
-            || sessionData.TrackLength <= 0)
+        if (sessionRuntimeData.IsTrackShapeChecked)
         {
             return;
         }
@@ -530,6 +528,15 @@ internal class SessionProcessor : BaseProcessor
         var currentTrack = TrackRepositoryCache.GetByTrackNumber(sessionData.TrackId);
 
         if (currentTrack == null)
+        {
+            return;
+        }
+
+        // The live positions refer to the track, so the clients can load its learned shape
+        sessionRuntimeData.TrackDbId = currentTrack.Id;
+
+        if (sessionRuntimeData.GameVersion < 2021
+            || sessionData.TrackLength <= 0)
         {
             return;
         }

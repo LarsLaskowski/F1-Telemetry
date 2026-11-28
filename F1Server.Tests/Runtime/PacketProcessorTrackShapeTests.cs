@@ -12,6 +12,9 @@ using F1Server.Service.Cache;
 using F1Server.Service.Runtime;
 using F1Server.Service.Tracks;
 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace F1Server.Tests.Runtime;
@@ -21,22 +24,101 @@ namespace F1Server.Tests.Runtime;
 /// and verifies the learned track shape against the recorded car positions. The recordings contain the session,
 /// participants, motion and lap data packets of a real session in the order they were received. To keep the sample
 /// data small the frames are thinned to 2 - 3 Hz, which also covers recordings with a low packet rate, and every
-/// recording ends shortly after the track shape was learned
+/// recording ends shortly after the track shape was learned. The live positions published at the end of the
+/// recording are verified against the learned shape as well, the drivers and teams of the production seed data are
+/// added to the test database for this, so every car is known with driver and team like on a real server
 /// </summary>
 [TestClass]
 public class PacketProcessorTrackShapeTests
 {
+    #region Fields
+
+    /// <summary>
+    /// Guards the one-time addition of the seeded drivers and teams
+    /// </summary>
+    private static readonly Lock _seedLock = new();
+
+    /// <summary>
+    /// Were the seeded drivers and teams already added to the test database?
+    /// </summary>
+    private static bool _isSeedDataAdded;
+
+    #endregion // Fields
+
     #region Static methods
+
+    /// <summary>
+    /// Adds the drivers and teams of the production seed data that are missing in the test database, the in-memory
+    /// database does not apply the seed data
+    /// </summary>
+    private static void AddSeedDriversAndTeams()
+    {
+        lock (_seedLock)
+        {
+            if (_isSeedDataAdded)
+            {
+                return;
+            }
+
+            IModel model;
+
+            using (var dbContext = new F1ServerDbContext())
+            {
+                model = dbContext.GetService<IDesignTimeModel>().Model;
+            }
+
+            using (var dbFactory = RepositoryFactory.CreateInstance())
+            {
+                var driverRepository = dbFactory.GetRepository<DriverRepository>();
+                var teamRepository = dbFactory.GetRepository<TeamRepository>();
+
+                foreach (var driver in model.FindEntityType(typeof(DriverEntity))!.GetSeedData())
+                {
+                    var driverGameId = (int)driver[nameof(DriverEntity.DriverGameId)]!;
+
+                    if (DriverRepositoryCache.GetByGameId(driverGameId) is null)
+                    {
+                        driverRepository?.Add(new DriverEntity
+                                              {
+                                                  DriverGameId = driverGameId,
+                                                  Name = (string)driver[nameof(DriverEntity.Name)]!,
+                                                  DbIsHumanDriver = (int)driver[nameof(DriverEntity.DbIsHumanDriver)]!
+                                              });
+                    }
+                }
+
+                foreach (var team in model.FindEntityType(typeof(TeamEntity))!.GetSeedData())
+                {
+                    var teamGameId = (int)team[nameof(TeamEntity.TeamGameId)]!;
+
+                    if (TeamRepositoryCache.GetByGameId(teamGameId) is null)
+                    {
+                        teamRepository?.Add(new TeamEntity
+                                            {
+                                                TeamGameId = teamGameId,
+                                                Name = (string)team[nameof(TeamEntity.Name)]!
+                                            });
+                    }
+                }
+            }
+
+            DriverRepositoryCache.Clear();
+            TeamRepositoryCache.Clear();
+
+            _isSeedDataAdded = true;
+        }
+    }
 
     /// <summary>
     /// Creates a packet processor with its own application data
     /// </summary>
+    /// <param name="appData">Application data of the packet processor</param>
     /// <returns>Packet processor</returns>
-    private static PacketProcessor CreatePacketProcessor()
+    private static PacketProcessor CreatePacketProcessor(F1ServerApplicationData appData)
     {
         var services = new ServiceCollection();
 
-        services.AddSingleton(new F1ServerApplicationData());
+        services.AddSingleton(appData);
         services.AddSingleton(new PacketAnalyzer());
 
         return new PacketProcessor(services.BuildServiceProvider(), true);
@@ -178,6 +260,36 @@ public class PacketProcessorTrackShapeTests
         return Math.Sqrt(Math.Pow(next.PositionX - current.PositionX, 2) + Math.Pow(next.PositionZ - current.PositionZ, 2));
     }
 
+    /// <summary>
+    /// Verifies the live positions published at the end of the recording: every car carries driver and team, the
+    /// snapshot names the track and game version of the learned shape and the cars on the track lie on its outline
+    /// </summary>
+    /// <param name="fileName">Name of the recording</param>
+    /// <param name="livePositions">Latest snapshot of the live positions</param>
+    /// <param name="points">Points of the learned shape</param>
+    /// <param name="trackDbId">Database id of the track</param>
+    /// <param name="gameVersionDbId">Database id of the game version</param>
+    private static void VerifyLivePositions(string fileName, LivePositionsData? livePositions, List<TrackShapePointData> points, long trackDbId, long gameVersionDbId)
+    {
+        Assert.IsNotNull(livePositions, $"{fileName}: The live positions must be published!");
+        Assert.AreEqual(trackDbId, livePositions.TrackDbId, $"{fileName}: The live positions must name the track of the shape!");
+        Assert.AreEqual(gameVersionDbId, livePositions.GameVersionDbId, $"{fileName}: The live positions must name the game version of the shape!");
+        Assert.IsGreaterThanOrEqualTo(10, livePositions.Cars.Count, $"{fileName}: The live positions must contain every car of the session!");
+        Assert.IsTrue(livePositions.Cars.All(car => string.IsNullOrWhiteSpace(car.DriverName) == false), $"{fileName}: Every car must carry the name of the driver!");
+        Assert.IsTrue(livePositions.Cars.All(car => string.IsNullOrWhiteSpace(car.TeamName) == false), $"{fileName}: Every car must carry the name of the team!");
+
+        var onTrackDistances = livePositions.Cars
+                                            .Where(car => car.DriverStatus is DriverStatus.FlyingLap or DriverStatus.OnTrack)
+                                            .Select(car => GetDistanceToShape(points, (car.PositionX, car.PositionZ)))
+                                            .Order()
+                                            .ToList();
+
+        Console.WriteLine($"{fileName}: live cars {livePositions.Cars.Count}, on track {onTrackDistances.Count}, distances {string.Join(", ", onTrackDistances.Select(distance => distance.ToString("F1")))}");
+
+        Assert.IsNotEmpty(onTrackDistances, $"{fileName}: At least one car must be on the track at the end of the recording!");
+        Assert.IsLessThan(10d, onTrackDistances[^1], $"{fileName}: The live positions of all cars on the track must lie on the outline!");
+    }
+
     #endregion // Static methods
 
     #region Methods
@@ -196,14 +308,18 @@ public class PacketProcessorTrackShapeTests
     [DataRow("F1-2024-Suzuka-Qualifying3.packets.gz", 13, 5817)]
     [DataRow("F1-2025-Shanghai-Qualifying3.packets.gz", 2, 5441)]
     [DataRow("F1-2026-Melbourne-Practice1.packets.gz", 0, 5276)]
-    public async Task PacketProcessorReplayRecordedSessionLearnsTrackShapeAsync(string fileName, int trackId, int trackLength)
+    public async Task PacketProcessorReplayRecordedSessionLearnsTrackShapeAndPublishesLivePositionsAsync(string fileName, int trackId, int trackLength)
     {
+        AddSeedDriversAndTeams();
+
         var packets = ReadRecording(fileName);
         var track = GetOrAddTrack(trackId);
 
+        var appData = new F1ServerApplicationData();
+
         long gameVersionDbId;
 
-        using (var packetProcessor = CreatePacketProcessor())
+        using (var packetProcessor = CreatePacketProcessor(appData))
         {
             foreach (var packet in packets)
             {
@@ -228,6 +344,8 @@ public class PacketProcessorTrackShapeTests
         Assert.AreEqual(trackLength, pointDistances.Sum(), trackLength * 0.03, $"{fileName}: The length of the outline must match the track length!");
         Assert.IsLessThan(10d, pointDistances[^1], $"{fileName}: The outline must be closed at the start/finish line!");
         Assert.IsLessThan(10d, positionDistances[(int)(positionDistances.Count * 0.95)], $"{fileName}: The recorded positions must lie on the outline!");
+
+        VerifyLivePositions(fileName, appData.LivePositions, points, track.Id, gameVersionDbId);
     }
 
     #endregion // Methods

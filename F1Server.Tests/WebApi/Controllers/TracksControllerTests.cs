@@ -1,4 +1,6 @@
+using F1Server.Data;
 using F1Server.Data.ViewData;
+using F1Server.Db.Entity;
 using F1Server.Service.Tracks;
 using F1Server.WebApi.Controllers;
 
@@ -119,6 +121,53 @@ public class TracksControllerTests
         var result = await controller.GetTrack(771999999L).ConfigureAwait(false);
 
         Assert.IsNull((result as OkObjectResult)?.Value, "An unknown track must not return track data!");
+    }
+
+    /// <summary>
+    /// Verifies that the learned shape of a track is returned for its game version
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    public async Task TracksControllerGetTrackShapeReturnsPoints()
+    {
+        const long trackDbId = 771900001;
+        const long gameVersionDbId = 771900002;
+        const int trackLength = 500;
+
+        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
+
+        foreach (var lapDistance in Enumerable.Range(0, trackLength))
+        {
+            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, lapDistance, 0f, 0f));
+        }
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, recorder, gameVersionDbId), "The test shape must be stored!");
+        }
+
+        var controller = CreateController();
+
+        var result = await controller.GetTrackShape(trackDbId, gameVersionDbId).ConfigureAwait(false);
+
+        var points = (result as OkObjectResult)?.Value as List<TrackShapePointData>;
+
+        Assert.IsNotNull(points, "The learned shape should be returned!");
+        Assert.HasCount(trackLength / 5, points, "Every point of the shape should be returned!");
+    }
+
+    /// <summary>
+    /// Verifies that a track without learned shape is answered with not found
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    public async Task TracksControllerGetTrackShapeUnknownTrackReturnsNotFound()
+    {
+        var controller = CreateController();
+
+        var result = await controller.GetTrackShape(771999998L, 771999997L).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<NotFoundResult>(result, "A track without learned shape must be answered with not found!");
     }
 
     #endregion // Methods

@@ -517,6 +517,7 @@ internal class PacketProcessor : IDisposable
 
             _appData.IsLiveSession = false;
             _appData.IsActiveSession = false;
+            _appData.LivePositions = null;
 
             using var currentActivity = AppActivity.SrvSource.StartActivity("SessionEnd");
 
@@ -730,6 +731,7 @@ internal class PacketProcessor : IDisposable
             {
                 _appData.LiveSessionId = 0;
                 _appData.IsLiveSession = false;
+                _appData.LivePositions = null;
             }
         }
     }
@@ -761,6 +763,7 @@ internal class PacketProcessor : IDisposable
                 _appData.IsLiveSession = true;
                 _appData.LiveSessionId = 0;
                 _appData.IsActiveSession = true;
+                _appData.LivePositions = null;
             }
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);
