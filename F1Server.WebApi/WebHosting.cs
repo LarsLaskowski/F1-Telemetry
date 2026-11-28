@@ -215,14 +215,8 @@ public class WebHosting : IWebHosting
 
     #region IWebHosting
 
-    #region Properties
-
     /// <inheritdoc/>
     public bool IsRunning { get; private set; }
-
-    #endregion // Properties
-
-    #region Methods
 
     /// <inheritdoc/>
     public void StartWebHosting(IServiceProvider serviceProvider)
@@ -335,8 +329,6 @@ public class WebHosting : IWebHosting
 
         return IsRunning;
     }
-
-    #endregion // Methods
 
     #endregion // IWebHosting
 

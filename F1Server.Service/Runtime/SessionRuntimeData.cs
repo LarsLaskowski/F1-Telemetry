@@ -5,6 +5,7 @@ using F1Server.Core.Interfaces;
 using F1Server.Data;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
+using F1Server.Service.Tracks;
 
 namespace F1Server.Service.Runtime;
 
@@ -37,6 +38,16 @@ public class SessionRuntimeData : ISessionRuntimeData
     /// Session information
     /// </summary>
     public LiveSessionData CurrentSession { get; set; }
+
+    /// <summary>
+    /// Recorder learning the track shape, <see langword="null"/> if the shape of the track is already known or the track is not known yet
+    /// </summary>
+    public TrackShapeRecorder? TrackShapeRecorder { get; set; }
+
+    /// <summary>
+    /// Was already checked whether the track shape of this session has to be recorded?
+    /// </summary>
+    public bool IsTrackShapeChecked { get; set; }
 
     /// <summary>
     /// Number of players (human or ai controlled) in this session

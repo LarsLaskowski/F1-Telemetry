@@ -667,6 +667,11 @@ internal class LapDataProcessor : BaseProcessor
         {
             try
             {
+                if (lapDataPacket.PacketData != null)
+                {
+                    sessionRuntimeData.TrackShapeRecorder?.AddLapData(lapDataPacket.PacketHeader.FrameIdentifier, lapDataPacket.PacketData);
+                }
+
                 if (sessionRuntimeData.HasParticipants && sessionRuntimeData.CurrentSession != null)
                 {
                     var carsOnTrack = ProcessLaps(sessionRuntimeData, lapDataPacket);

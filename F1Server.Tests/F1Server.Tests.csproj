@@ -110,6 +110,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="SampleData\TrackShape\*.packets.gz">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="SampleData\F1-2021-Motion.packet">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

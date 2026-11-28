@@ -75,6 +75,7 @@ public sealed class ProcessorFactory : IDisposable
                             PacketTypes.FinalClassification => GetOrCreateProcessor(() => new FinalClassificationProcessor(_serviceProvider, packetHeader, gameInfo)),
                             PacketTypes.TimeTrial => GetOrCreateProcessor(() => new TimeTrialProcessor(_serviceProvider, packetHeader, gameInfo)),
                             PacketTypes.LapPositions => GetOrCreateProcessor(() => new LapPositionsProcessor(_serviceProvider, packetHeader, gameInfo)),
+                            PacketTypes.Motion => GetOrCreateProcessor(() => new MotionProcessor(_serviceProvider, packetHeader, gameInfo)),
                             _ => null
                         };
 

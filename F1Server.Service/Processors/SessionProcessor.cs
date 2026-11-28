@@ -11,6 +11,7 @@ using F1Server.Db.Entity.Repositories;
 using F1Server.Db.Entity.Tables;
 using F1Server.Service.Cache;
 using F1Server.Service.Runtime;
+using F1Server.Service.Tracks;
 
 using Microsoft.Extensions.Logging;
 
@@ -510,6 +511,39 @@ internal class SessionProcessor : BaseProcessor
         }
     }
 
+    /// <summary>
+    /// Creates the track shape recorder of the session once the track is known, if no shape of this track was learned
+    /// for the current game version yet. Motion packets are only decoded since F1 2021
+    /// </summary>
+    /// <param name="sessionRuntimeData">Session runtime data</param>
+    /// <param name="sessionData">Session data from received packet</param>
+    /// <param name="dbFactory">Database factory, created on first access</param>
+    private void PrepareTrackShapeRecorder(SessionRuntimeData sessionRuntimeData, ISessionDataBase sessionData, ref RepositoryFactory? dbFactory)
+    {
+        if (sessionRuntimeData.IsTrackShapeChecked
+            || sessionRuntimeData.GameVersion < 2021
+            || sessionData.TrackLength <= 0)
+        {
+            return;
+        }
+
+        var currentTrack = TrackRepositoryCache.GetByTrackNumber(sessionData.TrackId);
+
+        if (currentTrack == null)
+        {
+            return;
+        }
+
+        sessionRuntimeData.IsTrackShapeChecked = true;
+
+        dbFactory ??= RepositoryFactory.CreateInstance();
+
+        if (TrackShapeStorage.ExistsShape(dbFactory, currentTrack.Id, GameInfo.DbId) == false)
+        {
+            sessionRuntimeData.TrackShapeRecorder = new TrackShapeRecorder(currentTrack.Id, sessionData.TrackLength);
+        }
+    }
+
     #endregion // Private methods
 
     #region BaseProcessor
@@ -555,6 +589,8 @@ internal class SessionProcessor : BaseProcessor
                 {
                     UpdateSession(sessionRuntimeData, sessionData.PacketData, ref dbFactory, dbSessionData);
                 }
+
+                PrepareTrackShapeRecorder(sessionRuntimeData, sessionData.PacketData, ref dbFactory);
 
                 currentActivity?.AddTag("f1.session_id", dbSessionData?.SessionId ?? 0);
                 currentActivity?.AddTag("f1.session_db_id", dbSessionData?.Id ?? 0);
