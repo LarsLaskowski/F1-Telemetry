@@ -5,7 +5,7 @@ namespace F1Server.Core.Packets.Data;
 /// <summary>
 /// Motion data - F1 2021
 /// </summary>
-public class Motion2021 : IMotion2021
+public class Motion2021 : MotionBase, IMotion2021
 {
     #region Constructors
 
@@ -13,23 +13,21 @@ public class Motion2021 : IMotion2021
     /// Constructor
     /// </summary>
     public Motion2021()
+        : base(22, () => new CarMotionData2021())
     {
-        CarMotionData = new CarMotionData2021[22];
+    }
 
-        for (var carIndex = 0; carIndex < CarMotionData.Length; ++carIndex)
-        {
-            CarMotionData[carIndex] = new CarMotionData2021();
-        }
+    /// <summary>
+    /// Constructor for the motion data of later game versions, which reuse this layout
+    /// </summary>
+    /// <param name="carCount">Number of cars of the game version</param>
+    /// <param name="createCarMotionData">Creates the motion data of a single car of the game version</param>
+    protected Motion2021(int carCount, Func<ICarMotionDataBase> createCarMotionData)
+        : base(carCount, createCarMotionData)
+    {
     }
 
     #endregion // Constructors
-
-    #region IMotionBase
-
-    /// <inheritdoc/>
-    public ICarMotionDataBase[] CarMotionData { get; }
-
-    #endregion // IMotionBase
 
     #region IMotion2021
 
