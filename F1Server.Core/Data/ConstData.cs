@@ -28,6 +28,11 @@ public static class ConstData
     /// </summary>
     public const int SlowPacketProcessingThresholdMs = 10;
 
+    /// <summary>
+    /// Divisor to convert 16-bit signed normalised vector values into floats between -1.0 and 1.0
+    /// </summary>
+    public const float NormalisedVectorDivisor = 32767.0f;
+
     #endregion // Global consts
 
     #region Consts F1 2019
@@ -205,6 +210,11 @@ public static class ConstData
     /// </summary>
     public const int F12021FinalClassificationSize = 815;
 
+    /// <summary>
+    /// Size of one motion packet without the packet header
+    /// </summary>
+    public const int F12021MotionSize = 1440;
+
     #endregion // Consts F1 2021
 
     #region Consts F1 2022
@@ -279,6 +289,11 @@ public static class ConstData
     /// </summary>
     public const int F12022FinalClassificationSize = 991;
 
+    /// <summary>
+    /// Size of one motion packet without the packet header
+    /// </summary>
+    public const int F12022MotionSize = 1440;
+
     #endregion // Consts F1 2022
 
     #region Consts F1 2023
@@ -352,6 +367,11 @@ public static class ConstData
     /// Size of one complete final classification packet
     /// </summary>
     public const int F12023FinalClassificationSize = 991;
+
+    /// <summary>
+    /// Size of one motion packet without the packet header
+    /// </summary>
+    public const int F12023MotionSize = 1320;
 
     #endregion // Consts F1 2023
 
@@ -431,6 +451,11 @@ public static class ConstData
     /// Size of one time trial packet (three data sets)
     /// </summary>
     public const int F12024TimeTrialSize = 72;
+
+    /// <summary>
+    /// Size of one motion packet without the packet header
+    /// </summary>
+    public const int F12024MotionSize = 1320;
 
     #endregion // Consts F1 2024
 
@@ -530,6 +555,11 @@ public static class ConstData
     /// Size of one time trial packet (three data sets)
     /// </summary>
     public const int F12025TimeTrialSize = 72;
+
+    /// <summary>
+    /// Size of one motion packet without the packet header
+    /// </summary>
+    public const int F12025MotionSize = 1320;
 
     #endregion // Consts F1 2025
 
@@ -639,6 +669,16 @@ public static class ConstData
     /// Size of one time trial packet (three data sets of 25 bytes, the team id is a uint16 since F1 2026)
     /// </summary>
     public const int F12026TimeTrialSize = 75;
+
+    /// <summary>
+    /// Size of one motion packet without the packet header
+    /// </summary>
+    public const int F12026MotionSize = 1296;
+
+    /// <summary>
+    /// Divisor to convert the quantised G-force values of the motion packet into G
+    /// </summary>
+    public const float F12026GForceDivisor = 1000.0f;
 
     #endregion // Consts F1 2026
 
