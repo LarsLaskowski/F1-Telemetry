@@ -21,6 +21,9 @@ export class LiveSessionComponent implements OnInit, OnDestroy
 {
   public liveSession!: LiveSessionViewData;
   public timeTable: DriverViewData[] = [];
+
+  // Car index of the driver whose row of the time table is hovered, the track map highlights this driver
+  public highlightedCar: number | null = null;
   private readonly http!: HttpClient;
   private readonly serviceUrl!: string;
   private readonly onLiveSessionDataUpdated = (liveSessionApiData: SessionLiveViewApiData) => { this.handleLiveSessionDataUpdated(liveSessionApiData); };
@@ -53,6 +56,12 @@ export class LiveSessionComponent implements OnInit, OnDestroy
   ngOnDestroy()
   {
     this.liveSessionService.removeLiveSessionDataListener(this.onLiveSessionDataUpdated);
+  }
+
+  // Highlight a driver on the track map, null ends the highlight
+  public highlightDriver(arrayIndex: number | null): void
+  {
+    this.highlightedCar = arrayIndex;
   }
 
   // Recompute the time table and the fastest-time highlight classes from the current live session state

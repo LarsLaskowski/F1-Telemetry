@@ -26,3 +26,23 @@
   display: table-cell;
   font-weight: bold;
 }
+
+.track-shape {
+  width: 204px;
+  height: 120px;
+}
+
+.track-shape-outline {
+  fill: none;
+  stroke: #000000;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.track-shape-start-finish {
+  fill: none;
+  stroke: #e8002d;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}

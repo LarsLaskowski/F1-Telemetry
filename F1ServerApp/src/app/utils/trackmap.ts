@@ -25,6 +25,19 @@ export interface TrackMapCar
   isPlayer: boolean;
 }
 
+// Entry of the driver legend next to the map
+export interface TrackMapLegendEntry
+{
+  arrayIndex: number;
+  label: string;
+  position: string;
+  driverName: string;
+  teamName: string;
+  color: string;
+  isPlayer: boolean;
+  isInGarage: boolean;
+}
+
 // Known team colors, matched by a part of the team name as it is stored in the database
 const teamColors: ReadonlyArray<[string, string]> =
 [
@@ -102,6 +115,26 @@ export class TrackMap
                  };
                })
                .sort((first, second) => Number(first.isPlayer) - Number(second.isPlayer));
+  }
+
+  // Creates the driver legend ordered by the position in the session, cars without position follow by car index.
+  // Cars in the garage are listed as well, they are only not drawn on the map
+  public static createLegend(cars: ReadonlyArray<LiveCarPositionApiData>): TrackMapLegendEntry[]
+  {
+    const order = (car: LiveCarPositionApiData) => car.carPosition > 0 ? car.carPosition : 1000 + car.arrayIndex;
+
+    return [...cars].sort((first, second) => order(first) - order(second))
+                    .map(car => (
+                    {
+                      arrayIndex: car.arrayIndex,
+                      label: car.carNumber > 0 ? car.carNumber.toString() : '',
+                      position: car.carPosition > 0 ? 'P' + car.carPosition : '',
+                      driverName: car.driverName,
+                      teamName: car.teamName,
+                      color: TrackMap.getTeamColor(car.teamName),
+                      isPlayer: car.isPlayer,
+                      isInGarage: car.driverStatus === DriverStatus.InGarage
+                    }));
   }
 
   // Color of a team, unknown teams get a stable color derived from their name

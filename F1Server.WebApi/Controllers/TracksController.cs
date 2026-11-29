@@ -82,6 +82,30 @@ public class TracksController : ControllerBase
     }
 
     /// <summary>
+    /// Load the learned shape of a track of the most recent game version with a learned shape
+    /// </summary>
+    /// <param name="trackId">Database id of the track</param>
+    /// <returns>Points of the closed track outline ordered from the start/finish line; not found if no shape was learned yet</returns>
+    [Route("Track/{trackId}/Shape")]
+    [HttpGet]
+    public async Task<IActionResult> GetLatestTrackShape(long trackId)
+    {
+        using var currentActivity = AppActivity.ApiSource.StartActivity(nameof(GetLatestTrackShape));
+
+        _logger?.LoadingLatestTrackShape(trackId);
+
+        var points = await _trackService.GetLatestTrackShapeAsync(trackId).ConfigureAwait(false);
+
+        currentActivity?.SetStatus(ActivityStatusCode.Ok);
+
+        _logger?.TrackShapeLoaded(points?.Count ?? 0);
+
+        return points is null
+                   ? NotFound()
+                   : Ok(points);
+    }
+
+    /// <summary>
     /// Load the learned shape of a track for a game version, the ids are sent with the live positions
     /// </summary>
     /// <param name="trackId">Database id of the track</param>

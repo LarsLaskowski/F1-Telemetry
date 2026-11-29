@@ -138,7 +138,14 @@ The driver tracker shows every car of the live session on the learned outline:
   version named in the snapshot, draws it as SVG (`utils/trackmap.ts`) and moves
   a dot per car in team color with a 100 ms CSS transition, so the cars glide
   between two snapshots. Cars in the garage are hidden. If the outline is not
-  learned yet, it is requested again every 30 seconds.
+  learned yet, it is requested again every 30 seconds. A legend next to the map
+  lists the drivers by position; hovering a legend entry or a row of the live
+  time table (input `highlightedCar`) enlarges that car, rings it and dims the
+  others.
+- The **Tracks** page shows the learned outline instead of the stored track
+  image once one exists. `GET api/Tracks/Track/{trackId}/Shape` returns the
+  outline of the most recent game version (by year, then major and minor
+  version), because the tracks page lists sessions of all game versions.
 - **Map orientation:** the SVG uses the world X/Z coordinates unchanged.
   Inverting Z (the usual "Y up" conversion) mirrors the tracks, which was
   verified against the known direction of travel of the recorded tracks

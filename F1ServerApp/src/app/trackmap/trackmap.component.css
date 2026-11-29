@@ -3,9 +3,17 @@
   margin-bottom: 16px;
 }
 
+.track-map-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
 .track-map {
   display: block;
-  width: 100%;
+  flex: 1 1 480px;
+  min-width: 0;
   max-height: 70vh;
 }
 
@@ -39,6 +47,78 @@
 
 .track-car-player circle {
   stroke: #ffd700;
+}
+
+.track-map-highlighting .track-car:not(.track-car-active) {
+  opacity: 0.35;
+}
+
+.track-car-highlight {
+  transition: transform 100ms linear;
+  pointer-events: none;
+}
+
+.track-car-highlight circle {
+  fill: none;
+  stroke: #ffd700;
+}
+
+.track-legend {
+  flex: 0 1 280px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.track-legend-entry {
+  display: grid;
+  grid-template-columns: 2.5em 2em 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: default;
+}
+
+.track-legend-active {
+  background-color: rgba(255, 215, 0, 0.25);
+  font-weight: bold;
+}
+
+.track-legend-garage {
+  opacity: 0.5;
+}
+
+.track-legend-position {
+  grid-row: 1 / span 2;
+  text-align: right;
+}
+
+.track-legend-dot {
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  border: 2px solid #000000;
+  color: #ffffff;
+  font-size: 0.75em;
+  font-weight: bold;
+  text-shadow: 0 0 2px #000000;
+}
+
+.track-legend-player {
+  border-color: #ffd700;
+}
+
+.track-legend-team {
+  font-size: 0.8em;
+  opacity: 0.75;
 }
 
 .track-map-info {

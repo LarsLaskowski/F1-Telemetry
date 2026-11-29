@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Inject, OnDestroy, OnInit, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Inject, OnDestroy, OnInit, computed, input, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 
@@ -24,9 +24,24 @@ export class TrackMapComponent implements OnInit, OnDestroy
   // Delay in milliseconds before a track outline that is not learned yet is requested again
   public static readonly retryDelay = 30000;
 
+  // Enlargement of the highlighted car
+  public static readonly highlightScale = 1.6;
+
   public readonly state = signal<TrackMapState>('waiting');
   public readonly geometry = signal<TrackMapGeometry | null>(null);
   public readonly cars = computed(() => TrackMap.createCars(this.livePositions()?.cars ?? []));
+  public readonly legend = computed(() => TrackMap.createLegend(this.livePositions()?.cars ?? []));
+
+  // Car index of the driver highlighted from outside, e.g. by hovering the row of the time table
+  public readonly highlightedCar = input<number | null>(null);
+
+  // Car highlighted on the map: a hovered legend entry takes precedence over the highlight from outside
+  public readonly activeCar = computed(() => this.hoveredLegendCar() ?? this.highlightedCar());
+
+  // Highlighted car if it is drawn on the map, its ring is drawn above all cars
+  public readonly activeCarOnMap = computed(() => this.cars().find(car => car.arrayIndex === this.activeCar()) ?? null);
+
+  private readonly hoveredLegendCar = signal<number | null>(null);
 
   private readonly livePositions = signal<LivePositionsApiData | null>(null);
   private readonly serviceUrl: string;
@@ -53,6 +68,20 @@ export class TrackMapComponent implements OnInit, OnDestroy
     this.shapeSubscription?.unsubscribe();
 
     this.signalrService.unsubscribeLivePositions();
+  }
+
+  // Highlights the car of a hovered legend entry, null ends the highlight
+  public hoverLegendEntry(arrayIndex: number | null): void
+  {
+    this.hoveredLegendCar.set(arrayIndex);
+  }
+
+  // CSS transform of a car on the map, the highlighted car is drawn larger
+  public getCarTransform(x: number, y: number, arrayIndex: number): string
+  {
+    const scale = this.activeCar() === arrayIndex ? ' scale(' + TrackMapComponent.highlightScale + ')' : '';
+
+    return 'translate(' + x + 'px, ' + y + 'px)' + scale;
   }
 
   // Takes over a snapshot and loads the outline when the track changed or when an outline that was not learned

@@ -8,7 +8,7 @@
   <h4>Fastest lap: {{ liveSession.fastestLap }} - driver: {{ liveSession.fastestLapDriver }} - Session time left: {{ liveSession.sessionTimeLeft}}</h4>
 }
 <br/>
-<app-track-map></app-track-map>
+<app-track-map [highlightedCar]="highlightedCar"></app-track-map>
 @if (liveSession) {
   <table class='table table-striped' aria-labelledby="tableLabel">
     <thead>
@@ -27,7 +27,7 @@
     </thead>
     <tbody>
       @for (driver of timeTable; track driver.arrayIndex) {
-        <tr>
+        <tr [class.highlighted-row]="driver.arrayIndex === highlightedCar" (mouseenter)="highlightDriver(driver.arrayIndex)" (mouseleave)="highlightDriver(null)">
           <td class='td-position'>{{ driver.position }}</td>
           <td>
             <table>
