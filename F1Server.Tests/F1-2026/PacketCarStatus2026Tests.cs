@@ -87,7 +87,7 @@ public class PacketCarStatus2026Tests
         if (_packetData.PacketHeader != null && _packetContent?.Length >= ConstData.F12026CarStatusSize + ConstData.F12026HeaderSize)
         {
             var isCorrect = false;
-            var carStatus = _packetAnalyzer.GetCarStatus(_packetData.PacketHeader!, _packetContent);
+            var carStatus = _packetAnalyzer.GetCarStatus(_packetData.PacketHeader, _packetContent);
 
             if (carStatus is CarStatus packetData)
             {

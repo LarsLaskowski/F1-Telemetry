@@ -166,7 +166,7 @@ public class PacketLapData2025Tests
 
         Assert.IsInstanceOfType<ILapDataComplete>(dataComplete, "Packet is not a lap data packet!");
 
-        var cars = ((ILapDataComplete)dataComplete).LapData;
+        var cars = dataComplete.LapData;
 
         Assert.IsInstanceOfType<ILapData2025[]>(cars, "Packet is not a F1 2025 lap data packet!");
 

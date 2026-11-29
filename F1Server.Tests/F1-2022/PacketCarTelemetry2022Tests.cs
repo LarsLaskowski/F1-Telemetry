@@ -114,9 +114,7 @@ public class PacketCarTelemetry2022Tests
 
             if (carTelemetry is CarTelemetry telemetryData && telemetryData.PacketData is CarTelemetry2022)
             {
-                var isCorrect = telemetryData.PacketData?.CarTelemetryData[0].TyresPressure.FrontLeft == 23;
-
-                Assert.IsTrue(isCorrect, "Incorrect tyre pressure (FL)!");
+                Assert.AreEqual(23F, telemetryData.PacketData.CarTelemetryData[0].TyresPressure.FrontLeft, 0.0001F, "Incorrect tyre pressure (FL)!");
             }
             else
             {
