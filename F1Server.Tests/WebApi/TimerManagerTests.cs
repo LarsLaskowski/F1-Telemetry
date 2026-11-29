@@ -49,6 +49,7 @@ public class TimerManagerTests
     /// </summary>
     private static void NoOperation()
     {
+        // Intentionally empty, the executed action is irrelevant for the test
     }
 
     #endregion // Static methods

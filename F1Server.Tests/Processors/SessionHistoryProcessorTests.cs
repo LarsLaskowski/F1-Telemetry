@@ -484,7 +484,7 @@ public class SessionHistoryProcessorTests
                                 ResultStatus = ResultStatus.Active
                             };
 
-            Assert.IsTrue(dbFactory.GetRepository<LapRepository>()?.Add(lapEntity), "Lap entity could not be added to the database!");
+            Assert.IsTrue(await (dbFactory.GetRepository<LapRepository>()?.AddAsync(lapEntity) ?? Task.FromResult(false)).ConfigureAwait(false), "Lap entity could not be added to the database!");
         }
 
         var storedLapData = await FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionDbId).ConfigureAwait(false);

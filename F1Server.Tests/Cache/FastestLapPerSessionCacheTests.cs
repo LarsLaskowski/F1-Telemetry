@@ -123,7 +123,7 @@ public class FastestLapPerSessionCacheTests
                                    Name = TestDriverName
                                };
 
-            Assert.IsTrue(dbFactory.GetRepository<DriverRepository>()?.Add(driverEntity), "Driver entity could not be added to the database!");
+            Assert.IsTrue(await (dbFactory.GetRepository<DriverRepository>()?.AddAsync(driverEntity) ?? Task.FromResult(false)).ConfigureAwait(false), "Driver entity could not be added to the database!");
 
             var nationalityEntity = new NationalityEntity
                                     {
@@ -131,7 +131,7 @@ public class FastestLapPerSessionCacheTests
                                         Name = "Fastest Lap Cache Nationality"
                                     };
 
-            Assert.IsTrue(dbFactory.GetRepository<NationalityRepository>()?.Add(nationalityEntity), "Nationality entity could not be added to the database!");
+            Assert.IsTrue(await (dbFactory.GetRepository<NationalityRepository>()?.AddAsync(nationalityEntity) ?? Task.FromResult(false)).ConfigureAwait(false), "Nationality entity could not be added to the database!");
 
             var teamEntity = new TeamEntity
                              {
@@ -139,7 +139,7 @@ public class FastestLapPerSessionCacheTests
                                  Name = "Fastest Lap Cache Team"
                              };
 
-            Assert.IsTrue(dbFactory.GetRepository<TeamRepository>()?.Add(teamEntity), "Team entity could not be added to the database!");
+            Assert.IsTrue(await (dbFactory.GetRepository<TeamRepository>()?.AddAsync(teamEntity) ?? Task.FromResult(false)).ConfigureAwait(false), "Team entity could not be added to the database!");
 
             // The session query includes the track, so the sessions need a track that exists in the test database
             var trackEntity = new TrackEntity
@@ -152,7 +152,7 @@ public class FastestLapPerSessionCacheTests
                                   Sector3ReferenceTime = 36000
                               };
 
-            Assert.IsTrue(dbFactory.GetRepository<TrackRepository>()?.Add(trackEntity), "Track entity could not be added to the database!");
+            Assert.IsTrue(await (dbFactory.GetRepository<TrackRepository>()?.AddAsync(trackEntity) ?? Task.FromResult(false)).ConfigureAwait(false), "Track entity could not be added to the database!");
 
             _testTrackId = trackEntity.Id;
             _testDriverId = driverEntity.Id;
@@ -203,7 +203,7 @@ public class FastestLapPerSessionCacheTests
         var sessionId = _testSessionIds[1];
 
         var requests = Enumerable.Range(0, ParallelRequestCount)
-                                 .Select(_ => Task.Run(() => FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionId)))
+                                 .Select(_ => Task.Run(() => FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionId), TestContext.CancellationToken))
                                  .ToArray();
 
         var results = await Task.WhenAll(requests)
@@ -224,7 +224,7 @@ public class FastestLapPerSessionCacheTests
     [TestMethod]
     public async Task FastestLapPerSessionCacheParallelRequestsForDifferentSessionsReturnMatchingData()
     {
-        var requests = _testSessionIds.Select(sessionId => Task.Run(() => FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionId)))
+        var requests = _testSessionIds.Select(sessionId => Task.Run(() => FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionId), TestContext.CancellationToken))
                                       .ToArray();
 
         var results = await Task.WhenAll(requests)
@@ -281,7 +281,7 @@ public class FastestLapPerSessionCacheTests
         {
             using (var cancellationTokenSource = new CancellationTokenSource())
             {
-                cancellationTokenSource.Cancel();
+                await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
 
                 try
                 {
