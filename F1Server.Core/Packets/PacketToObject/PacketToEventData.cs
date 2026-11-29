@@ -111,11 +111,7 @@ internal class PacketToEventData : PacketToXBase
                            {
                                2020 => ExtractEventData2020(ref dataPacket, actOffset, eventData),
                                2021 => ExtractEventData2021(ref dataPacket, actOffset, eventData),
-                               2022 => ExtractEventData2022(ref dataPacket, actOffset, eventData),
-                               2023 => ExtractEventData2023(ref dataPacket, actOffset, eventData),
-                               2024 => ExtractEventData2024(ref dataPacket, actOffset, eventData),
-                               2025 => ExtractEventData2025(ref dataPacket, actOffset, eventData),
-                               2026 => ExtractEventData2025(ref dataPacket, actOffset, eventData),
+                               2022 or 2023 or 2024 or 2025 or 2026 => ExtractEventDataSince2022(ref dataPacket, actOffset, eventData),
                                _ => true
                            };
             }
@@ -347,190 +343,18 @@ internal class PacketToEventData : PacketToXBase
     }
 
     /// <summary>
-    /// Extract F1 2022 relevant event data
+    /// Extract the event data of F1 2022 and newer. Every later game year only adds events and fields to the F1 2022
+    /// event details, so the events added by a later game year are handed down to the extraction of that year
     /// </summary>
     /// <param name="dataPacket">Received packet</param>
     /// <param name="actOffset">Current offset</param>
     /// <param name="eventData">Event data</param>
     /// <returns>Status</returns>
-    private bool ExtractEventData2022(ref byte dataPacket, int actOffset, IEventDataBase eventData)
+    private bool ExtractEventDataSince2022(ref byte dataPacket, int actOffset, IEventDataBase eventData)
     {
         var retValue = false;
 
-        if (eventData.EventDetails is EventDataDetails2022 eventDetails22Data)
-        {
-            switch (eventData.EventCode)
-            {
-                case EventCodes.PenaltyIssued:
-                    {
-                        eventDetails22Data.EventType = EventType.Penalty;
-
-                        ExtractPenalty2022(ref dataPacket, actOffset, eventDetails22Data);
-                    }
-                    break;
-
-                case EventCodes.SpeedTrapTriggered:
-                    {
-                        eventDetails22Data.EventType = EventType.SpeedTrap;
-
-                        ExtractSpeedTrap2022(ref dataPacket, actOffset, eventDetails22Data);
-                    }
-                    break;
-
-                case EventCodes.StartLights:
-                    {
-                        eventDetails22Data.EventType = EventType.StartLights;
-
-                        eventDetails22Data.StartLightsNumbers = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.DriveThroughServed:
-                    {
-                        eventDetails22Data.EventType = EventType.DriveThroughPenaltyServed;
-                        eventDetails22Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.StopGoServed:
-                    {
-                        eventDetails22Data.EventType = EventType.StopAndGoPenaltyServed;
-                        eventDetails22Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.Flashback:
-                    {
-                        eventDetails22Data.EventType = EventType.Flashback;
-                        eventDetails22Data.FlashbackFrame = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        actOffset += ConstData.TypeUInt32;
-
-                        eventDetails22Data.FlashbackSessionTime = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.ButtonStatus:
-                    {
-                        eventDetails22Data.EventType = EventType.Buttons;
-                        eventDetails22Data.ButtonsTriggered = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-            }
-
-            retValue = true;
-        }
-
-        return retValue;
-    }
-
-    /// <summary>
-    /// Extract F1 2023 relevant event data
-    /// </summary>
-    /// <param name="dataPacket">Received packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="eventData">Event data</param>
-    /// <returns>Status</returns>
-    private bool ExtractEventData2023(ref byte dataPacket, int actOffset, IEventDataBase eventData)
-    {
-        var retValue = false;
-
-        if (eventData.EventDetails is EventDataDetails2023 eventDetails23Data)
-        {
-            switch (eventData.EventCode)
-            {
-                case EventCodes.PenaltyIssued:
-                    {
-                        eventDetails23Data.EventType = EventType.Penalty;
-
-                        ExtractPenalty2023(ref dataPacket, actOffset, eventDetails23Data);
-                    }
-                    break;
-
-                case EventCodes.SpeedTrapTriggered:
-                    {
-                        eventDetails23Data.EventType = EventType.SpeedTrap;
-
-                        ExtractSpeedTrap2023(ref dataPacket, actOffset, eventDetails23Data);
-                    }
-                    break;
-
-                case EventCodes.StartLights:
-                    {
-                        eventDetails23Data.EventType = EventType.StartLights;
-                        eventDetails23Data.StartLightsNumbers = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.DriveThroughServed:
-                    {
-                        eventDetails23Data.EventType = EventType.DriveThroughPenaltyServed;
-                        eventDetails23Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.StopGoServed:
-                    {
-                        eventDetails23Data.EventType = EventType.StopAndGoPenaltyServed;
-                        eventDetails23Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.Flashback:
-                    {
-                        eventDetails23Data.EventType = EventType.Flashback;
-                        eventDetails23Data.FlashbackFrame = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        actOffset += ConstData.TypeUInt32;
-
-                        eventDetails23Data.FlashbackSessionTime = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.ButtonStatus:
-                    {
-                        eventDetails23Data.EventType = EventType.Buttons;
-                        eventDetails23Data.ButtonsTriggered = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.RedFlag:
-                    {
-                        eventDetails23Data.EventType = EventType.RedFlag;
-                        eventDetails23Data.IsRedFlag = true;
-                    }
-                    break;
-
-                case EventCodes.Overtake:
-                    {
-                        eventDetails23Data.EventType = EventType.Overtake;
-                        eventDetails23Data.OvertakingVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        actOffset += ConstData.TypeUInt8;
-
-                        eventDetails23Data.BeingOvertakenVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-            }
-
-            retValue = true;
-        }
-
-        return retValue;
-    }
-
-    /// <summary>
-    /// Extract F1 2024 relevant event data
-    /// </summary>
-    /// <param name="dataPacket">Received packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="eventData">Event data</param>
-    /// <returns>Status</returns>
-    private bool ExtractEventData2024(ref byte dataPacket, int actOffset, IEventDataBase eventData)
-    {
-        var retValue = false;
-
-        if (eventData.EventDetails is EventDataDetails2024 eventDetailsData)
+        if (eventData.EventDetails is EventDataDetails2022 eventDetailsData)
         {
             switch (eventData.EventCode)
             {
@@ -538,7 +362,7 @@ internal class PacketToEventData : PacketToXBase
                     {
                         eventDetailsData.EventType = EventType.Penalty;
 
-                        ExtractPenalty2024(ref dataPacket, actOffset, eventDetailsData);
+                        ExtractPenaltySince2022(ref dataPacket, actOffset, eventDetailsData);
                     }
                     break;
 
@@ -546,144 +370,7 @@ internal class PacketToEventData : PacketToXBase
                     {
                         eventDetailsData.EventType = EventType.SpeedTrap;
 
-                        ExtractSpeedTrap2024(ref dataPacket, actOffset, eventDetailsData);
-                    }
-                    break;
-
-                case EventCodes.StartLights:
-                    {
-                        eventDetailsData.EventType = EventType.StartLights;
-                        eventDetailsData.StartLightsNumbers = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.DriveThroughServed:
-                    {
-                        eventDetailsData.EventType = EventType.DriveThroughPenaltyServed;
-                        eventDetailsData.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.StopGoServed:
-                    {
-                        eventDetailsData.EventType = EventType.StopAndGoPenaltyServed;
-                        eventDetailsData.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.Flashback:
-                    {
-                        eventDetailsData.EventType = EventType.Flashback;
-                        eventDetailsData.FlashbackFrame = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        actOffset += ConstData.TypeUInt32;
-
-                        eventDetailsData.FlashbackSessionTime = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.ButtonStatus:
-                    {
-                        eventDetailsData.EventType = EventType.Buttons;
-                        eventDetailsData.ButtonsTriggered = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.RedFlag:
-                    {
-                        eventDetailsData.EventType = EventType.RedFlag;
-                        eventDetailsData.IsRedFlag = true;
-                    }
-                    break;
-
-                case EventCodes.Overtake:
-                    {
-                        eventDetailsData.EventType = EventType.Overtake;
-                        eventDetailsData.OvertakingVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        actOffset += ConstData.TypeUInt8;
-
-                        eventDetailsData.BeingOvertakenVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.SafetyCar:
-                    {
-                        eventDetailsData.EventType = EventType.SafetyCar;
-
-                        var safetyCarType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        eventDetailsData.SafetyCarType = (SafetyCarStatus)safetyCarType;
-
-                        actOffset += ConstData.TypeUInt8;
-
-                        var eventType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
-                        eventType += 1;
-
-                        eventDetailsData.SafetyCarEvent = (SafetyCarEventType)eventType;
-                    }
-                    break;
-
-                case EventCodes.Collision:
-                    {
-                        eventDetailsData.EventType = EventType.Collision;
-                        eventDetailsData.CollisionVehicleIndex1 = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        actOffset += ConstData.TypeUInt8;
-
-                        eventDetailsData.CollisionVehicleIndex2 = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-            }
-
-            retValue = true;
-        }
-
-        return retValue;
-    }
-
-    /// <summary>
-    /// Extract F1 2025 relevant event data
-    /// </summary>
-    /// <param name="dataPacket">Received packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="eventData">Event data</param>
-    /// <returns>Status</returns>
-    private bool ExtractEventData2025(ref byte dataPacket, int actOffset, IEventDataBase eventData)
-    {
-        var retValue = false;
-
-        if (eventData.EventDetails is EventDataDetails2025 eventDetailsData)
-        {
-            switch (eventData.EventCode)
-            {
-                case EventCodes.Retirement:
-                    {
-                        eventDetailsData.EventType = EventType.Retirement;
-
-                        actOffset += ConstData.TypeUInt8;
-
-                        var retirementReason = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        eventDetailsData.RetirementReason = (ResultReason)retirementReason + 1;
-                    }
-                    break;
-
-                case EventCodes.PenaltyIssued:
-                    {
-                        eventDetailsData.EventType = EventType.Penalty;
-
-                        ExtractPenalty2025(ref dataPacket, actOffset, eventDetailsData);
-                    }
-                    break;
-
-                case EventCodes.SpeedTrapTriggered:
-                    {
-                        eventDetailsData.EventType = EventType.SpeedTrap;
-
-                        ExtractSpeedTrap2025(ref dataPacket, actOffset, eventDetailsData);
+                        ExtractSpeedTrapSince2022(ref dataPacket, actOffset, eventDetailsData);
                     }
                     break;
 
@@ -707,9 +394,13 @@ internal class PacketToEventData : PacketToXBase
                         eventDetailsData.EventType = EventType.StopAndGoPenaltyServed;
                         eventDetailsData.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-                        actOffset += ConstData.TypeUInt8;
+                        // F1 2025 added the duration of the stop-and-go penalty
+                        if (GameVersion >= 2025 && eventDetailsData is EventDataDetails2025 eventDetails2025)
+                        {
+                            actOffset += ConstData.TypeUInt8;
 
-                        eventDetailsData.StopAndGoPenaltyTime = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
+                            eventDetails2025.StopAndGoPenaltyTime = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
+                        }
                     }
                     break;
 
@@ -731,61 +422,12 @@ internal class PacketToEventData : PacketToXBase
                     }
                     break;
 
-                case EventCodes.RedFlag:
+                default:
                     {
-                        eventDetailsData.EventType = EventType.RedFlag;
-                        eventDetailsData.IsRedFlag = true;
-                    }
-                    break;
-
-                case EventCodes.Overtake:
-                    {
-                        eventDetailsData.EventType = EventType.Overtake;
-                        eventDetailsData.OvertakingVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        actOffset += ConstData.TypeUInt8;
-
-                        eventDetailsData.BeingOvertakenVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.SafetyCar:
-                    {
-                        eventDetailsData.EventType = EventType.SafetyCar;
-
-                        var safetyCarType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        eventDetailsData.SafetyCarType = (SafetyCarStatus)safetyCarType;
-
-                        actOffset += ConstData.TypeUInt8;
-
-                        var eventType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
-                        eventType += 1;
-
-                        eventDetailsData.SafetyCarEvent = (SafetyCarEventType)eventType;
-                    }
-                    break;
-
-                case EventCodes.Collision:
-                    {
-                        eventDetailsData.EventType = EventType.Collision;
-                        eventDetailsData.CollisionVehicleIndex1 = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        actOffset += ConstData.TypeUInt8;
-
-                        eventDetailsData.CollisionVehicleIndex2 = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-                    }
-                    break;
-
-                case EventCodes.DRSDisabled:
-                    {
-                        eventDetailsData.EventType = EventType.DrsDisabled;
-
-                        var drsDisabledReason = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                        eventDetailsData.DrsDisabledReason = (DrsDisabledReason)drsDisabledReason + 1;
+                        if (GameVersion >= 2023 && eventDetailsData is EventDataDetails2023 eventDetails2023)
+                        {
+                            ExtractEventDataSince2023(ref dataPacket, actOffset, eventData.EventCode, eventDetails2023);
+                        }
                     }
                     break;
             }
@@ -794,6 +436,133 @@ internal class PacketToEventData : PacketToXBase
         }
 
         return retValue;
+    }
+
+    /// <summary>
+    /// Extract the events which were added in F1 2023
+    /// </summary>
+    /// <param name="dataPacket">Received packet</param>
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="eventCode">Code of the event</param>
+    /// <param name="eventDetailsData">Event details</param>
+    private void ExtractEventDataSince2023(ref byte dataPacket, int actOffset, string eventCode, EventDataDetails2023 eventDetailsData)
+    {
+        switch (eventCode)
+        {
+            case EventCodes.RedFlag:
+                {
+                    eventDetailsData.EventType = EventType.RedFlag;
+                    eventDetailsData.IsRedFlag = true;
+                }
+                break;
+
+            case EventCodes.Overtake:
+                {
+                    eventDetailsData.EventType = EventType.Overtake;
+                    eventDetailsData.OvertakingVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+                    actOffset += ConstData.TypeUInt8;
+
+                    eventDetailsData.BeingOvertakenVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                }
+                break;
+
+            default:
+                {
+                    if (GameVersion >= 2024 && eventDetailsData is EventDataDetails2024 eventDetails2024)
+                    {
+                        ExtractEventDataSince2024(ref dataPacket, actOffset, eventCode, eventDetails2024);
+                    }
+                }
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Extract the events which were added in F1 2024
+    /// </summary>
+    /// <param name="dataPacket">Received packet</param>
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="eventCode">Code of the event</param>
+    /// <param name="eventDetailsData">Event details</param>
+    private void ExtractEventDataSince2024(ref byte dataPacket, int actOffset, string eventCode, EventDataDetails2024 eventDetailsData)
+    {
+        switch (eventCode)
+        {
+            case EventCodes.SafetyCar:
+                {
+                    eventDetailsData.EventType = EventType.SafetyCar;
+
+                    var safetyCarType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+                    eventDetailsData.SafetyCarType = (SafetyCarStatus)safetyCarType;
+
+                    actOffset += ConstData.TypeUInt8;
+
+                    var eventType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+                    // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
+                    eventType += 1;
+
+                    eventDetailsData.SafetyCarEvent = (SafetyCarEventType)eventType;
+                }
+                break;
+
+            case EventCodes.Collision:
+                {
+                    eventDetailsData.EventType = EventType.Collision;
+                    eventDetailsData.CollisionVehicleIndex1 = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+                    actOffset += ConstData.TypeUInt8;
+
+                    eventDetailsData.CollisionVehicleIndex2 = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                }
+                break;
+
+            default:
+                {
+                    if (GameVersion >= 2025 && eventDetailsData is EventDataDetails2025 eventDetails2025)
+                    {
+                        ExtractEventDataSince2025(ref dataPacket, actOffset, eventCode, eventDetails2025);
+                    }
+                }
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Extract the events which were added in F1 2025
+    /// </summary>
+    /// <param name="dataPacket">Received packet</param>
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="eventCode">Code of the event</param>
+    /// <param name="eventDetailsData">Event details</param>
+    private void ExtractEventDataSince2025(ref byte dataPacket, int actOffset, string eventCode, EventDataDetails2025 eventDetailsData)
+    {
+        switch (eventCode)
+        {
+            case EventCodes.Retirement:
+                {
+                    eventDetailsData.EventType = EventType.Retirement;
+
+                    actOffset += ConstData.TypeUInt8;
+
+                    var retirementReason = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+                    eventDetailsData.RetirementReason = (ResultReason)retirementReason + 1;
+                }
+                break;
+
+            case EventCodes.DRSDisabled:
+                {
+                    eventDetailsData.EventType = EventType.DrsDisabled;
+
+                    var drsDisabledReason = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+                    eventDetailsData.DrsDisabledReason = (DrsDisabledReason)drsDisabledReason + 1;
+                }
+                break;
+        }
     }
 
     /// <summary>
@@ -855,19 +624,19 @@ internal class PacketToEventData : PacketToXBase
     }
 
     /// <summary>
-    /// Extract penalty data from F1 2022
+    /// Extract penalty data of F1 2022 and newer
     /// </summary>
     /// <param name="dataPacket">Data packet</param>
     /// <param name="actOffset">Current offset</param>
-    /// <param name="eventDetails22Data">Eventdata</param>
-    private void ExtractPenalty2022(ref byte dataPacket, int actOffset, EventDataDetails2022 eventDetails22Data)
+    /// <param name="eventDetailsData">Eventdata</param>
+    private void ExtractPenaltySince2022(ref byte dataPacket, int actOffset, EventDataDetails2022 eventDetailsData)
     {
         ushort penaltyType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
         penaltyType += 1;
 
-        eventDetails22Data.PenaltyType = (PenaltyType)penaltyType;
+        eventDetailsData.PenaltyType = (PenaltyType)penaltyType;
 
         actOffset += ConstData.TypeUInt8;
 
@@ -876,286 +645,58 @@ internal class PacketToEventData : PacketToXBase
         // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
         infringementType += 1;
 
-        eventDetails22Data.PenaltyInfringementType = (InfringementType)infringementType;
+        eventDetailsData.PenaltyInfringementType = (InfringementType)infringementType;
 
         actOffset += ConstData.TypeUInt8;
 
-        eventDetails22Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeUInt8;
 
-        eventDetails22Data.PenaltyOtherVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.PenaltyOtherVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeUInt8;
 
-        eventDetails22Data.PenaltyTimeGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.PenaltyTimeGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeUInt8;
 
-        eventDetails22Data.PenaltyLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.PenaltyLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeUInt8;
 
-        eventDetails22Data.PenaltyPlacesGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.PenaltyPlacesGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
     }
 
     /// <summary>
-    /// Extract penalty data in F1 2023
+    /// Extract Speed trap data of F1 2022 and newer
     /// </summary>
     /// <param name="dataPacket">Data packet</param>
     /// <param name="actOffset">Current offset</param>
-    /// <param name="eventDetails23Data">Eventdata</param>
-    private void ExtractPenalty2023(ref byte dataPacket, int actOffset, EventDataDetails2023 eventDetails23Data)
+    /// <param name="eventDetailsData">Eventdata</param>
+    private void ExtractSpeedTrapSince2022(ref byte dataPacket, int actOffset, EventDataDetails2022 eventDetailsData)
     {
-        ushort penaltyType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
-        penaltyType += 1;
-
-        eventDetails23Data.PenaltyType = (PenaltyType)penaltyType;
+        eventDetailsData.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeUInt8;
 
-        ushort infringementType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
-        infringementType += 1;
-
-        eventDetails23Data.PenaltyInfringementType = (InfringementType)infringementType;
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails23Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails23Data.PenaltyOtherVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails23Data.PenaltyTimeGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails23Data.PenaltyLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails23Data.PenaltyPlacesGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-    }
-
-    /// <summary>
-    /// Extract penalty data in F1 2024
-    /// </summary>
-    /// <param name="dataPacket">Data packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="eventDetails24Data">Eventdata</param>
-    private void ExtractPenalty2024(ref byte dataPacket, int actOffset, EventDataDetails2024 eventDetails24Data)
-    {
-        ushort penaltyType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
-        penaltyType += 1;
-
-        eventDetails24Data.PenaltyType = (PenaltyType)penaltyType;
-
-        actOffset += ConstData.TypeUInt8;
-
-        ushort infringementType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
-        infringementType += 1;
-
-        eventDetails24Data.PenaltyInfringementType = (InfringementType)infringementType;
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails24Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails24Data.PenaltyOtherVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails24Data.PenaltyTimeGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails24Data.PenaltyLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails24Data.PenaltyPlacesGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-    }
-
-    /// <summary>
-    /// Extract penalty data in F1 2025
-    /// </summary>
-    /// <param name="dataPacket">Data packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="eventDetails25Data">Eventdata</param>
-    private void ExtractPenalty2025(ref byte dataPacket, int actOffset, EventDataDetails2025 eventDetails25Data)
-    {
-        ushort penaltyType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
-        penaltyType += 1;
-
-        eventDetails25Data.PenaltyType = (PenaltyType)penaltyType;
-
-        actOffset += ConstData.TypeUInt8;
-
-        ushort infringementType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        // First value of game is zero based, enumeration zero value is a default value, corresponding type is one for first value and so on
-        infringementType += 1;
-
-        eventDetails25Data.PenaltyInfringementType = (InfringementType)infringementType;
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails25Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails25Data.PenaltyOtherVehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails25Data.PenaltyTimeGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails25Data.PenaltyLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails25Data.PenaltyPlacesGained = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-    }
-
-    /// <summary>
-    /// Extract Speed trap data in F1 2022
-    /// </summary>
-    /// <param name="dataPacket">Data packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="eventDetails22Data">Eventdata</param>
-    private void ExtractSpeedTrap2022(ref byte dataPacket, int actOffset, EventDataDetails2022 eventDetails22Data)
-    {
-        eventDetails22Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails22Data.TopSpeed = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.TopSpeed = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeFloat;
 
-        eventDetails22Data.IsOverallFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.IsOverallFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeUInt8;
 
-        eventDetails22Data.IsDriverFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.IsDriverFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeUInt8;
 
-        eventDetails22Data.FastestVehicleIndexInSession = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.FastestVehicleIndexInSession = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeUInt8;
 
-        eventDetails22Data.FastestSpeedInSession = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-    }
-
-    /// <summary>
-    /// Extract Speed trap data in F1 2023
-    /// </summary>
-    /// <param name="dataPacket">Data packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="eventDetails23Data">Eventdata</param>
-    private void ExtractSpeedTrap2023(ref byte dataPacket, int actOffset, EventDataDetails2023 eventDetails23Data)
-    {
-        eventDetails23Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails23Data.TopSpeed = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeFloat;
-
-        eventDetails23Data.IsOverallFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails23Data.IsDriverFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails23Data.FastestVehicleIndexInSession = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails23Data.FastestSpeedInSession = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-    }
-
-    /// <summary>
-    /// Extract Speed trap data in F1 2024
-    /// </summary>
-    /// <param name="dataPacket">Data packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="eventDetails24Data">Eventdata</param>
-    private void ExtractSpeedTrap2024(ref byte dataPacket, int actOffset, EventDataDetails2024 eventDetails24Data)
-    {
-        eventDetails24Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails24Data.TopSpeed = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeFloat;
-
-        eventDetails24Data.IsOverallFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails24Data.IsDriverFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails24Data.FastestVehicleIndexInSession = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails24Data.FastestSpeedInSession = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-    }
-
-    /// <summary>
-    /// Extract Speed trap data in F1 2025
-    /// </summary>
-    /// <param name="dataPacket">Data packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="eventDetails25Data">Eventdata</param>
-    private void ExtractSpeedTrap2025(ref byte dataPacket, int actOffset, EventDataDetails2025 eventDetails25Data)
-    {
-        eventDetails25Data.VehicleIndex = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails25Data.TopSpeed = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeFloat;
-
-        eventDetails25Data.IsOverallFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails25Data.IsDriverFastestInSession = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails25Data.FastestVehicleIndexInSession = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-        actOffset += ConstData.TypeUInt8;
-
-        eventDetails25Data.FastestSpeedInSession = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
+        eventDetailsData.FastestSpeedInSession = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
     }
 
     #endregion // Private methods

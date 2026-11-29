@@ -154,37 +154,37 @@ internal class PacketToLapData : PacketToXBase
         }
         else if (GameVersion == 2021)
         {
-            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapData2021(ref dataPacket, actOffset, packetLength);
+            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapDataSince2021(ref dataPacket, actOffset, packetLength, new LapData2021(), ConstData.F12021LapSize);
 
             actOffset += ConstData.F12021LapSize;
         }
         else if (GameVersion == 2022)
         {
-            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapData2022(ref dataPacket, actOffset, packetLength);
+            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapDataSince2021(ref dataPacket, actOffset, packetLength, new LapData2022(), ConstData.F12022LapSize);
 
             actOffset += ConstData.F12022LapSize;
         }
         else if (GameVersion == 2023)
         {
-            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapData2023(ref dataPacket, actOffset, packetLength);
+            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapDataSince2021(ref dataPacket, actOffset, packetLength, new LapData2023(), ConstData.F12023LapSize);
 
             actOffset += ConstData.F12023LapSize;
         }
         else if (GameVersion == 2024)
         {
-            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapData2024(ref dataPacket, actOffset, packetLength);
+            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapDataSince2021(ref dataPacket, actOffset, packetLength, new LapData2024(), ConstData.F12024LapSize);
 
             actOffset += ConstData.F12024LapSize;
         }
         else if (GameVersion == 2025)
         {
-            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapData2025(ref dataPacket, actOffset, packetLength);
+            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapDataSince2021(ref dataPacket, actOffset, packetLength, new LapData2025(), ConstData.F12025LapSize);
 
             actOffset += ConstData.F12025LapSize;
         }
         else if (GameVersion == 2026)
         {
-            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapData2026(ref dataPacket, actOffset, packetLength);
+            lapDataComplete.LapData[carIndex] = ExtractSingleCarLapDataSince2021(ref dataPacket, actOffset, packetLength, new LapData2026(), ConstData.F12026LapSize);
 
             actOffset += ConstData.F12026LapSize;
         }
@@ -195,7 +195,7 @@ internal class PacketToLapData : PacketToXBase
     }
 
     /// <summary>
-    /// Extraction of one lap data for one car
+    /// Extraction of one lap data for one car (F1 2019)
     /// </summary>
     /// <param name="dataPacket">Received data</param>
     /// <param name="offsetToStart">Offset to start</param>
@@ -229,55 +229,9 @@ internal class PacketToLapData : PacketToXBase
 
             actOffset += ConstData.TypeFloat;
 
-            lapData.LapDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
+            actOffset = ExtractLapProgress(ref dataPacket, actOffset, lapData);
 
-            actOffset += ConstData.TypeFloat;
-
-            lapData.TotalDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SafetyCarDelta = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.CarPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CurrentLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var pitStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentPitStatus = (PitStatus)pitStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentSector = (Sector)actSector + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
+            actOffset = ExtractLapState2019(ref dataPacket, actOffset, lapData);
 
             var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
@@ -288,7 +242,7 @@ internal class PacketToLapData : PacketToXBase
     }
 
     /// <summary>
-    /// Extraction of one lap data for one car
+    /// Extraction of one lap data for one car (F1 2020)
     /// </summary>
     /// <param name="dataPacket">Received data</param>
     /// <param name="offsetToStart">Offset to start</param>
@@ -362,55 +316,9 @@ internal class PacketToLapData : PacketToXBase
 
             actOffset += ConstData.TypeUInt8;
 
-            lapData.LapDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
+            actOffset = ExtractLapProgress(ref dataPacket, actOffset, lapData);
 
-            actOffset += ConstData.TypeFloat;
-
-            lapData.TotalDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SafetyCarDelta = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.CarPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CurrentLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var pitStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentPitStatus = (PitStatus)pitStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentSector = (Sector)actSector + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
+            actOffset = ExtractLapState2019(ref dataPacket, actOffset, lapData);
 
             var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
@@ -421,857 +329,288 @@ internal class PacketToLapData : PacketToXBase
     }
 
     /// <summary>
-    /// Extraction of one lap data for one car
+    /// Extraction of one lap data for one car from F1 2021 on. Every later game year only adds fields to the F1 2021
+    /// layout, so the lap data object of the current game version is passed in and filled here
     /// </summary>
     /// <param name="dataPacket">Received data</param>
     /// <param name="offsetToStart">Offset to start</param>
     /// <param name="packetLength">Size of received packet</param>
+    /// <param name="lapData">Lap data object of the current game version</param>
+    /// <param name="lapSize">Size of the lap data of one car in the current game version</param>
     /// <returns>Lap data</returns>
-    private LapData2021 ExtractSingleCarLapData2021(ref byte dataPacket, int offsetToStart, int packetLength)
+    private LapData2021 ExtractSingleCarLapDataSince2021(ref byte dataPacket, int offsetToStart, int packetLength, LapData2021 lapData, int lapSize)
     {
-        var lapData = new LapData2021();
-
-        if (packetLength >= offsetToStart + ConstData.F12021LapSize)
+        if (packetLength >= offsetToStart + lapSize)
         {
-            var actOffset = offsetToStart;
+            var actOffset = GameVersion >= 2023 && lapData is LapData2023 lapData2023
+                                ? ExtractLapTimes2023(ref dataPacket, offsetToStart, lapData2023)
+                                : ExtractLapTimes2021(ref dataPacket, offsetToStart, lapData);
 
-            lapData.LastLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+            actOffset = ExtractLapProgress(ref dataPacket, actOffset, lapData);
 
-            actOffset += ConstData.TypeUInt32;
+            actOffset = ExtractLapStateSince2021(ref dataPacket, actOffset, lapData);
 
-            lapData.CurrentLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+            if (GameVersion >= 2024 && lapData is LapData2024 lapData2024)
+            {
+                lapData2024.SpeedTrapFastestSpeed = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            actOffset += ConstData.TypeUInt32;
+                actOffset += ConstData.TypeFloat;
 
-            lapData.Sector1Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.Sector2Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.LapDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.TotalDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SafetyCarDelta = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.CarPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CurrentLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var pitStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentPitStatus = (PitStatus)pitStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberPitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentSector = (Sector)actSector + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.Warnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedDriveThroughPens = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedStopAndGoPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentResultStatus = ResultStatusMapper.MapResultStatus2021(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsPitLaneTimerActive = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.PitLaneTimeInLane = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopTimer = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopShouldServePenalty = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
+                lapData2024.SpeedTrapFastestLap = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+            }
         }
 
         return lapData;
     }
 
     /// <summary>
-    /// Extraction of one lap data for one car
+    /// Extract the lap and sector times of F1 2021 and F1 2022
     /// </summary>
     /// <param name="dataPacket">Received data</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Lap data</returns>
-    private LapData2022 ExtractSingleCarLapData2022(ref byte dataPacket, int offsetToStart, int packetLength)
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="lapData">Lap data</param>
+    /// <returns>New offset</returns>
+    private int ExtractLapTimes2021(ref byte dataPacket, int actOffset, LapData2021 lapData)
     {
-        var lapData = new LapData2022();
+        lapData.LastLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-        if (packetLength >= offsetToStart + ConstData.F12022LapSize)
-        {
-            var actOffset = offsetToStart;
+        actOffset += ConstData.TypeUInt32;
 
-            lapData.LastLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+        lapData.CurrentLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            actOffset += ConstData.TypeUInt32;
+        actOffset += ConstData.TypeUInt32;
 
-            lapData.CurrentLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+        lapData.Sector1Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            actOffset += ConstData.TypeUInt32;
+        actOffset += ConstData.TypeUInt16;
 
-            lapData.Sector1Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+        lapData.Sector2Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            actOffset += ConstData.TypeUInt16;
+        actOffset += ConstData.TypeUInt16;
 
-            lapData.Sector2Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.LapDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.TotalDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SafetyCarDelta = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.CarPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CurrentLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var pitStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentPitStatus = (PitStatus)pitStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberPitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentSector = (Sector)actSector + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.Warnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedDriveThroughPens = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedStopAndGoPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentResultStatus = ResultStatusMapper.MapResultStatus2022(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsPitLaneTimerActive = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.PitLaneTimeInLane = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopTimer = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopShouldServePenalty = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-        }
-
-        return lapData;
+        return actOffset;
     }
 
     /// <summary>
-    /// Extraction of one lap data for one car
+    /// Extract the lap and sector times and the deltas of F1 2023 and newer, F1 2024 added the minute parts of the
+    /// deltas
     /// </summary>
     /// <param name="dataPacket">Received data</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Lap data</returns>
-    private LapData2023 ExtractSingleCarLapData2023(ref byte dataPacket, int offsetToStart, int packetLength)
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="lapData">Lap data</param>
+    /// <returns>New offset</returns>
+    private int ExtractLapTimes2023(ref byte dataPacket, int actOffset, LapData2023 lapData)
     {
-        var lapData = new LapData2023();
+        var lapData2024 = GameVersion >= 2024 ? lapData as LapData2024 : null;
 
-        if (packetLength >= offsetToStart + ConstData.F12023LapSize)
+        lapData.LastLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt32;
+
+        lapData.CurrentLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt32;
+
+        lapData.Sector1Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt16;
+
+        lapData.Sector1TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        lapData.Sector2Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt16;
+
+        lapData.Sector2TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        lapData.DeltaToCarInFront = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt16;
+
+        if (lapData2024 is not null)
         {
-            var actOffset = offsetToStart;
-
-            lapData.LastLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            lapData.CurrentLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            lapData.Sector1Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.Sector1TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+            lapData2024.DeltaToCarInFrontMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
             actOffset += ConstData.TypeUInt8;
-
-            lapData.Sector2Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.Sector2TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.DeltaToCarInFront = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.DeltaToRaceLeader = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.LapDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.TotalDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SafetyCarDelta = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.CarPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CurrentLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var pitStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentPitStatus = (PitStatus)pitStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberPitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentSector = (Sector)actSector + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.Warnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CornerCuttingWarnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedDriveThroughPens = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedStopAndGoPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentResultStatus = ResultStatusMapper.MapResultStatus2023(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsPitLaneTimerActive = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.PitLaneTimeInLane = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopTimer = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopShouldServePenalty = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
         }
 
-        return lapData;
+        lapData.DeltaToRaceLeader = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt16;
+
+        if (lapData2024 is not null)
+        {
+            lapData2024.DeltaToRaceLeaderMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+            actOffset += ConstData.TypeUInt8;
+        }
+
+        return actOffset;
     }
 
     /// <summary>
-    /// Extraction of one lap data for one car
+    /// Extract the distances, position, lap number and pit status, which follow the times in every game version
     /// </summary>
     /// <param name="dataPacket">Received data</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Lap data</returns>
-    private LapData2024 ExtractSingleCarLapData2024(ref byte dataPacket, int offsetToStart, int packetLength)
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="lapData">Lap data</param>
+    /// <returns>New offset</returns>
+    private int ExtractLapProgress(ref byte dataPacket, int actOffset, LapDataBase lapData)
     {
-        var lapData = new LapData2024();
+        lapData.LapDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-        if (packetLength >= offsetToStart + ConstData.F12024LapSize)
-        {
-            var actOffset = offsetToStart;
+        actOffset += ConstData.TypeFloat;
 
-            lapData.LastLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+        lapData.TotalDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            actOffset += ConstData.TypeUInt32;
+        actOffset += ConstData.TypeFloat;
 
-            lapData.CurrentLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+        lapData.SafetyCarDelta = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            actOffset += ConstData.TypeUInt32;
+        actOffset += ConstData.TypeFloat;
 
-            lapData.Sector1Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+        lapData.CarPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            actOffset += ConstData.TypeUInt16;
+        actOffset += ConstData.TypeUInt8;
 
-            lapData.Sector1TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+        lapData.CurrentLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            actOffset += ConstData.TypeUInt8;
+        actOffset += ConstData.TypeUInt8;
 
-            lapData.Sector2Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+        var pitStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            actOffset += ConstData.TypeUInt16;
+        lapData.CurrentPitStatus = (PitStatus)pitStatus + 1;
 
-            lapData.Sector2TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+        actOffset += ConstData.TypeUInt8;
 
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.DeltaToCarInFront = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.DeltaToCarInFrontMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.DeltaToRaceLeader = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.DeltaToRaceLeaderMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.LapDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.TotalDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SafetyCarDelta = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.CarPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CurrentLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var pitStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentPitStatus = (PitStatus)pitStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberPitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentSector = (Sector)actSector + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.Warnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CornerCuttingWarnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedDriveThroughPens = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedStopAndGoPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentResultStatus = ResultStatusMapper.MapResultStatus2023(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsPitLaneTimerActive = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.PitLaneTimeInLane = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopTimer = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopShouldServePenalty = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.SpeedTrapFastestSpeed = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SpeedTrapFastestLap = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-        }
-
-        return lapData;
+        return actOffset;
     }
 
     /// <summary>
-    /// Extraction of one lap data for one car
+    /// Extract the sector, validity, penalties, grid position and driver status of F1 2019 and F1 2020
     /// </summary>
     /// <param name="dataPacket">Received data</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Lap data</returns>
-    private LapData2025 ExtractSingleCarLapData2025(ref byte dataPacket, int offsetToStart, int packetLength)
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="lapData">Lap data</param>
+    /// <returns>Offset of the result status</returns>
+    private int ExtractLapState2019(ref byte dataPacket, int actOffset, LapDataBase lapData)
     {
-        var lapData = new LapData2025();
+        var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-        if (packetLength >= offsetToStart + ConstData.F12025LapSize)
-        {
-            var actOffset = offsetToStart;
+        lapData.CurrentSector = (Sector)actSector + 1;
 
-            lapData.LastLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+        actOffset += ConstData.TypeUInt8;
 
-            actOffset += ConstData.TypeUInt32;
+        lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            lapData.CurrentLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+        actOffset += ConstData.TypeUInt8;
 
-            actOffset += ConstData.TypeUInt32;
+        lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            lapData.Sector1Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+        actOffset += ConstData.TypeUInt8;
 
-            actOffset += ConstData.TypeUInt16;
+        lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            lapData.Sector1TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+        actOffset += ConstData.TypeUInt8;
 
-            actOffset += ConstData.TypeUInt8;
+        var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            lapData.Sector2Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+        lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
 
-            actOffset += ConstData.TypeUInt16;
+        actOffset += ConstData.TypeUInt8;
 
-            lapData.Sector2TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.DeltaToCarInFront = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.DeltaToCarInFrontMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.DeltaToRaceLeader = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.DeltaToRaceLeaderMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.LapDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.TotalDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SafetyCarDelta = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.CarPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CurrentLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var pitStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentPitStatus = (PitStatus)pitStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberPitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentSector = (Sector)actSector + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.Warnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CornerCuttingWarnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedDriveThroughPens = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedStopAndGoPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentResultStatus = ResultStatusMapper.MapResultStatus2023(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsPitLaneTimerActive = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.PitLaneTimeInLane = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopTimer = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopShouldServePenalty = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.SpeedTrapFastestSpeed = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SpeedTrapFastestLap = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-        }
-
-        return lapData;
+        return actOffset;
     }
 
     /// <summary>
-    /// Extraction of one lap data for one car (F1 2026 - layout identical to 2025)
+    /// Extract the pit stops, sector, validity, penalties, warnings, grid position, driver and result status and the
+    /// pit lane timers of F1 2021 and newer, F1 2023 added the corner cutting warnings
     /// </summary>
     /// <param name="dataPacket">Received data</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Lap data</returns>
-    private LapData2026 ExtractSingleCarLapData2026(ref byte dataPacket, int offsetToStart, int packetLength)
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="lapData">Lap data</param>
+    /// <returns>New offset</returns>
+    private int ExtractLapStateSince2021(ref byte dataPacket, int actOffset, LapData2021 lapData)
     {
-        var lapData = new LapData2026();
+        lapData.NumberPitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-        if (packetLength >= offsetToStart + ConstData.F12026LapSize)
+        actOffset += ConstData.TypeUInt8;
+
+        var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        lapData.CurrentSector = (Sector)actSector + 1;
+
+        actOffset += ConstData.TypeUInt8;
+
+        lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        lapData.Warnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        if (GameVersion >= 2023 && lapData is LapData2023 lapData2023)
         {
-            var actOffset = offsetToStart;
-
-            lapData.LastLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            lapData.CurrentLapTime = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            lapData.Sector1Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.Sector1TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+            lapData2023.CornerCuttingWarnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
             actOffset += ConstData.TypeUInt8;
-
-            lapData.Sector2Time = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.Sector2TimeMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.DeltaToCarInFront = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.DeltaToCarInFrontMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.DeltaToRaceLeader = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.DeltaToRaceLeaderMinutes = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.LapDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.TotalDistance = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SafetyCarDelta = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.CarPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CurrentLapNumber = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var pitStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentPitStatus = (PitStatus)pitStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberPitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var actSector = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentSector = (Sector)actSector + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsCurrentLapInvalid = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.TimePenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.Warnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.CornerCuttingWarnings = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedDriveThroughPens = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.NumberUnservedStopAndGoPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            lapData.CurrentResultStatus = ResultStatusMapper.MapResultStatus2023(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.IsPitLaneTimerActive = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.PitLaneTimeInLane = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopTimer = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-
-            lapData.PitStopShouldServePenalty = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            lapData.SpeedTrapFastestSpeed = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            lapData.SpeedTrapFastestLap = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
         }
 
-        return lapData;
+        lapData.NumberUnservedDriveThroughPens = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        lapData.NumberUnservedStopAndGoPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        lapData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        var driverStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        lapData.CurrentDriverStatus = (DriverStatus)driverStatus + 1;
+
+        actOffset += ConstData.TypeUInt8;
+
+        var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        lapData.CurrentResultStatus = GameVersion switch
+                                      {
+                                          2021 => ResultStatusMapper.MapResultStatus2021(resultStatus),
+                                          2022 => ResultStatusMapper.MapResultStatus2022(resultStatus),
+                                          _ => ResultStatusMapper.MapResultStatus2023(resultStatus)
+                                      };
+
+        actOffset += ConstData.TypeUInt8;
+
+        lapData.IsPitLaneTimerActive = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        lapData.PitLaneTimeInLane = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt16;
+
+        lapData.PitStopTimer = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt16;
+
+        lapData.PitStopShouldServePenalty = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt8;
+
+        return actOffset;
     }
 
     #endregion // Private methods

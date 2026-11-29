@@ -563,13 +563,14 @@ internal class PacketToSessionData : PacketToXBase
     /// <param name="dataPacket">Received data</param>
     /// <param name="actOffset">Current offset</param>
     /// <param name="sessionData">Session data object</param>
-    private void ExtractSessionData2021Core(ref byte dataPacket, int actOffset, SessionData2021 sessionData)
+    /// <returns>New offset</returns>
+    private int ExtractSessionData2021Core(ref byte dataPacket, int actOffset, SessionData2021 sessionData)
     {
         sessionData.NumberWeatherForecastSamples = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         actOffset += ConstData.TypeUInt8;
 
-        actOffset = ExtractWeatherForecast2021(ref dataPacket, actOffset, sessionData);
+        actOffset = ExtractWeatherForecastSince2021(ref dataPacket, actOffset, sessionData);
 
         var accuracy = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
@@ -646,6 +647,50 @@ internal class PacketToSessionData : PacketToXBase
         var raceLineType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
         sessionData.DynamicRaceLineType = (DynamicRaceLineType)raceLineType;
+
+        actOffset += ConstData.TypeUInt8;
+
+        return actOffset;
+    }
+
+    /// <summary>
+    /// Assign the F1 2022 specific fields of a session packet, which extend the F1 2021 fields
+    /// </summary>
+    /// <param name="dataPacket">Received data</param>
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="sessionData">Session data object</param>
+    /// <returns>New offset</returns>
+    private int ExtractSessionData2022Core(ref byte dataPacket, int actOffset, SessionData2022 sessionData)
+    {
+        actOffset = ExtractSessionData2021Core(ref dataPacket, actOffset, sessionData);
+
+        // Game mode - uint8
+        var gameMode = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        sessionData.GameMode = (GameMode)gameMode;
+
+        actOffset += ConstData.TypeUInt8;
+
+        // Rule set - uint8
+        var ruleSet = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        sessionData.RuleSet = (RuleSet)ruleSet;
+
+        actOffset += ConstData.TypeUInt8;
+
+        // Time of day - uint32
+        sessionData.LocalTimeOfDay = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        actOffset += ConstData.TypeUInt32;
+
+        // Session length - uint8
+        var sessionLength = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+        sessionData.SessionLength = (SessionLength)sessionLength;
+
+        actOffset += ConstData.TypeUInt8;
+
+        return actOffset;
     }
 
     /// <summary>
@@ -668,113 +713,7 @@ internal class PacketToSessionData : PacketToXBase
 
                 if (actOffset > offsetToStart)
                 {
-                    sessionData.NumberWeatherForecastSamples = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    actOffset = ExtractWeatherForecast2022(ref dataPacket, actOffset, sessionDataBase);
-
-                    var accuracy = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData.ForecastAccuracy = (ForecastAccuracy)accuracy;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData.AiDifficulty = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData.SeasonLinkIdentifier = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt32;
-
-                    sessionData.WeekendLinkIdentifier = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt32;
-
-                    sessionData.SessionLinkIdentifier = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt32;
-
-                    sessionData.PitStopWindowIdealLap = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData.PitStopWindowLatestLap = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData.PitStopRejoinPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData.IsSteeringAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    var brakingAssist = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData.BrakingAssist = (BrakingAssist)brakingAssist;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    var gearboxAssist = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData.GearboxAssist = (GearboxAssist)gearboxAssist;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData.IsPitAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData.IsPitReleaseAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData.IsERSAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData.IsDRSAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    var raceLine = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData.DynamicRaceLine = (DynamicRaceLine)raceLine;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    var raceLineType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData.DynamicRaceLineType = (DynamicRaceLineType)raceLineType;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    // Game mode - uint8
-                    var gameMode = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData.GameMode = (GameMode)gameMode;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    // Rule set - uint8
-                    var ruleSet = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData.RuleSet = (RuleSet)ruleSet;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    // Time of day - uint32
-                    sessionData.LocalTimeOfDay = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt32;
-
-                    // Session length - uint8
-                    var sessionLength = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData.SessionLength = (SessionLength)sessionLength;
+                    ExtractSessionData2022Core(ref dataPacket, actOffset, sessionData);
 
                     retValue = true;
                 }
@@ -1138,115 +1077,7 @@ internal class PacketToSessionData : PacketToXBase
 
         if (sessionDataBase is SessionData2023 sessionData)
         {
-            sessionData.NumberWeatherForecastSamples = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            actOffset = ExtractWeatherForecast2023(ref dataPacket, actOffset, sessionDataBase);
-
-            var accuracy = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            sessionData.ForecastAccuracy = (ForecastAccuracy)accuracy;
-
-            actOffset += ConstData.TypeUInt8;
-
-            sessionData.AiDifficulty = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            sessionData.SeasonLinkIdentifier = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            sessionData.WeekendLinkIdentifier = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            sessionData.SessionLinkIdentifier = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            sessionData.PitStopWindowIdealLap = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            sessionData.PitStopWindowLatestLap = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            sessionData.PitStopRejoinPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            sessionData.IsSteeringAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var brakingAssist = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            sessionData.BrakingAssist = (BrakingAssist)brakingAssist;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var gearboxAssist = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            sessionData.GearboxAssist = (GearboxAssist)gearboxAssist;
-
-            actOffset += ConstData.TypeUInt8;
-
-            sessionData.IsPitAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            sessionData.IsPitReleaseAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            sessionData.IsERSAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            sessionData.IsDRSAssist = Unsafe.ReadUnaligned<bool>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var raceLine = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            sessionData.DynamicRaceLine = (DynamicRaceLine)raceLine;
-
-            actOffset += ConstData.TypeUInt8;
-
-            var raceLineType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            sessionData.DynamicRaceLineType = (DynamicRaceLineType)raceLineType;
-
-            actOffset += ConstData.TypeUInt8;
-
-            // Game mode - uint8
-            var gameMode = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            sessionData.GameMode = (GameMode)gameMode;
-
-            actOffset += ConstData.TypeUInt8;
-
-            // Rule set - uint8
-            var ruleSet = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            sessionData.RuleSet = (RuleSet)ruleSet;
-
-            actOffset += ConstData.TypeUInt8;
-
-            // Time of day - uint32
-            sessionData.LocalTimeOfDay = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            // Session length - uint8
-            var sessionLength = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            sessionData.SessionLength = (SessionLength)sessionLength;
-
-            actOffset += ConstData.TypeUInt8;
+            actOffset = ExtractSessionData2022Core(ref dataPacket, actOffset, sessionData);
 
             // Speed unit lead player - uint8
             var unit = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
@@ -1350,200 +1181,63 @@ internal class PacketToSessionData : PacketToXBase
     }
 
     /// <summary>
-    /// Extract weather information from packet
+    /// Extract weather information from packet, the layout of a forecast sample is unchanged since F1 2021
     /// </summary>
     /// <param name="dataPacket">Received packet</param>
     /// <param name="actOffset">Current offset</param>
-    /// <param name="sessionDataBase">Session data</param>
+    /// <param name="sessionData">Session data</param>
     /// <returns>New offset</returns>
-    private int ExtractWeatherForecast2021(ref byte dataPacket, int actOffset, ISessionDataBase sessionDataBase)
+    private int ExtractWeatherForecastSince2021(ref byte dataPacket, int actOffset, SessionData2021 sessionData)
     {
-        if (sessionDataBase is SessionData2021 sessionData21)
+        for (int forecastSample = 0; forecastSample < sessionData.WeatherForecastSamples.Length; forecastSample++)
         {
-            for (int weatherSampleIndex = 0; weatherSampleIndex < sessionData21.WeatherForecastSamples.Length; weatherSampleIndex++)
+            if (forecastSample < sessionData.NumberWeatherForecastSamples)
             {
-                if (weatherSampleIndex < sessionData21.NumberWeatherForecastSamples)
-                {
-                    sessionData21.WeatherForecastSamples[weatherSampleIndex] = new WeatherForecastSample();
+                sessionData.WeatherForecastSamples[forecastSample] = new WeatherForecastSample();
 
-                    var sessionType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                var sessionType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-                    sessionData21.WeatherForecastSamples[weatherSampleIndex].SessionType = (SessionType)sessionType;
+                sessionData.WeatherForecastSamples[forecastSample].SessionType = (SessionType)sessionType;
 
-                    actOffset += ConstData.TypeUInt8;
+                actOffset += ConstData.TypeUInt8;
 
-                    sessionData21.WeatherForecastSamples[weatherSampleIndex].TimeOffset = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                sessionData.WeatherForecastSamples[forecastSample].TimeOffset = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-                    actOffset += ConstData.TypeUInt8;
+                actOffset += ConstData.TypeUInt8;
 
-                    var weather = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                var weather = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-                    sessionData21.WeatherForecastSamples[weatherSampleIndex].Weather = (WeatherCondition)weather;
+                sessionData.WeatherForecastSamples[forecastSample].Weather = (WeatherCondition)weather;
 
-                    actOffset += ConstData.TypeUInt8;
+                actOffset += ConstData.TypeUInt8;
 
-                    sessionData21.WeatherForecastSamples[weatherSampleIndex].TrackTemperature = (sbyte)Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                sessionData.WeatherForecastSamples[forecastSample].TrackTemperature = (sbyte)Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-                    actOffset += ConstData.TypeInt8;
+                actOffset += ConstData.TypeInt8;
 
-                    var tempChange = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                var tempChange = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-                    sessionData21.WeatherForecastSamples[weatherSampleIndex].TrackTemperatureChange = (TemperatureChange)tempChange;
+                sessionData.WeatherForecastSamples[forecastSample].TrackTemperatureChange = (TemperatureChange)tempChange;
 
-                    actOffset += ConstData.TypeInt8;
+                actOffset += ConstData.TypeInt8;
 
-                    sessionData21.WeatherForecastSamples[weatherSampleIndex].AirTemperature = (sbyte)Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                sessionData.WeatherForecastSamples[forecastSample].AirTemperature = (sbyte)Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-                    actOffset += ConstData.TypeInt8;
+                actOffset += ConstData.TypeInt8;
 
-                    tempChange = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                tempChange = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-                    sessionData21.WeatherForecastSamples[weatherSampleIndex].AirTemperatureChange = (TemperatureChange)tempChange;
+                sessionData.WeatherForecastSamples[forecastSample].AirTemperatureChange = (TemperatureChange)tempChange;
 
-                    actOffset += ConstData.TypeInt8;
+                actOffset += ConstData.TypeInt8;
 
-                    sessionData21.WeatherForecastSamples[weatherSampleIndex].RainPercentage = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+                sessionData.WeatherForecastSamples[forecastSample].RainPercentage = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-                    actOffset += ConstData.TypeUInt8;
-                }
-                else
-                {
-                    actOffset += ConstData.F12021WeatherForecastSize;
-                }
+                actOffset += ConstData.TypeUInt8;
             }
-        }
-
-        return actOffset;
-    }
-
-    /// <summary>
-    /// Extract weather information from packet
-    /// </summary>
-    /// <param name="dataPacket">Received packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="sessionDataBase">Session data</param>
-    /// <returns>New offset</returns>
-    private int ExtractWeatherForecast2022(ref byte dataPacket, int actOffset, ISessionDataBase sessionDataBase)
-    {
-        if (sessionDataBase is SessionData2022 sessionData22)
-        {
-            for (int forecastSample = 0; forecastSample < sessionData22.WeatherForecastSamples.Length; forecastSample++)
+            else
             {
-                if (forecastSample < sessionData22.NumberWeatherForecastSamples)
-                {
-                    sessionData22.WeatherForecastSamples[forecastSample] = new WeatherForecastSample();
-
-                    var sessionType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData22.WeatherForecastSamples[forecastSample].SessionType = (SessionType)sessionType;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData22.WeatherForecastSamples[forecastSample].TimeOffset = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    var weather = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData22.WeatherForecastSamples[forecastSample].Weather = (WeatherCondition)weather;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData22.WeatherForecastSamples[forecastSample].TrackTemperature = (sbyte)Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeInt8;
-
-                    var tempChange = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData22.WeatherForecastSamples[forecastSample].TrackTemperatureChange = (TemperatureChange)tempChange;
-
-                    actOffset += ConstData.TypeInt8;
-
-                    sessionData22.WeatherForecastSamples[forecastSample].AirTemperature = (sbyte)Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeInt8;
-
-                    tempChange = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData22.WeatherForecastSamples[forecastSample].AirTemperatureChange = (TemperatureChange)tempChange;
-
-                    actOffset += ConstData.TypeInt8;
-
-                    sessionData22.WeatherForecastSamples[forecastSample].RainPercentage = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-                }
-                else
-                {
-                    actOffset += ConstData.F12022WeatherForecastSize;
-                }
-            }
-        }
-
-        return actOffset;
-    }
-
-    /// <summary>
-    /// Extract weather information from packet
-    /// </summary>
-    /// <param name="dataPacket">Received packet</param>
-    /// <param name="actOffset">Current offset</param>
-    /// <param name="sessionDataBase">Session data</param>
-    /// <returns>New offset</returns>
-    private int ExtractWeatherForecast2023(ref byte dataPacket, int actOffset, ISessionDataBase sessionDataBase)
-    {
-        if (sessionDataBase is SessionData2023 sessionData23)
-        {
-            for (int forecastSample = 0; forecastSample < sessionData23.WeatherForecastSamples.Length; forecastSample++)
-            {
-                if (forecastSample < sessionData23.NumberWeatherForecastSamples)
-                {
-                    sessionData23.WeatherForecastSamples[forecastSample] = new WeatherForecastSample();
-
-                    var sessionType = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData23.WeatherForecastSamples[forecastSample].SessionType = (SessionType)sessionType;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData23.WeatherForecastSamples[forecastSample].TimeOffset = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    var weather = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData23.WeatherForecastSamples[forecastSample].Weather = (WeatherCondition)weather;
-
-                    actOffset += ConstData.TypeUInt8;
-
-                    sessionData23.WeatherForecastSamples[forecastSample].TrackTemperature = (sbyte)Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeInt8;
-
-                    var tempChange = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData23.WeatherForecastSamples[forecastSample].TrackTemperatureChange = (TemperatureChange)tempChange;
-
-                    actOffset += ConstData.TypeInt8;
-
-                    sessionData23.WeatherForecastSamples[forecastSample].AirTemperature = (sbyte)Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeInt8;
-
-                    tempChange = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    sessionData23.WeatherForecastSamples[forecastSample].AirTemperatureChange = (TemperatureChange)tempChange;
-
-                    actOffset += ConstData.TypeInt8;
-
-                    sessionData23.WeatherForecastSamples[forecastSample].RainPercentage = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                    actOffset += ConstData.TypeUInt8;
-                }
-                else
-                {
-                    actOffset += ConstData.F12023WeatherForecastSize;
-                }
+                actOffset += ConstData.F12021WeatherForecastSize;
             }
         }
 
