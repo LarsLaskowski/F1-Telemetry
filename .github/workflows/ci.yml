@@ -205,7 +205,6 @@ jobs:
       - name: Build
         run: npm run build
 
-      # No spec files exist yet. Enable this step once tests are added; the
-      # unit tests run with Vitest in jsdom, so no browser is required.
-      # - name: Test
-      #   run: npm test -- --watch=false
+      # The unit tests run with Vitest in jsdom, so no browser is required.
+      - name: Test
+        run: npm test -- --watch=false

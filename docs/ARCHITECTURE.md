@@ -130,6 +130,21 @@ The driver tracker shows every car of the live session on the learned outline:
   `SubscribeLivePositions` (group `LivePositions`), because ten updates per second
   with 20+ cars are wasted bandwidth for pages without the tracker.
   `UnsubscribeLivePositions` leaves the group again.
+- In the frontend, **`TrackMapComponent`** (`app-track-map`, shown on the live
+  session page) subscribes through `SignalrService.subscribeLivePositions()`,
+  which counts the subscribers, joins the group once connected and joins again
+  after an automatic reconnect, because the server forgets the groups of a
+  reconnected connection. The component loads the outline for the track and game
+  version named in the snapshot, draws it as SVG (`utils/trackmap.ts`) and moves
+  a dot per car in team color with a 100 ms CSS transition, so the cars glide
+  between two snapshots. Cars in the garage are hidden. If the outline is not
+  learned yet, it is requested again every 30 seconds.
+- **Map orientation:** the SVG uses the world X/Z coordinates unchanged.
+  Inverting Z (the usual "Y up" conversion) mirrors the tracks, which was
+  verified against the known direction of travel of the recorded tracks
+  (Silverstone, Austria, Shanghai and Melbourne clockwise, Jeddah
+  counter-clockwise). The game world has no north, so a track may appear
+  rotated compared to official maps.
 
 ## Game version specifications
 
@@ -292,7 +307,9 @@ The driver tracker shows every car of the live session on the learned outline:
   When adding new live-data consumers, follow the same pattern: data received
   asynchronously outside a template-bound event needs an explicit
   `markForCheck()` call or it will not render until something else triggers
-  change detection.
+  change detection. Components that keep their state in Angular signals (e.g.
+  `TrackMapComponent`) need no `markForCheck()`, because setting a signal that
+  the template reads schedules change detection by itself.
 - **Backend communication** is REST via `HttpClient` for request/response data
   plus a dedicated `SignalrService` wrapping `@microsoft/signalr`'s
   `HubConnectionBuilder` (with automatic reconnect) for the live `/live` hub

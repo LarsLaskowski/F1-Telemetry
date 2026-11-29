@@ -8,10 +8,11 @@ import { LiveSessionViewData } from '../data/livesessionviewdata';
 import { DriverViewData } from '../data/driverviewdata';
 import { LoggerService } from '../services/logger.service';
 import { NotificationService } from '../services/notification.service';
+import { TrackMapComponent } from '../trackmap/trackmap.component';
 
 @Component(
 {
-  imports: [CommonModule],
+  imports: [CommonModule, TrackMapComponent],
   selector: 'app-livesession',
   templateUrl: './livesession.component.html'
 })

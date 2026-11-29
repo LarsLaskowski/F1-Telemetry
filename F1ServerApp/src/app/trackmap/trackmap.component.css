@@ -1,0 +1,46 @@
+:host {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.track-map {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+}
+
+.track-outline {
+  fill: none;
+  stroke: #4a4a4a;
+  stroke-linejoin: round;
+}
+
+.track-start-finish {
+  fill: none;
+  stroke: #ffffff;
+}
+
+.track-car {
+  transition: transform 100ms linear;
+}
+
+.track-car circle {
+  stroke: #000000;
+}
+
+.track-car text {
+  fill: #ffffff;
+  font-weight: bold;
+  paint-order: stroke;
+  stroke: #000000;
+  stroke-width: 0.15em;
+  pointer-events: none;
+}
+
+.track-car-player circle {
+  stroke: #ffd700;
+}
+
+.track-map-info {
+  font-style: italic;
+}
