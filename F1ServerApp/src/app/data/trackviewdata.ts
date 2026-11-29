@@ -1,9 +1,11 @@
 import { TrackViewApiData } from "./trackviewdata_api";
-import { HttpClient } from "@angular/common/http";
+import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { FastestLapOfTrackViewApiData } from "./fastestlapoftrackviewdata_api";
 import { FastestLapOfTrackViewData } from "./fastestlapoftrackviewdata";
 import { CalculateTimes } from "../utils/calculatetimes";
 import { FastestLapSessionType, Formula, matchFastestLapSessionType, matchFormulaType } from "./enums";
+import { TrackShapePointApiData } from "./trackshapepointdata_api";
+import { TrackMap, TrackMapGeometry } from "../utils/trackmap";
 
 export class TrackViewData
 {
@@ -16,6 +18,9 @@ export class TrackViewData
   imagePath: string = "";
   fastestLaps: Set<FastestLapOfTrackViewData> = new Set();
   isLoadingLaps: boolean = false;
+
+  // Learned outline of the most recent game version, the stored image is shown while there is none
+  shape: TrackMapGeometry | null = null;
   
   private httpClient: HttpClient | undefined;
   private baseUrl: string = "";
@@ -47,6 +52,8 @@ export class TrackViewData
 
         if (this.httpClient != null)
         {
+          this.loadShape(this.httpClient, onUpdate);
+
           this.isLoadingLaps = true;
 
           this.httpClient.get<FastestLapOfTrackViewApiData[]>(this.baseUrl + 'api/fastestlap/fastestlap/' + this.trackId).subscribe(
@@ -81,5 +88,26 @@ export class TrackViewData
         }
       }
     }
+  }
+
+  // Loads the learned outline of the most recent game version, a track that was not learned yet keeps its image
+  private loadShape(httpClient: HttpClient, onUpdate?: () => void)
+  {
+    httpClient.get<TrackShapePointApiData[]>(this.baseUrl + 'api/tracks/track/' + this.trackId + '/shape').subscribe(
+    {
+      next: (points) =>
+      {
+        this.shape = TrackMap.createGeometry(points ?? []);
+
+        onUpdate?.();
+      },
+      error: (err: HttpErrorResponse) =>
+      {
+        if (err.status !== 404)
+        {
+          console.log(err);
+        }
+      }
+    });
   }
 }

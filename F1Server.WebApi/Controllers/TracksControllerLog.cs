@@ -55,5 +55,13 @@ internal static partial class TracksControllerLog
     [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Track shape loaded ({PointsLoaded} points).")]
     public static partial void TrackShapeLoaded(this ILogger logger, int pointsLoaded);
 
+    /// <summary>
+    /// Logs the start of the loading of the most recent track shape
+    /// </summary>
+    /// <param name="logger">Logger instance</param>
+    /// <param name="trackId">Id of the track</param>
+    [LoggerMessage(EventId = 7, Level = LogLevel.Information, Message = "Latest track shape loading ({TrackId})...")]
+    public static partial void LoadingLatestTrackShape(this ILogger logger, long trackId);
+
     #endregion // Methods
 }

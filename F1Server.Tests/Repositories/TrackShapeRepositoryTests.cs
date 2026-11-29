@@ -1,5 +1,6 @@
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
+using F1Server.Db.Entity.Tables;
 using F1Server.Service.Tracks;
 
 namespace F1Server.Tests.Repositories;
@@ -44,6 +45,46 @@ public class TrackShapeRepositoryTests
         Assert.IsTrue(recorder.Builder.IsComplete, "The synthetic recorder must be complete!");
 
         return recorder;
+    }
+
+    /// <summary>
+    /// Creates a recorder with a straight track along the X axis that starts at the given position
+    /// </summary>
+    /// <param name="trackDbId">Database id of the track</param>
+    /// <param name="startX">World position X of the start/finish line</param>
+    /// <returns>Recorder with a complete shape</returns>
+    private static TrackShapeRecorder CreateCompleteRecorder(long trackDbId, float startX)
+    {
+        var recorder = new TrackShapeRecorder(trackDbId, TrackLength);
+
+        foreach (var lapDistance in Enumerable.Range(0, TrackLength))
+        {
+            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, startX + lapDistance, 1f, 0f));
+        }
+
+        return recorder;
+    }
+
+    /// <summary>
+    /// Adds a game version to the database
+    /// </summary>
+    /// <param name="dbFactory">Database factory</param>
+    /// <param name="version">Year of the game</param>
+    /// <param name="minorVersion">Minor version of the game</param>
+    /// <returns>Database id of the game version</returns>
+    private static long AddGameVersion(RepositoryFactory dbFactory, int version, int minorVersion)
+    {
+        var gameVersion = new GameVersionEntity
+                          {
+                              Version = version,
+                              Name = $"F1 {version} 1.{minorVersion}",
+                              MajorVersion = 1,
+                              MinorVersion = minorVersion
+                          };
+
+        Assert.IsTrue(dbFactory.GetRepository<GameVersionRepository>()?.Add(gameVersion), "The game version could not be added!");
+
+        return gameVersion.Id;
     }
 
     #endregion // Static methods
@@ -159,6 +200,69 @@ public class TrackShapeRepositoryTests
             Assert.IsFalse(isStored, "An incomplete shape must not be stored!");
             Assert.IsFalse(TrackShapeStorage.ExistsShape(dbFactory, trackDbId, GameVersionDbId), "No shape must exist after an incomplete recording!");
         }
+    }
+
+    /// <summary>
+    /// Verifies that the shape of the most recent game version is returned, regardless of the order the shapes were learned
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    public async Task TrackServiceGetLatestTrackShapeReturnsMostRecentGameVersionAsync()
+    {
+        const long trackDbId = 910006;
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var olderPatch = AddGameVersion(dbFactory, 2025, 3);
+            var newestGame = AddGameVersion(dbFactory, 2026, 1);
+            var newerPatch = AddGameVersion(dbFactory, 2025, 7);
+
+            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 1000f), olderPatch);
+            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 3000f), newestGame);
+            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 2000f), newerPatch);
+        }
+
+        var points = await new TrackService().GetLatestTrackShapeAsync(trackDbId).ConfigureAwait(false);
+
+        Assert.IsNotNull(points, "The latest shape must be returned!");
+        Assert.HasCount(TrackLength / 5, points, "Every point of the latest shape must be returned!");
+        Assert.AreEqual(3300f, points[60].PositionX, 0.5f, "The shape of the newest game must be returned!");
+    }
+
+    /// <summary>
+    /// Verifies that the newer patch of the same game is preferred
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    public async Task TrackServiceGetLatestTrackShapePrefersNewerPatchAsync()
+    {
+        const long trackDbId = 910007;
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var newerPatch = AddGameVersion(dbFactory, 2024, 9);
+            var olderPatch = AddGameVersion(dbFactory, 2024, 2);
+
+            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 2000f), newerPatch);
+            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 1000f), olderPatch);
+        }
+
+        var points = await new TrackService().GetLatestTrackShapeAsync(trackDbId).ConfigureAwait(false);
+
+        Assert.IsNotNull(points, "The latest shape must be returned!");
+        Assert.AreEqual(2300f, points[60].PositionX, 0.5f, "The shape of the newer patch must be returned!");
+    }
+
+    /// <summary>
+    /// Verifies that no latest shape is returned for a track that was not learned yet
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    public async Task TrackServiceGetLatestTrackShapeUnknownTrackReturnsNullAsync()
+    {
+        var points = await new TrackService().GetLatestTrackShapeAsync(919998).ConfigureAwait(false);
+
+        Assert.IsNull(points, "A track without learned shape must not return points!");
     }
 
     /// <summary>

@@ -157,6 +157,52 @@ public class TracksControllerTests
     }
 
     /// <summary>
+    /// Verifies that the latest learned shape of a track is returned without naming a game version
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    public async Task TracksControllerGetLatestTrackShapeReturnsPoints()
+    {
+        const long trackDbId = 771900003;
+        const int trackLength = 400;
+
+        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
+
+        foreach (var lapDistance in Enumerable.Range(0, trackLength))
+        {
+            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, lapDistance, 0f, 0f));
+        }
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, recorder, 771900004), "The test shape must be stored!");
+        }
+
+        var controller = CreateController();
+
+        var result = await controller.GetLatestTrackShape(trackDbId).ConfigureAwait(false);
+
+        var points = (result as OkObjectResult)?.Value as List<TrackShapePointData>;
+
+        Assert.IsNotNull(points, "The learned shape should be returned!");
+        Assert.HasCount(trackLength / 5, points, "Every point of the shape should be returned!");
+    }
+
+    /// <summary>
+    /// Verifies that a track without any learned shape is answered with not found
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    public async Task TracksControllerGetLatestTrackShapeUnknownTrackReturnsNotFound()
+    {
+        var controller = CreateController();
+
+        var result = await controller.GetLatestTrackShape(771999996L).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<NotFoundResult>(result, "A track without learned shape must be answered with not found!");
+    }
+
+    /// <summary>
     /// Verifies that a track without learned shape is answered with not found
     /// </summary>
     /// <returns>Task</returns>

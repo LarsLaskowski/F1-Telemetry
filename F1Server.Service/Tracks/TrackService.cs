@@ -2,6 +2,7 @@ using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
+using F1Server.Db.Entity.Tables;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -110,17 +111,59 @@ public class TrackService
 
             if (shape != null)
             {
-                points = shape.Points
-                              .OrderBy(p => p.PointIndex)
-                              .Select(p => new TrackShapePointData
-                                           {
-                                               PointIndex = p.PointIndex,
-                                               LapDistance = p.LapDistance,
-                                               PositionX = p.PositionX,
-                                               PositionY = p.PositionY,
-                                               PositionZ = p.PositionZ
-                                           })
-                              .ToList();
+                points = ToPointData(shape);
+            }
+        }
+
+        return points;
+    }
+
+    /// <summary>
+    /// Loads the learned shape of a track of the most recent game version with a learned shape, the world coordinates
+    /// may change between game releases, so the newest outline is the best match for the current game
+    /// </summary>
+    /// <param name="trackId">Database id of the track</param>
+    /// <returns>Points of the closed track outline ordered from the start/finish line, or <see langword="null"/> when no shape was learned yet</returns>
+    public async Task<List<TrackShapePointData>?> GetLatestTrackShapeAsync(long trackId)
+    {
+        List<TrackShapePointData>? points = null;
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var shapeQuery = dbFactory.GetRepository<TrackShapeRepository>()?.GetQuery();
+            var gameVersionQuery = dbFactory.GetRepository<GameVersionRepository>()?.GetQuery();
+
+            var gameVersionIds = shapeQuery == null
+                                     ? []
+                                     : await shapeQuery.Where(s => s.TrackId == trackId)
+                                                       .Select(s => s.GameVersionId)
+                                                       .ToListAsync()
+                                                       .ConfigureAwait(false);
+
+            if (gameVersionIds.Count > 0 && shapeQuery != null)
+            {
+                var gameVersions = gameVersionQuery == null
+                                       ? []
+                                       : await gameVersionQuery.Where(g => gameVersionIds.Contains(g.Id))
+                                                               .ToListAsync()
+                                                               .ConfigureAwait(false);
+
+                // Shapes of an unknown game version are only used when no shape of a known game version exists
+                var latestGameVersionId = gameVersions.OrderByDescending(g => g.Version)
+                                                      .ThenByDescending(g => g.MajorVersion)
+                                                      .ThenByDescending(g => g.MinorVersion)
+                                                      .Select(g => (long?)g.Id)
+                                                      .FirstOrDefault()
+                                              ?? gameVersionIds.Max();
+
+                var shape = await shapeQuery.Include(s => s.Points)
+                                            .FirstOrDefaultAsync(s => s.TrackId == trackId && s.GameVersionId == latestGameVersionId)
+                                            .ConfigureAwait(false);
+
+                if (shape != null)
+                {
+                    points = ToPointData(shape);
+                }
             }
         }
 
@@ -128,4 +171,28 @@ public class TrackService
     }
 
     #endregion // Methods
+
+    #region Private methods
+
+    /// <summary>
+    /// Converts the points of a stored shape
+    /// </summary>
+    /// <param name="shape">Stored shape with its points</param>
+    /// <returns>Points ordered from the start/finish line</returns>
+    private static List<TrackShapePointData> ToPointData(TrackShapeEntity shape)
+    {
+        return shape.Points
+                    .OrderBy(p => p.PointIndex)
+                    .Select(p => new TrackShapePointData
+                                 {
+                                     PointIndex = p.PointIndex,
+                                     LapDistance = p.LapDistance,
+                                     PositionX = p.PositionX,
+                                     PositionY = p.PositionY,
+                                     PositionZ = p.PositionZ
+                                 })
+                    .ToList();
+    }
+
+    #endregion // Private methods
 }

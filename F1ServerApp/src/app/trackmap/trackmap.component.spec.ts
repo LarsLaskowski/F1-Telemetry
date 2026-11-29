@@ -189,6 +189,80 @@ describe('TrackMapComponent', () =>
     httpTesting.expectNone(() => true);
   });
 
+  // Shows the outline with the cars of a snapshot
+  async function showMap(): Promise<HTMLElement>
+  {
+    signalrService.livePositions.next(createSnapshot(7, 25));
+    httpTesting.expectOne('http://server/api/tracks/track/7/shape/3').flush(points);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('lists every driver in the legend ordered by position', async () =>
+  {
+    const element = await showMap();
+    const entries = Array.from(element.querySelectorAll<HTMLLIElement>('li.track-legend-entry'));
+
+    expect(entries.length).toBe(3);
+    expect(entries.map(entry => entry.querySelector('.track-legend-name')?.textContent)).toEqual(['Driver', 'Driver', 'Driver']);
+    expect(entries[0].querySelector('.track-legend-position')?.textContent).toBe('P1');
+    expect(entries[1].classList).toContain('track-legend-garage');
+    expect(entries[1].querySelector('.track-legend-team')?.textContent).toBe('In garage');
+    expect(entries[2].querySelector('.track-legend-dot')?.classList).toContain('track-legend-player');
+  });
+
+  it('highlights the car of a hovered legend entry on the map', async () =>
+  {
+    const element = await showMap();
+    const playerEntry = element.querySelectorAll<HTMLLIElement>('li.track-legend-entry')[2];
+
+    playerEntry.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+
+    const activeCar = element.querySelector<SVGGElement>('g.track-car-active');
+
+    expect(activeCar?.querySelector('text')?.textContent).toBe('7');
+    expect(activeCar?.style.transform).toBe('translate(25px, 50px) scale(' + TrackMapComponent.highlightScale + ')');
+    expect(element.querySelector('svg')?.classList).toContain('track-map-highlighting');
+    expect(element.querySelector('g.track-car-highlight')).not.toBeNull();
+    expect(playerEntry.classList).toContain('track-legend-active');
+
+    playerEntry.dispatchEvent(new MouseEvent('mouseleave'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('g.track-car-active')).toBeNull();
+    expect(element.querySelector('g.track-car-highlight')).toBeNull();
+  });
+
+  it('highlights the car selected from outside, a hovered legend entry takes precedence', async () =>
+  {
+    const element = await showMap();
+
+    fixture.componentRef.setInput('highlightedCar', 0);
+    fixture.detectChanges();
+
+    expect(element.querySelector('g.track-car-active title')?.textContent).toBe('P1 Driver (Mercedes)');
+
+    element.querySelectorAll<HTMLLIElement>('li.track-legend-entry')[2].dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('g.track-car-active text')?.textContent).toBe('7');
+  });
+
+  it('draws no highlight for a car in the garage', async () =>
+  {
+    const element = await showMap();
+
+    fixture.componentRef.setInput('highlightedCar', 1);
+    fixture.detectChanges();
+
+    expect(element.querySelector('g.track-car-highlight')).toBeNull();
+    expect(element.querySelector('svg')?.classList).not.toContain('track-map-highlighting');
+    expect(element.querySelectorAll('li.track-legend-entry')[1].classList).toContain('track-legend-active');
+  });
+
   it('unsubscribes from the live positions when destroyed', () =>
   {
     fixture.destroy();

@@ -21,7 +21,14 @@
                 <div>Reference lap time: {{ track.referenceLapTime }}</div>
               }
             </mat-card-subtitle>
-            <img [src]="track.imagePath" alt="View of track {{ track.trackName }}">
+            @if (track.shape; as shape) {
+              <svg class="track-shape" [attr.viewBox]="shape.viewBox" preserveAspectRatio="xMidYMid meet" role="img" [attr.aria-label]="'Learned outline of track ' + track.trackName">
+                <path class="track-shape-outline" [attr.d]="shape.path" />
+                <path class="track-shape-start-finish" [attr.d]="shape.startFinishLine" />
+              </svg>
+            } @else {
+              <img [src]="track.imagePath" alt="View of track {{ track.trackName }}">
+            }
           </mat-card-title-group>
         </mat-card-header>
         <mat-card-content style="margin-top: 35px;">

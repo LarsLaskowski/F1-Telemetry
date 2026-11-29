@@ -99,6 +99,32 @@ describe('TrackMap', () =>
     expect(cars[0].label).toBe('');
   });
 
+  it('orders the legend by position and lists cars without position last', () =>
+  {
+    const cars = [
+      { ...createCar(0, DriverStatus.FlyingLap), carPosition: 0 },
+      { ...createCar(1, DriverStatus.InGarage), carPosition: 2 },
+      { ...createCar(2, DriverStatus.OnTrack, true), carPosition: 1 }
+    ];
+
+    const legend = TrackMap.createLegend(cars);
+
+    expect(legend.map(entry => entry.arrayIndex)).toEqual([2, 1, 0]);
+    expect(legend[0]).toEqual(
+    {
+      arrayIndex: 2,
+      label: '3',
+      position: 'P1',
+      driverName: 'Driver 2',
+      teamName: 'Ferrari',
+      color: '#E8002D',
+      isPlayer: true,
+      isInGarage: false
+    });
+    expect(legend[1].isInGarage).toBe(true);
+    expect(legend[2].position).toBe('');
+  });
+
   it('uses the known colors of the teams', () =>
   {
     expect(TrackMap.getTeamColor('Mercedes')).toBe('#27F4D2');
