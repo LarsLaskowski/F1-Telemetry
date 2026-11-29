@@ -117,6 +117,13 @@ Because the web app proxies `/api` and `/live` (including SignalR WebSockets), o
 web app container needs to be exposed, for example through a reverse proxy or a
 Cloudflare Tunnel.
 
+To address the service by its container or service name, both containers must be attached
+to the same user-defined Docker network (Docker Compose creates one automatically). The
+default `bridge` network does not resolve container names, and a network attached with
+`docker network connect` is lost when the container is recreated, so configure it
+persistently (`networks:` in Compose or `--network` with `docker run`). nginx resolves
+`F1SERVER_HOST` at startup and does not start if the name cannot be resolved.
+
 ### Health checks
 
 Both images define a Docker `HEALTHCHECK`. The service reports on
