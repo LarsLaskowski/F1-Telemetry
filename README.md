@@ -71,8 +71,8 @@ services:
     ports:
       - "8080:80"
     environment:
-      F1SERVER_HOST: f1-telemetry     # host of the service
-      F1SERVER_PORT: "4820"           # published API port of the service
+      F1SERVER_HOST: f1-telemetry     # host of the service, as seen from the web app container
+      F1SERVER_PORT: "80"             # API port of the service, as seen from the web app container
 
   db:
     image: postgres:17-alpine
@@ -109,9 +109,20 @@ The database schema is created and migrated automatically on startup.
 
 | Variable | Description |
 | --- | --- |
-| `F1SERVER_URL` | Full URL of the service, if it cannot be derived from host and port. |
-| `F1SERVER_HOST` | Host name of the F1-Telemetry service. |
-| `F1SERVER_PORT` | Published API port of the service (e.g. `4820` in the example above). |
+| `F1SERVER_HOST` | Host name of the F1-Telemetry service, reachable from the web app container. |
+| `F1SERVER_PORT` | API port of the service, reachable from the web app container (`80` inside the same Docker network, or the published port such as `4820` when using the Docker host address). |
+| `F1SERVER_URL` | Optional. Leave empty (recommended) so the browser calls `/api` and `/live` on the web app's own origin and nginx proxies them to the service. Only set it if the browser has to reach the service directly under a different, publicly reachable URL. |
+
+Because the web app proxies `/api` and `/live` (including SignalR WebSockets), only the
+web app container needs to be exposed, for example through a reverse proxy or a
+Cloudflare Tunnel.
+
+To address the service by its container or service name, both containers must be attached
+to the same user-defined Docker network (Docker Compose creates one automatically). The
+default `bridge` network does not resolve container names, and a network attached with
+`docker network connect` is lost when the container is recreated, so configure it
+persistently (`networks:` in Compose or `--network` with `docker run`). nginx resolves
+`F1SERVER_HOST` at startup and does not start if the name cannot be resolved.
 
 ### Health checks
 
