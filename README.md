@@ -10,6 +10,10 @@ ships as two Docker images:
 | Telemetry service | [`networlddev/f1-telemetry`](https://hub.docker.com/r/networlddev/f1-telemetry) | Receives and processes telemetry packets, exposes the API |
 | Web interface | [`networlddev/f1-telemetry-app`](https://hub.docker.com/r/networlddev/f1-telemetry-app) | Visualizes the stored data |
 
+The live session view shows every car on the track map learned from the motion packets. Hovering a driver in the legend or in the timing table highlights the car on the map.
+
+![Live driver tracker on the live session page](docs/images/live-drivertracker.gif)
+
 ---
 
 ## Setup with Docker
