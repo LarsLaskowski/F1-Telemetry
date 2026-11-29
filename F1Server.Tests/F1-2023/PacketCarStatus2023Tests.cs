@@ -192,9 +192,7 @@ public class PacketCarStatus2023Tests
 
             if (carStatus is CarStatus statusData && statusData.PacketData is CarStatus2023)
             {
-                var isCorrect = statusData.PacketData.CarStatusData[0].FuelCapacity == 110;
-
-                Assert.IsTrue(isCorrect, "Incorrect fuel capacity!");
+                Assert.AreEqual(110F, statusData.PacketData.CarStatusData[0].FuelCapacity, 0.0001F, "Incorrect fuel capacity!");
             }
             else
             {

@@ -141,7 +141,10 @@ describe('TrackMapComponent', () =>
 
     signalrService.livePositions.next(createSnapshot(8, 25));
 
-    httpTesting.expectOne('http://server/api/tracks/track/8/shape/3').flush(points);
+    const request = httpTesting.expectOne('http://server/api/tracks/track/8/shape/3');
+
+    expect(request.request.method).toBe('GET');
+    request.flush(points);
   });
 
   it('reports an outline that is not learned yet and requests it again after the retry delay', async () =>
@@ -185,8 +188,10 @@ describe('TrackMapComponent', () =>
   it('ignores snapshots without known track', () =>
   {
     signalrService.livePositions.next(createSnapshot(0, 25));
+    fixture.detectChanges();
 
     httpTesting.expectNone(() => true);
+    expect(getInfo()).toBe('Waiting for live positions...');
   });
 
   // Shows the outline with the cars of a snapshot

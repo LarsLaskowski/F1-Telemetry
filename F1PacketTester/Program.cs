@@ -170,7 +170,7 @@ internal static class Program
     /// <param name="fInfo">File information</param>
     /// <param name="data">Packet data</param>
     /// <param name="memRef">Reference to the packet data</param>
-    private static void TestSessionPacket2024(int packetHeaderSize, ConsoleProgressBar progressBar, FileInfo fInfo, Span<byte> data, ref byte memRef)
+    private static void TestSessionPacket2024(int packetHeaderSize, ConsoleProgressBar progressBar, FileInfo fInfo, ReadOnlySpan<byte> data, ref byte memRef)
     {
         if (data.Length > packetHeaderSize + 19)
         {

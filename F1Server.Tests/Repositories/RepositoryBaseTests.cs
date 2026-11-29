@@ -119,9 +119,10 @@ public class RepositoryBaseTests
 
             Assert.IsNotNull(query, "Query should be resolvable!");
 
-            var updatedNames = query.Where(n => n.NationalityGameId == 9003 || n.NationalityGameId == 9004)
-                                    .Select(n => n.Name)
-                                    .ToList();
+            var updatedNames = await query.Where(n => n.NationalityGameId == 9003 || n.NationalityGameId == 9004)
+                                          .Select(n => n.Name)
+                                          .ToListAsync(TestContext.CancellationToken)
+                                          .ConfigureAwait(false);
 
             Assert.Contains("UpdateRangeAsyncTestA-Updated", updatedNames, "Updated name for entity A should be persisted!");
             Assert.Contains("UpdateRangeAsyncTestB-Updated", updatedNames, "Updated name for entity B should be persisted!");
@@ -163,9 +164,10 @@ public class RepositoryBaseTests
 
             Assert.IsNotNull(query, "Query should be resolvable!");
 
-            var insertedNames = query.Where(n => n.NationalityGameId == 9005 || n.NationalityGameId == 9006)
-                                     .Select(n => n.Name)
-                                     .ToList();
+            var insertedNames = await query.Where(n => n.NationalityGameId == 9005 || n.NationalityGameId == 9006)
+                                           .Select(n => n.Name)
+                                           .ToListAsync(TestContext.CancellationToken)
+                                           .ConfigureAwait(false);
 
             Assert.Contains("InsertBatchAsyncTestA", insertedNames, "Inserted name for entity A should be persisted!");
             Assert.Contains("InsertBatchAsyncTestB", insertedNames, "Inserted name for entity B should be persisted!");
@@ -342,11 +344,12 @@ public class RepositoryBaseTests
 
             Assert.IsNotNull(repository, "Repository should be resolvable!");
 
-            var isAdded = repository.Add(new NationalityEntity
-                                         {
-                                             NationalityGameId = 9010,
-                                             Name = "RefreshAsyncTest"
-                                         });
+            var isAdded = await repository.AddAsync(new NationalityEntity
+                                                    {
+                                                        NationalityGameId = 9010,
+                                                        Name = "RefreshAsyncTest"
+                                                    })
+                                          .ConfigureAwait(false);
 
             Assert.IsTrue(isAdded, "Adding the test entity should succeed!");
 
@@ -432,11 +435,12 @@ public class RepositoryBaseTests
 
             Assert.IsNotNull(repository, "Repository should be resolvable!");
 
-            var isAdded = repository.Add(new NationalityEntity
-                                         {
-                                             NationalityGameId = 9013,
-                                             Name = "AsyncQueryOperatorsTest"
-                                         });
+            var isAdded = await repository.AddAsync(new NationalityEntity
+                                                    {
+                                                        NationalityGameId = 9013,
+                                                        Name = "AsyncQueryOperatorsTest"
+                                                    })
+                                          .ConfigureAwait(false);
 
             Assert.IsTrue(isAdded, "Adding the test entity should succeed!");
 
@@ -482,7 +486,7 @@ public class RepositoryBaseTests
                              Name = "AddAsyncDuplicateTest"
                          };
 
-            Assert.IsTrue(repository.Add(entity), "Adding the test entity should succeed!");
+            Assert.IsTrue(await repository.AddAsync(entity).ConfigureAwait(false), "Adding the test entity should succeed!");
 
             // Reusing the already stored key makes the save fail
             var isAdded = await repository.AddAsync(new NationalityEntity
@@ -511,11 +515,12 @@ public class RepositoryBaseTests
 
             Assert.IsNotNull(repository, "Repository should be resolvable!");
 
-            var isAdded = repository.Add(new NationalityEntity
-                                         {
-                                             NationalityGameId = 9016,
-                                             Name = "RefreshAsyncFailingActionTest"
-                                         });
+            var isAdded = await repository.AddAsync(new NationalityEntity
+                                                    {
+                                                        NationalityGameId = 9016,
+                                                        Name = "RefreshAsyncFailingActionTest"
+                                                    })
+                                          .ConfigureAwait(false);
 
             Assert.IsTrue(isAdded, "Adding the test entity should succeed!");
 
@@ -541,11 +546,12 @@ public class RepositoryBaseTests
 
             Assert.IsNotNull(repository, "Repository should be resolvable!");
 
-            var isAdded = repository.Add(new NationalityEntity
-                                         {
-                                             NationalityGameId = 9017,
-                                             Name = "RemoveAsyncFailingActionTest"
-                                         });
+            var isAdded = await repository.AddAsync(new NationalityEntity
+                                                    {
+                                                        NationalityGameId = 9017,
+                                                        Name = "RemoveAsyncFailingActionTest"
+                                                    })
+                                          .ConfigureAwait(false);
 
             Assert.IsTrue(isAdded, "Adding the test entity should succeed!");
 

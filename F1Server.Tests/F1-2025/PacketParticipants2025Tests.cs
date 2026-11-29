@@ -142,7 +142,7 @@ public class PacketParticipants2025Tests
 
         Assert.IsInstanceOfType<IParticipantsBase>(packetData, "Packet is not a participants packet!");
 
-        var baseData = (IParticipantsBase)packetData;
+        var baseData = packetData;
 
         Assert.IsInstanceOfType<IParticipantData2025[]>(baseData.Participants, "Invalid participants packet, expected F1 2025!");
 
