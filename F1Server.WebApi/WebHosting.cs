@@ -229,6 +229,7 @@ public class WebHosting : IWebHosting
 
             builder.Services.AddSingleton<F1ServerApplicationData>(applicationData);
             builder.Services.AddSingleton<TimerManager>();
+            builder.Services.AddHostedService<LivePositionsBroadcaster>();
 
             // Business logic used by the controllers, so the controllers stay limited to the transport concerns
             builder.Services.AddScoped<ChampionshipService>();

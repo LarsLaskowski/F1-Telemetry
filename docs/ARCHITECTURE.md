@@ -104,6 +104,33 @@ the outline of every track is learned from the cars driving on it
   between game releases. Motion packets are only decoded since F1 2021, so
   older games learn no shapes.
 
+## Live positions
+
+The driver tracker shows every car of the live session on the learned outline:
+
+- **`MotionProcessor`** turns the Motion packets of a valid session into an
+  immutable **`LivePositionsData`** snapshot (`LivePositionsBuilder`): one entry
+  per known participant with driver, team, car number, position in the session,
+  driver status, player flag and the world position X/Z (the ground plane). The
+  snapshot also names the session, the track and the game version, so a client
+  can load the matching shape via `GET api/Tracks/Track/{trackId}/Shape/{gameVersionId}`.
+- **Why throttled by session time:** the game sends up to 60 Motion packets per
+  second. A snapshot is only created when at least 0.1 s of session time passed
+  (with a small tolerance for irregular packet intervals), so clients get about
+  10 updates per second independent of the configured packet rate. Using the
+  session time instead of the wall clock keeps the throttling deterministic for
+  replays and tests, stops updates while the game is paused, and publishes
+  immediately after a flashback, when the session time jumps back.
+- The processing thread only replaces the snapshot reference in
+  `F1ServerApplicationData.LivePositions`; it never waits for clients. The hosted
+  **`LivePositionsBroadcaster`** (`F1Server.WebApi/Core`) checks every 100 ms for
+  a new snapshot and sends each one once as `"LivePositionsUpdated"`. The snapshot
+  is cleared when the session ends or a new one starts.
+- The positions are only sent to clients that called the hub method
+  `SubscribeLivePositions` (group `LivePositions`), because ten updates per second
+  with 20+ cars are wasted bandwidth for pages without the tracker.
+  `UnsubscribeLivePositions` leaves the group again.
+
 ## Game version specifications
 
 - Every supported game year has a corresponding specification document under
@@ -180,8 +207,10 @@ the outline of every track is learned from the cars driving on it
   changing any of the caching call sites throughout the code.
 - **Controllers stay thin** by design: business logic lives in services/processors,
   controllers only translate HTTP requests into service calls.
-- **`LiveSessionHub`** (`/live`) is an empty `Hub` — it has no server-invokable
-  methods. Broadcasting is driven from the outside: `LiveSessionController`
+- **`LiveSessionHub`** (`/live`) only offers the server-invokable methods
+  `SubscribeLivePositions` / `UnsubscribeLivePositions` for the group of the live
+  positions (see [Live positions](#live-positions)). All other broadcasting is
+  driven from the outside: `LiveSessionController`
   polls the current live-session state with `TimerManager` and, only when that
   state actually changed (diffing the last known `IsLiveSession`/session id),
   pushes `"IsLiveSession"` / `"LiveSessionDataUpdated"` events to every connected

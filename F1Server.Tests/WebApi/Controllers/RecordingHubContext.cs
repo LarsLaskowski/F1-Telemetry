@@ -23,7 +23,26 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// </summary>
     private readonly AutoResetEvent _messageSent = new(false);
 
+    /// <summary>
+    /// Changes of the group memberships, in the order they were made
+    /// </summary>
+    private readonly ConcurrentQueue<(string ConnectionId, string GroupName, bool IsAdded)> _groupChanges = new();
+
     #endregion // Fields
+
+    #region Properties
+
+    /// <summary>
+    /// Name of the group the last message was addressed to, <see langword="null"/> if no group was addressed yet
+    /// </summary>
+    public string? LastGroupName { get; private set; }
+
+    /// <summary>
+    /// Changes of the group memberships, in the order they were made
+    /// </summary>
+    public IReadOnlyCollection<(string ConnectionId, string GroupName, bool IsAdded)> GroupChanges => _groupChanges;
+
+    #endregion // Properties
 
     #region Methods
 
@@ -50,6 +69,16 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
         }
 
         return arguments;
+    }
+
+    /// <summary>
+    /// Counts the sent messages of the given hub method
+    /// </summary>
+    /// <param name="method">Name of the hub method</param>
+    /// <returns>Number of sent messages</returns>
+    public int CountMessages(string method)
+    {
+        return _messages.Count(m => m.Method == method);
     }
 
     #endregion // Methods
@@ -90,6 +119,8 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// <inheritdoc/>
     public IClientProxy Group(string groupName)
     {
+        LastGroupName = groupName;
+
         return this;
     }
 
@@ -137,12 +168,16 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// <inheritdoc/>
     public Task AddToGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken = default)
     {
+        _groupChanges.Enqueue((connectionId, groupName, true));
+
         return Task.CompletedTask;
     }
 
     /// <inheritdoc/>
     public Task RemoveFromGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken = default)
     {
+        _groupChanges.Enqueue((connectionId, groupName, false));
+
         return Task.CompletedTask;
     }
 

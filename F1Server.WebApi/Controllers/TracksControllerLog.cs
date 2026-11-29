@@ -38,5 +38,22 @@ internal static partial class TracksControllerLog
     [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "Track loaded ({TrackLoaded}).")]
     public static partial void TrackLoaded(this ILogger logger, bool trackLoaded);
 
+    /// <summary>
+    /// Logs the start of the loading of a track shape
+    /// </summary>
+    /// <param name="logger">Logger instance</param>
+    /// <param name="trackId">Id of the track</param>
+    /// <param name="gameVersionId">Id of the game version</param>
+    [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "Track shape loading ({TrackId}, game version {GameVersionId})...")]
+    public static partial void LoadingTrackShape(this ILogger logger, long trackId, long gameVersionId);
+
+    /// <summary>
+    /// Logs the number of loaded points of a track shape
+    /// </summary>
+    /// <param name="logger">Logger instance</param>
+    /// <param name="pointsLoaded">Number of loaded points, 0 if no shape was learned yet</param>
+    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Track shape loaded ({PointsLoaded} points).")]
+    public static partial void TrackShapeLoaded(this ILogger logger, int pointsLoaded);
+
     #endregion // Methods
 }

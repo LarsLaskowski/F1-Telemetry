@@ -68,6 +68,11 @@ public sealed class F1ServerApplicationData
     public ILiveSessionData? LiveSessionData { get; set; }
 
     /// <summary>
+    /// Latest snapshot of the live positions of all cars, <see langword="null"/> without a live session
+    /// </summary>
+    public LivePositionsData? LivePositions { get; set; }
+
+    /// <summary>
     /// Receiving data?
     /// </summary>
     public bool IsReceiving { get; set; }

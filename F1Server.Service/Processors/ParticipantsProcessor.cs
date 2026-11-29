@@ -266,7 +266,8 @@ internal class ParticipantsProcessor : BaseProcessor
         {
             participantRuntimeData.ParticipantDbId = dbParticipant.Id;
 
-            sessionRuntimeData.Participants.TryAdd(playerIndex, new ParticipantRuntimeData(sessionRuntimeData));
+            // The filled runtime data is added, so driver, team and live data are known from the first participants packet on
+            sessionRuntimeData.Participants.TryAdd(playerIndex, participantRuntimeData);
 
             participantRuntimeData.IsValidObject = dbParticipant.Id > 0;
 
