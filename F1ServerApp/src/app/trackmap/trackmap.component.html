@@ -1,0 +1,28 @@
+@if (geometry(); as map) {
+  <svg class="track-map" [attr.viewBox]="map.viewBox" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Live track map">
+    <path class="track-outline" [attr.d]="map.path" [attr.stroke-width]="map.trackWidth" />
+    <path class="track-start-finish" [attr.d]="map.startFinishLine" [attr.stroke-width]="map.trackWidth * 0.4" />
+    @for (car of cars(); track car.arrayIndex) {
+      <g class="track-car" [class.track-car-player]="car.isPlayer" [style.transform]="'translate(' + car.x + 'px, ' + car.y + 'px)'">
+        <title>{{ car.title }}</title>
+        <circle [attr.r]="map.carRadius" [attr.fill]="car.color" [attr.stroke-width]="map.carRadius * 0.18" />
+        <text [attr.font-size]="map.fontSize" text-anchor="middle" dominant-baseline="central">{{ car.label }}</text>
+      </g>
+    }
+  </svg>
+} @else {
+  @switch (state()) {
+    @case ('loading') {
+      <p class="track-map-info">Loading the track map...</p>
+    }
+    @case ('notLearned') {
+      <p class="track-map-info">The track map is learned during the first laps of this session.</p>
+    }
+    @case ('failed') {
+      <p class="track-map-info">The track map could not be loaded.</p>
+    }
+    @default {
+      <p class="track-map-info">Waiting for live positions...</p>
+    }
+  }
+}
