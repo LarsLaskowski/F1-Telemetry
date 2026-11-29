@@ -21,6 +21,13 @@ using System.Diagnostics.CodeAnalysis;
 [assembly: SuppressMessage("Major Bug", "S1244:Floating point numbers should not be tested for equality", Justification = "Packet data classes compare unmodified telemetry floats against the sentinel values sent by the game, never against a computed result, so an epsilon comparison would be wrong here", Scope = "namespaceanddescendants", Target = "~N:F1Server.Core.Packets.Data")]
 [assembly: SuppressMessage("Major Bug", "S1244:Floating point numbers should not be tested for equality", Justification = "Processors compare telemetry floats that were carried through unchanged from the packet to detect whether the game reported a new value, which requires an exact comparison", Scope = "namespaceanddescendants", Target = "~N:F1Server.Service.Processors")]
 
+// S110 is scoped to the packet data classes. Every game year is a class of its own that derives
+// from the previous year and only declares what the new packet layout adds, so the inheritance
+// depth grows by one with every supported game year. Cutting the chain to stay within the limit
+// would force the next year to repeat all properties of the previous one again, which is exactly
+// the duplication the hierarchy removes. Everywhere else the rule stays active.
+[assembly: SuppressMessage("Major Code Smell", "S110:Inheritance tree of classes should not be too deep", Justification = "Each game year derives from the previous year and only adds the fields of its new packet layout, so the depth grows by one per supported game year; cutting the chain would reintroduce the duplicated properties of the previous year", Scope = "namespaceanddescendants", Target = "~N:F1Server.Core.Packets.Data")]
+
 [assembly: SuppressMessage("Major Code Smell", "S6968:Actions that return a value should be annotated with ProducesResponseTypeAttribute containing the return type", Justification = "The response type is already carried by the action signature and is picked up from there for the generated API description; repeating it in an attribute would duplicate the signature without adding information", Scope = "module")]
 
 [assembly: SuppressMessage("Maintainability", "S2094:Classes should not be empty", Justification = "Marker types such as ITelemetryClient are intentionally empty and exist only to identify and register implementations", Scope = "module")]

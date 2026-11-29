@@ -1,29 +1,17 @@
-using F1Server.Core.Enumerations;
 using F1Server.Core.Packets.Interfaces;
 
 namespace F1Server.Core.Packets.Data;
 
 /// <summary>
-/// Data packet with lap information (F1 2023)
+/// Data packet with lap information (F1 2023). Extends the F1 2022 lap data by the sector minutes, the deltas and
+/// the corner cutting warnings
 /// </summary>
-public class LapData2023 : ILapData2023
+public class LapData2023 : LapData2022, ILapData2023
 {
     #region ILapData2023
 
     /// <inheritdoc/>
-    public uint LastLapTime { get; set; }
-
-    /// <inheritdoc/>
-    public uint CurrentLapTime { get; set; }
-
-    /// <inheritdoc/>
-    public ushort Sector1Time { get; set; }
-
-    /// <inheritdoc/>
     public ushort Sector1TimeMinutes { get; set; }
-
-    /// <inheritdoc/>
-    public ushort Sector2Time { get; set; }
 
     /// <inheritdoc/>
     public ushort Sector2TimeMinutes { get; set; }
@@ -35,74 +23,7 @@ public class LapData2023 : ILapData2023
     public ushort DeltaToRaceLeader { get; set; }
 
     /// <inheritdoc/>
-    public ushort NumberPitStops { get; set; }
-
-    /// <inheritdoc/>
-    public ushort Warnings { get; set; }
-
-    /// <inheritdoc/>
     public ushort CornerCuttingWarnings { get; set; }
 
-    /// <inheritdoc/>
-    public ushort NumberUnservedDriveThroughPens { get; set; }
-
-    /// <inheritdoc/>
-    public ushort NumberUnservedStopAndGoPenalties { get; set; }
-
-    /// <inheritdoc/>
-    public bool IsPitLaneTimerActive { get; set; }
-
-    /// <inheritdoc/>
-    public ushort PitLaneTimeInLane { get; set; }
-
-    /// <inheritdoc/>
-    public ushort PitStopTimer { get; set; }
-
-    /// <inheritdoc/>
-    public bool PitStopShouldServePenalty { get; set; }
-
     #endregion // ILapData2023
-
-    #region ILapDataBase
-
-    /// <inheritdoc/>
-    public bool IsEmpty => GridPosition == 0 && CurrentLapTime == 0;
-
-    /// <inheritdoc/>
-    public float LapDistance { get; set; }
-
-    /// <inheritdoc/>
-    public float TotalDistance { get; set; }
-
-    /// <inheritdoc/>
-    public float SafetyCarDelta { get; set; }
-
-    /// <inheritdoc/>
-    public ushort CarPosition { get; set; }
-
-    /// <inheritdoc/>
-    public ushort CurrentLapNumber { get; set; }
-
-    /// <inheritdoc/>
-    public PitStatus CurrentPitStatus { get; set; }
-
-    /// <inheritdoc/>
-    public Sector CurrentSector { get; set; }
-
-    /// <inheritdoc/>
-    public bool IsCurrentLapInvalid { get; set; }
-
-    /// <inheritdoc/>
-    public ushort TimePenalties { get; set; }
-
-    /// <inheritdoc/>
-    public ushort GridPosition { get; set; }
-
-    /// <inheritdoc/>
-    public DriverStatus CurrentDriverStatus { get; set; }
-
-    /// <inheritdoc/>
-    public ResultStatus CurrentResultStatus { get; set; }
-
-    #endregion // ILapDataBase
 }

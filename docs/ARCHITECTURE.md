@@ -66,6 +66,14 @@ tooling workaround.
    game year means adding a new per-year extraction path, not modifying the
    existing ones — this is why the packet tests are split the same way (see
    [`UNIT_TESTS.md`](UNIT_TESTS.md)).
+   The per-year data classes in `F1Server.Core/Packets/Data` do not repeat that
+   split: a year whose layout only adds fields derives from the previous year (for
+   example `LapData2023 : LapData2022`), and years whose layouts diverge share an
+   abstract base class with the common properties (`LapDataBase`,
+   `CarStatusDataBase`). An object of a newer year is therefore also an instance of
+   every older year it derives from, so the extraction code selects year-specific
+   behavior by `GameVersion` and never by checking an object against an older year
+   type. `PacketDataHierarchyTests` guards the inheritance chains.
 5. The resulting typed object goes back through `PacketProcessor`, which asks
    **`ProcessorFactory.GetProcessor`** (`F1Server.Service/Processors/ProcessorFactory.cs`)
    for a `BaseProcessor` keyed by `PacketTypes` (Session, Participants, LapData,

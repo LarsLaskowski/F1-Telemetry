@@ -3,63 +3,7 @@
 namespace F1Server.Core.Packets.Data;
 
 /// <summary>
-/// Implementation car telemetry data - F1 2022
+/// Implementation car telemetry data - F1 2022. The layout is unchanged compared to F1 2021, so every property is
+/// inherited from <see cref="CarTelemetryData2021"/>
 /// </summary>
-public class CarTelemetryData2022 : ICarTelemetryData2022
-{
-    #region ICarTelemetryDataBase
-
-    /// <inheritdoc/>
-    public ushort Speed { get; set; }
-
-    /// <inheritdoc/>
-    public float Throttle { get; set; }
-
-    /// <inheritdoc/>
-    public float Steer { get; set; }
-
-    /// <inheritdoc/>
-    public float Brake { get; set; }
-
-    /// <inheritdoc/>
-    public ushort Clutch { get; set; }
-
-    /// <inheritdoc/>
-    public short Gear { get; set; }
-
-    /// <inheritdoc/>
-    public ushort EngineRPM { get; set; }
-
-    /// <inheritdoc/>
-    public bool IsDRS { get; set; }
-
-    /// <inheritdoc/>
-    public ushort RevLightsIndicator { get; set; }
-
-    /// <inheritdoc/>
-    public Temperature BrakesTemperature { get; set; }
-
-    /// <inheritdoc/>
-    public Temperature TyresSurfaceTemperature { get; set; }
-
-    /// <inheritdoc/>
-    public Temperature TyresInnerTemperature { get; set; }
-
-    /// <inheritdoc/>
-    public ushort EngineTemperature { get; set; }
-
-    /// <inheritdoc/>
-    public TyresPressure TyresPressure { get; set; }
-
-    /// <inheritdoc/>
-    public WheelSurface SurfaceType { get; set; }
-
-    #endregion // ICarTelemetryDataBase
-
-    #region ICarTelemetryData2022
-
-    /// <inheritdoc/>
-    public ushort RevLightsBitValue { get; set; }
-
-    #endregion // ICarTelemetryData2022
-}
+public class CarTelemetryData2022 : CarTelemetryData2021, ICarTelemetryData2022;
