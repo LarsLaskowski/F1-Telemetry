@@ -1,6 +1,4 @@
-﻿using F1Server.Core.Enumerations;
-
-namespace F1Server.Core.Packets.Interfaces;
+﻿namespace F1Server.Core.Packets.Interfaces;
 
 /// <summary>
 /// Time trial base data set (starting with F1 2024)

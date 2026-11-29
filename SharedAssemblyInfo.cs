@@ -10,4 +10,4 @@
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
-[assembly: AssemblyVersion("1.18.*")]
+[assembly: AssemblyVersion("1.19.*")]

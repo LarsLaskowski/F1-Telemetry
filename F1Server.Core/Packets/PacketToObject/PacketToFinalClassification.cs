@@ -148,7 +148,7 @@ internal class PacketToFinalClassification : PacketToXBase
     /// <param name="offsetToStart">Offset to start</param>
     /// <param name="packetLength">Size of received packet</param>
     /// <returns>Single final classification car data</returns>
-    private IFinalClassificationCarBase ExtractSingleCarData(ref byte dataPacket, int offsetToStart, int packetLength)
+    private FinalClassificationCarData2020 ExtractSingleCarData(ref byte dataPacket, int offsetToStart, int packetLength)
     {
         return GameVersion switch
                {

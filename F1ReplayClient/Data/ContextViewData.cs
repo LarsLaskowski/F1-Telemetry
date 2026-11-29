@@ -334,7 +334,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Ignore car packets (Motion, CarDamage, CarStatus, CarTelemetry, CarSetups)
+    /// Ignore car packets (CarDamage, CarSetups, TyreSets, MotionEx, LobbyInfo)
     /// </summary>
     public bool IgnoreCarPackets
     {
@@ -348,7 +348,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending session packet
+    /// Break after sending a session packet
     /// </summary>
     public bool BreakAtSessionPacket
     {
@@ -362,7 +362,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending participants packet
+    /// Break after sending a participants packet
     /// </summary>
     public bool BreakAtParticipantsPacket
     {
@@ -376,7 +376,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending lap data packet
+    /// Break after sending a lap data packet
     /// </summary>
     public bool BreakAtLapDataPacket
     {
@@ -390,7 +390,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending final classification packet
+    /// Break after sending a final classification packet
     /// </summary>
     public bool BreakAtFinalClassificationPacket
     {
@@ -404,7 +404,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending time trial packet
+    /// Break after sending a time trial packet
     /// </summary>
     public bool BreakAtTimeTrialPacket
     {
@@ -418,7 +418,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending time trial packet
+    /// Break after sending a lap positions packet
     /// </summary>
     public bool BreakAtLapPositionsPacket
     {
@@ -432,7 +432,20 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending session history packet
+    /// Break after sending a motion packet
+    /// </summary>
+    public bool BreakAtMotionPacket
+    {
+        get;
+        set
+        {
+            field = value;
+            RaisePropertyChange(nameof(BreakAtMotionPacket));
+        }
+    }
+
+    /// <summary>
+    /// Break after sending a session history packet
     /// </summary>
     public bool BreakAtSessionHistoryPacket
     {
@@ -446,7 +459,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending car telemetry packet
+    /// Break after sending a car telemetry packet
     /// </summary>
     public bool BreakAtCarTelemetryPacket
     {
@@ -460,7 +473,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending car telemetry 2 packet
+    /// Break after sending a car telemetry 2 packet
     /// </summary>
     public bool BreakAtCarTelemetry2Packet
     {
@@ -474,7 +487,7 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
-    /// Break after sending car status packet
+    /// Break after sending a car status packet
     /// </summary>
     public bool BreakAtCarStatusPacket
     {
