@@ -1,92 +1,24 @@
-﻿using F1Server.Core.Enumerations;
-using F1Server.Core.Packets.Interfaces;
+﻿using F1Server.Core.Packets.Interfaces;
 
 namespace F1Server.Core.Packets.Data;
 
 /// <summary>
-/// Session data of F1 2020
+/// Session data of F1 2020. Extends the F1 2019 session data by the weather forecast
 /// </summary>
-public class SessionData2020 : ISessionData2020
+public class SessionData2020 : SessionData2019, ISessionData2020
 {
     #region Constructors
 
     /// <summary>
     /// Constructor
     /// </summary>
-    public SessionData2020()
+    /// <param name="forecastSamples">Forecast samples</param>
+    public SessionData2020(int forecastSamples = 20)
     {
-        MarshalZones = new MarshalZone[21];
-        WeatherForecastSamples = new WeatherForecastSample[20];
+        WeatherForecastSamples = new WeatherForecastSample[forecastSamples];
     }
 
     #endregion // Constructors
-
-    #region ISessionDataBase
-
-    /// <inheritdoc/>
-    public bool IsRecordable { get; set; }
-
-    /// <inheritdoc/>
-    public WeatherCondition Weather { get; set; }
-
-    /// <inheritdoc/>
-    public short TrackTemperature { get; set; }
-
-    /// <inheritdoc/>
-    public short AirTemperature { get; set; }
-
-    /// <inheritdoc/>
-    public ushort TotalLaps { get; set; }
-
-    /// <inheritdoc/>
-    public int TrackLength { get; set; }
-
-    /// <inheritdoc/>
-    public SessionType SessionType { get; set; }
-
-    /// <inheritdoc/>
-    public short TrackId { get; set; }
-
-    /// <inheritdoc/>
-    public string TrackName { get; set; }
-
-    /// <inheritdoc/>
-    public Formula FormulaType { get; set; }
-
-    /// <inheritdoc/>
-    public int SessionTimeLeft { get; set; }
-
-    /// <inheritdoc/>
-    public int SessionDuration { get; set; }
-
-    /// <inheritdoc/>
-    public ushort PitSpeedLimit { get; set; }
-
-    /// <inheritdoc/>
-    public bool IsGamePaused { get; set; }
-
-    /// <inheritdoc/>
-    public bool IsSpectating { get; set; }
-
-    /// <inheritdoc/>
-    public ushort SpectatorCarIndex { get; set; }
-
-    /// <inheritdoc/>
-    public bool IsSliProNativeSupport { get; set; }
-
-    /// <inheritdoc/>
-    public ushort NumberOfMarshalZones { get; set; }
-
-    /// <inheritdoc/>
-    public MarshalZone[] MarshalZones { get; set; }
-
-    /// <inheritdoc/>
-    public SafetyCarStatus SafetyCar { get; set; }
-
-    /// <inheritdoc/>
-    public bool IsNetworkGame { get; set; }
-
-    #endregion // ISessionDataBase
 
     #region ISessionData2020
 

@@ -489,7 +489,8 @@ internal class PacketToCarTelemetry : PacketToXBase
 
                 actOffset += ConstData.TypeUInt16;
 
-                if (carTelemetryData is CarTelemetryData2019)
+                // Only F1 2019 sends the tyre temperatures as uint16, every later year sends one byte per tyre
+                if (GameVersion == 2019)
                 {
                     // Tyres surface temperature
                     carTelemetryData.TyresSurfaceTemperature.RearLeft = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
@@ -633,33 +634,10 @@ internal class PacketToCarTelemetry : PacketToXBase
     /// <exception cref="NotImplementedException">Invalid game version</exception>
     private int ExtractAdditionalValuesSince2020(ref byte dataPacket, int actOffset, ICarTelemetryDataBase carTelemetryData)
     {
+        // The car telemetry data of every game year from F1 2021 on derives from the F1 2021 data
         if (carTelemetryData is CarTelemetryData2021 carTelemetryData2021)
         {
             carTelemetryData2021.RevLightsBitValue = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-        }
-        else if (carTelemetryData is CarTelemetryData2022 carTelemetryData2022)
-        {
-            carTelemetryData2022.RevLightsBitValue = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-        }
-        else if (carTelemetryData is CarTelemetryData2023 carTelemetryData2023)
-        {
-            carTelemetryData2023.RevLightsBitValue = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-        }
-        else if (carTelemetryData is CarTelemetryData2024 carTelemetryData2024)
-        {
-            carTelemetryData2024.RevLightsBitValue = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt16;
-        }
-        else if (carTelemetryData is CarTelemetryData2025 carTelemetryData2025)
-        {
-            carTelemetryData2025.RevLightsBitValue = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref dataPacket, actOffset));
 
             actOffset += ConstData.TypeUInt16;
         }

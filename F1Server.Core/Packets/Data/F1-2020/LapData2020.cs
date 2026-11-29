@@ -1,13 +1,19 @@
-﻿using F1Server.Core.Enumerations;
-using F1Server.Core.Packets.Interfaces;
+﻿using F1Server.Core.Packets.Interfaces;
 
 namespace F1Server.Core.Packets.Data;
 
 /// <summary>
 /// Data packet with lap information (F1 2020)
 /// </summary>
-public class LapData2020 : ILapData2020
+public class LapData2020 : LapDataBase, ILapData2020
 {
+    #region LapDataBase
+
+    /// <inheritdoc/>
+    public override bool IsEmpty => CurrentLapNumber == 0 && CarPosition == 0 && GridPosition == 0 && TotalDistance <= 0.0;
+
+    #endregion // LapDataBase
+
     #region ILapData2020
 
     /// <inheritdoc/>
@@ -56,47 +62,4 @@ public class LapData2020 : ILapData2020
     public ushort BestOverallSector3LapNumber { get; set; }
 
     #endregion // ILapData2020
-
-    #region ILapDataBase
-
-    /// <inheritdoc/>
-    public bool IsEmpty => CurrentLapNumber == 0 && CarPosition == 0 && GridPosition == 0 && TotalDistance <= 0.0;
-
-    /// <inheritdoc/>
-    public float LapDistance { get; set; }
-
-    /// <inheritdoc/>
-    public float TotalDistance { get; set; }
-
-    /// <inheritdoc/>
-    public float SafetyCarDelta { get; set; }
-
-    /// <inheritdoc/>
-    public ushort CarPosition { get; set; }
-
-    /// <inheritdoc/>
-    public ushort CurrentLapNumber { get; set; }
-
-    /// <inheritdoc/>
-    public PitStatus CurrentPitStatus { get; set; }
-
-    /// <inheritdoc/>
-    public Sector CurrentSector { get; set; }
-
-    /// <inheritdoc/>
-    public bool IsCurrentLapInvalid { get; set; }
-
-    /// <inheritdoc/>
-    public ushort TimePenalties { get; set; }
-
-    /// <inheritdoc/>
-    public ushort GridPosition { get; set; }
-
-    /// <inheritdoc/>
-    public DriverStatus CurrentDriverStatus { get; set; }
-
-    /// <inheritdoc/>
-    public ResultStatus CurrentResultStatus { get; set; }
-
-    #endregion // ILapDataBase
 }

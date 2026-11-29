@@ -3,51 +3,7 @@
 namespace F1Server.Core.Packets.Data;
 
 /// <summary>
-/// Lap history data from session (F1 2024)
+/// Lap history data from session (F1 2024). The layout is unchanged compared to F1 2023, so every property is
+/// inherited from <see cref="SessionHistoryLapData2023"/>
 /// </summary>
-public class SessionHistoryLapData2024 : ILapHistoryDataBase, ILapHistoryData2024
-{
-    #region ILapHistoryDataBase
-
-    /// <inheritdoc/>
-    public uint LapTime { get; set; }
-
-    /// <inheritdoc/>
-    public ushort Sector1Time { get; set; }
-
-    /// <inheritdoc/>
-    public ushort Sector2Time { get; set; }
-
-    /// <inheritdoc/>
-    public ushort Sector3Time { get; set; }
-
-    /// <inheritdoc/>
-    public ushort LapValidFlag { get; set; }
-
-    /// <inheritdoc/>
-    public bool IsValidSector1 => (LapValidFlag & 0x02) == 0x02;
-
-    /// <inheritdoc/>
-    public bool IsValidSector2 => (LapValidFlag & 0x04) == 0x04;
-
-    /// <inheritdoc/>
-    public bool IsValidSector3 => (LapValidFlag & 0x08) == 0x08;
-
-    /// <inheritdoc/>
-    public bool IsLapTimeValid => (LapValidFlag & 0x01) == 0x01;
-
-    #endregion // ILapHistoryDataBase
-
-    #region ILapHistoryData2023
-
-    /// <inheritdoc/>
-    public ushort Sector1TimeMinutes { get; set; }
-
-    /// <inheritdoc/>
-    public ushort Sector2TimeMinutes { get; set; }
-
-    /// <inheritdoc/>
-    public ushort Sector3TimeMinutes { get; set; }
-
-    #endregion // ILapHistoryData2023
-}
+public class SessionHistoryLapData2024 : SessionHistoryLapData2023, ILapHistoryData2024;

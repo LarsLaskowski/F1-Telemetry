@@ -77,7 +77,7 @@ public class SessionData2019 : ISessionData2019
     public ushort NumberOfMarshalZones { get; set; }
 
     /// <inheritdoc/>
-    public MarshalZone[] MarshalZones { get; set; }
+    public MarshalZone[] MarshalZones { get; }
 
     /// <inheritdoc/>
     public SafetyCarStatus SafetyCar { get; set; }

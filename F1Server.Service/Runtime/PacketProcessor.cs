@@ -581,25 +581,8 @@ internal class PacketProcessor : IDisposable
             }
             else if (eventData.PacketData?.EventDetails is IEventDataDetails2022 eventDetails22)
             {
+                // The event details of F1 2023 and newer derive from the F1 2022 event details
                 Session.LastFlashbackFrame = eventDetails22.FlashbackFrame;
-
-                _processorFactory.IsResetFrameIdentifier = true;
-            }
-            else if (eventData.PacketData?.EventDetails is IEventDataDetails2023 eventDetails23)
-            {
-                Session.LastFlashbackFrame = eventDetails23.FlashbackFrame;
-
-                _processorFactory.IsResetFrameIdentifier = true;
-            }
-            else if (eventData.PacketData?.EventDetails is IEventDataDetails2024 eventDetails24)
-            {
-                Session.LastFlashbackFrame = eventDetails24.FlashbackFrame;
-
-                _processorFactory.IsResetFrameIdentifier = true;
-            }
-            else if (eventData.PacketData?.EventDetails is IEventDataDetails2025 eventDetails25)
-            {
-                Session.LastFlashbackFrame = eventDetails25.FlashbackFrame;
 
                 _processorFactory.IsResetFrameIdentifier = true;
             }
