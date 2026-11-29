@@ -1,4 +1,4 @@
-using F1Server.Data;
+﻿using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
@@ -150,8 +150,6 @@ public class TrackService
 
                 // Shapes of an unknown game version are only used when no shape of a known game version exists
                 var latestGameVersionId = gameVersions.OrderByDescending(g => g.Version)
-                                                      .ThenByDescending(g => g.MajorVersion)
-                                                      .ThenByDescending(g => g.MinorVersion)
                                                       .Select(g => (long?)g.Id)
                                                       .FirstOrDefault()
                                               ?? gameVersionIds.Max();

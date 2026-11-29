@@ -70,16 +70,15 @@ public class TrackShapeRepositoryTests
     /// </summary>
     /// <param name="dbFactory">Database factory</param>
     /// <param name="version">Year of the game</param>
-    /// <param name="minorVersion">Minor version of the game</param>
     /// <returns>Database id of the game version</returns>
-    private static long AddGameVersion(RepositoryFactory dbFactory, int version, int minorVersion)
+    private static long AddGameVersion(RepositoryFactory dbFactory, int version)
     {
         var gameVersion = new GameVersionEntity
                           {
                               Version = version,
-                              Name = $"F1 {version} 1.{minorVersion}",
+                              Name = $"F1 {version}",
                               MajorVersion = 1,
-                              MinorVersion = minorVersion
+                              MinorVersion = 0
                           };
 
         Assert.IsTrue(dbFactory.GetRepository<GameVersionRepository>()?.Add(gameVersion), "The game version could not be added!");
@@ -213,13 +212,13 @@ public class TrackShapeRepositoryTests
 
         using (var dbFactory = RepositoryFactory.CreateInstance())
         {
-            var olderPatch = AddGameVersion(dbFactory, 2025, 3);
-            var newestGame = AddGameVersion(dbFactory, 2026, 1);
-            var newerPatch = AddGameVersion(dbFactory, 2025, 7);
+            var olderGame = AddGameVersion(dbFactory, 2024);
+            var newestGame = AddGameVersion(dbFactory, 2026);
+            var previousGame = AddGameVersion(dbFactory, 2025);
 
-            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 1000f), olderPatch);
+            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 1000f), olderGame);
             TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 3000f), newestGame);
-            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 2000f), newerPatch);
+            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 2000f), previousGame);
         }
 
         var points = await new TrackService().GetLatestTrackShapeAsync(trackDbId).ConfigureAwait(false);
@@ -227,30 +226,6 @@ public class TrackShapeRepositoryTests
         Assert.IsNotNull(points, "The latest shape must be returned!");
         Assert.HasCount(TrackLength / 5, points, "Every point of the latest shape must be returned!");
         Assert.AreEqual(3300f, points[60].PositionX, 0.5f, "The shape of the newest game must be returned!");
-    }
-
-    /// <summary>
-    /// Verifies that the newer patch of the same game is preferred
-    /// </summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
-    [TestMethod]
-    public async Task TrackServiceGetLatestTrackShapePrefersNewerPatchAsync()
-    {
-        const long trackDbId = 910007;
-
-        using (var dbFactory = RepositoryFactory.CreateInstance())
-        {
-            var newerPatch = AddGameVersion(dbFactory, 2024, 9);
-            var olderPatch = AddGameVersion(dbFactory, 2024, 2);
-
-            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 2000f), newerPatch);
-            TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId, 1000f), olderPatch);
-        }
-
-        var points = await new TrackService().GetLatestTrackShapeAsync(trackDbId).ConfigureAwait(false);
-
-        Assert.IsNotNull(points, "The latest shape must be returned!");
-        Assert.AreEqual(2300f, points[60].PositionX, 0.5f, "The shape of the newer patch must be returned!");
     }
 
     /// <summary>
