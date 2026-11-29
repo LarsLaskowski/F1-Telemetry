@@ -779,25 +779,7 @@ internal class PacketToCarStatus : PacketToXBase
 
             actOffset += ConstData.TypeFloat;
 
-            carStatusData.ERSStoreEnergy = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            carStatusData.ERSDeployMode = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            carStatusData.ERSHarvestedThisLapMGUK = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            carStatusData.ERSHarvestedThisLapMGUH = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
-
-            carStatusData.ERSDeployedThisLap = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeFloat;
+            actOffset = ExtractBaseEnergyCarStatus(ref dataPacket, actOffset, carStatusData);
         }
 
         return actOffset;

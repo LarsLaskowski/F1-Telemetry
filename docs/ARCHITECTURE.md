@@ -63,9 +63,9 @@ tooling workaround.
    `F1Server.Tests`, with one folder per game year) is organized per game version:
    **EA changes the binary packet layout with most yearly game releases**, so a
    single generic parser cannot cover all supported games. Adding support for a new
-   game year means adding a new per-year extraction path, not modifying the
-   existing ones — this is why the packet tests are split the same way (see
-   [`UNIT_TESTS.md`](UNIT_TESTS.md)).
+   game year means adding it to the version dispatch and to the existing extraction
+   path only where its layout differs — this is why the packet tests are split per
+   game version as well (see [`UNIT_TESTS.md`](UNIT_TESTS.md)).
    The per-year data classes in `F1Server.Core/Packets/Data` do not repeat that
    split: a year whose layout only adds fields derives from the previous year (for
    example `LapData2023 : LapData2022`), and years whose layouts diverge share an
@@ -74,6 +74,13 @@ tooling workaround.
    every older year it derives from, so the extraction code selects year-specific
    behavior by `GameVersion` and never by checking an object against an older year
    type. `PacketDataHierarchyTests` guards the inheritance chains.
+   The extraction follows the same idea: the version dispatch still creates the data
+   object of the exact game year, but years that only extend an earlier layout share
+   one extraction method that fills this object (for example
+   `PacketToLapData.ExtractSingleCarLapDataSince2021` for F1 2021–2026). Inside such a
+   method, the fields a later year added are read behind a `GameVersion >= 20XX`
+   check, and sections that several years share live in their own helper methods,
+   which keep the `ref byte` signature of the packet buffer and allocate nothing.
 5. The resulting typed object goes back through `PacketProcessor`, which asks
    **`ProcessorFactory.GetProcessor`** (`F1Server.Service/Processors/ProcessorFactory.cs`)
    for a `BaseProcessor` keyed by `PacketTypes` (Session, Participants, LapData,

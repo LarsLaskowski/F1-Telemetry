@@ -152,29 +152,29 @@ internal class PacketToFinalClassification : PacketToXBase
     {
         return GameVersion switch
                {
-                   2020 => ExtractFinalClassificationSingleCarData2020(ref dataPacket, offsetToStart, packetLength),
-                   2021 => ExtractFinalClassificationSingleCarData2021(ref dataPacket, offsetToStart, packetLength),
-                   2022 => ExtractFinalClassificationSingleCarData2022(ref dataPacket, offsetToStart, packetLength),
-                   2023 => ExtractFinalClassificationSingleCarData2023(ref dataPacket, offsetToStart, packetLength),
-                   2024 => ExtractFinalClassificationSingleCarData2024(ref dataPacket, offsetToStart, packetLength),
-                   2025 => ExtractFinalClassificationSingleCarData2025(ref dataPacket, offsetToStart, packetLength),
-                   2026 => ExtractFinalClassificationSingleCarData2026(ref dataPacket, offsetToStart, packetLength),
+                   2020 => ExtractFinalClassificationSingleCarData(ref dataPacket, offsetToStart, packetLength, new FinalClassificationCarData2020()),
+                   2021 => ExtractFinalClassificationSingleCarData(ref dataPacket, offsetToStart, packetLength, new FinalClassificationCarData2021()),
+                   2022 => ExtractFinalClassificationSingleCarData(ref dataPacket, offsetToStart, packetLength, new FinalClassificationCarData2022()),
+                   2023 => ExtractFinalClassificationSingleCarData(ref dataPacket, offsetToStart, packetLength, new FinalClassificationCarData2023()),
+                   2024 => ExtractFinalClassificationSingleCarData(ref dataPacket, offsetToStart, packetLength, new FinalClassificationCarData2024()),
+                   2025 => ExtractFinalClassificationSingleCarData(ref dataPacket, offsetToStart, packetLength, new FinalClassificationCarData2025()),
+                   2026 => ExtractFinalClassificationSingleCarData(ref dataPacket, offsetToStart, packetLength, new FinalClassificationCarData2026()),
                    _ => throw new InvalidOperationException("Invalid game version!")
                };
     }
 
     /// <summary>
-    /// Extract all data for a single car from final classification data packet
+    /// Extract all data for a single car from final classification data packet. Every game year only adds fields to
+    /// the F1 2020 layout, so the data object of the current game version is passed in and filled here
     /// </summary>
     /// <param name="dataPacket">Received data packet</param>
     /// <param name="offsetToStart">Offset to start</param>
     /// <param name="packetLength">Size of received packet</param>
+    /// <param name="finalClassData">Final classification data object of the current game version</param>
     /// <returns>Single final classification data</returns>
-    private FinalClassificationCarData2020 ExtractFinalClassificationSingleCarData2020(ref byte dataPacket, int offsetToStart, int packetLength)
+    private FinalClassificationCarData2020 ExtractFinalClassificationSingleCarData(ref byte dataPacket, int offsetToStart, int packetLength, FinalClassificationCarData2020 finalClassData)
     {
-        var finalClassData = new FinalClassificationCarData2020();
-
-        if (packetLength >= offsetToStart + ConstData.F12020FinalClassificationCarSize)
+        if (packetLength >= offsetToStart + GetCarDataSize())
         {
             var actOffset = offsetToStart;
 
@@ -200,15 +200,35 @@ internal class PacketToFinalClassification : PacketToXBase
 
             var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            finalClassData.ResultStatus = ResultStatusMapper.MapResultStatus2021(resultStatus);
+            finalClassData.ResultStatus = MapResultStatus(resultStatus);
 
             actOffset += ConstData.TypeUInt8;
 
-            var bestLapTime = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
+            // F1 2025 added the result reason after the result status
+            if (GameVersion >= 2025 && finalClassData is FinalClassificationCarData2025 finalClassData2025)
+            {
+                var resultReason = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
-            finalClassData.BestLapTimeInMs = (uint)(bestLapTime * 1000);
+                finalClassData2025.ResultReason = (ResultReason)resultReason + 1;
 
-            actOffset += ConstData.TypeFloat;
+                actOffset += ConstData.TypeUInt8;
+            }
+
+            // F1 2020 sends the best lap time as float seconds, every later year as uint32 milliseconds
+            if (GameVersion == 2020)
+            {
+                var bestLapTime = Unsafe.ReadUnaligned<float>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+                finalClassData.BestLapTimeInMs = (uint)(bestLapTime * 1000);
+
+                actOffset += ConstData.TypeFloat;
+            }
+            else
+            {
+                finalClassData.BestLapTimeInMs = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
+
+                actOffset += ConstData.TypeUInt32;
+            }
 
             finalClassData.TotalRaceTime = Unsafe.ReadUnaligned<double>(ref Unsafe.Add(ref dataPacket, actOffset));
 
@@ -226,18 +246,14 @@ internal class PacketToFinalClassification : PacketToXBase
 
             actOffset += ConstData.TypeUInt8;
 
-            for (var actualTyreStint = 0; actualTyreStint < 8; actualTyreStint++)
+            actOffset = ExtractTyreStints(ref dataPacket, actOffset, finalClassData.TyreStintsActual);
+
+            actOffset = ExtractTyreStints(ref dataPacket, actOffset, finalClassData.TyreStintsVisual);
+
+            // F1 2022 added the end laps of the tyre stints
+            if (GameVersion >= 2022 && finalClassData is FinalClassificationCarData2022 finalClassData2022)
             {
-                finalClassData.TyreStintsActual[actualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var visualTyreStint = 0; visualTyreStint < 8; visualTyreStint++)
-            {
-                finalClassData.TyreStintsVisual[visualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
+                ExtractTyreStints(ref dataPacket, actOffset, finalClassData2022.TyreStintsEndLaps);
             }
         }
 
@@ -245,524 +261,39 @@ internal class PacketToFinalClassification : PacketToXBase
     }
 
     /// <summary>
-    /// Extract all data for a single car from final classification data packet
+    /// Maps the result status of the current game version
     /// </summary>
-    /// <param name="dataPacket">Received data packet</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Single final classification data</returns>
-    private FinalClassificationCarData2021 ExtractFinalClassificationSingleCarData2021(ref byte dataPacket, int offsetToStart, int packetLength)
+    /// <param name="resultStatus">Result status of the game</param>
+    /// <returns>Mapped result status</returns>
+    private ResultStatus MapResultStatus(byte resultStatus)
     {
-        var finalClassData = new FinalClassificationCarData2021();
-
-        if (packetLength >= offsetToStart + ConstData.F12021FinalClassificationCarSize)
-        {
-            var actOffset = offsetToStart;
-
-            finalClassData.Position = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.LapsCompleted = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.Points = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.PitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            finalClassData.ResultStatus = ResultStatusMapper.MapResultStatus2021(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.BestLapTimeInMs = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            finalClassData.TotalRaceTime = Unsafe.ReadUnaligned<double>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeDouble;
-
-            finalClassData.PenaltiesTime = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumTyreStints = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            for (var actualTyreStint = 0; actualTyreStint < 8; actualTyreStint++)
-            {
-                finalClassData.TyreStintsActual[actualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var visualTyreStint = 0; visualTyreStint < 8; visualTyreStint++)
-            {
-                finalClassData.TyreStintsVisual[visualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-        }
-
-        return finalClassData;
+        return GameVersion switch
+               {
+                   2020 or 2021 => ResultStatusMapper.MapResultStatus2021(resultStatus),
+                   2022 => ResultStatusMapper.MapResultStatus2022(resultStatus),
+                   2023 => ResultStatusMapper.MapResultStatus2023(resultStatus),
+                   2024 => ResultStatusMapper.MapResultStatus2024(resultStatus),
+                   _ => ResultStatusMapper.MapResultStatus2025(resultStatus)
+               };
     }
 
     /// <summary>
-    /// Extract all data for a single car from final classification data packet
+    /// Extract the eight values of a tyre stint array
     /// </summary>
     /// <param name="dataPacket">Received data packet</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Single final classification data</returns>
-    private FinalClassificationCarData2022 ExtractFinalClassificationSingleCarData2022(ref byte dataPacket, int offsetToStart, int packetLength)
+    /// <param name="actOffset">Current offset</param>
+    /// <param name="tyreStints">Tyre stint array to fill</param>
+    /// <returns>New offset</returns>
+    private int ExtractTyreStints(ref byte dataPacket, int actOffset, ushort[] tyreStints)
     {
-        var finalClassData = new FinalClassificationCarData2022();
-
-        if (packetLength >= offsetToStart + ConstData.F12022FinalClassificationCarSize)
+        for (var tyreStint = 0; tyreStint < 8; tyreStint++)
         {
-            var actOffset = offsetToStart;
-
-            finalClassData.Position = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
+            tyreStints[tyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
 
             actOffset += ConstData.TypeUInt8;
-
-            finalClassData.LapsCompleted = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.Points = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.PitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            finalClassData.ResultStatus = ResultStatusMapper.MapResultStatus2022(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.BestLapTimeInMs = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            finalClassData.TotalRaceTime = Unsafe.ReadUnaligned<double>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeDouble;
-
-            finalClassData.PenaltiesTime = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumTyreStints = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            for (var actualTyreStint = 0; actualTyreStint < 8; actualTyreStint++)
-            {
-                finalClassData.TyreStintsActual[actualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var visualTyreStint = 0; visualTyreStint < 8; visualTyreStint++)
-            {
-                finalClassData.TyreStintsVisual[visualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var endLap = 0; endLap < 8; endLap++)
-            {
-                finalClassData.TyreStintsEndLaps[endLap] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
         }
 
-        return finalClassData;
-    }
-
-    /// <summary>
-    /// Extract all data for a single car from final classification data packet
-    /// </summary>
-    /// <param name="dataPacket">Received data packet</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Single final classification data</returns>
-    private FinalClassificationCarData2023 ExtractFinalClassificationSingleCarData2023(ref byte dataPacket, int offsetToStart, int packetLength)
-    {
-        var finalClassData = new FinalClassificationCarData2023();
-
-        if (packetLength >= offsetToStart + ConstData.F12023FinalClassificationCarSize)
-        {
-            var actOffset = offsetToStart;
-
-            finalClassData.Position = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.LapsCompleted = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.Points = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.PitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            finalClassData.ResultStatus = ResultStatusMapper.MapResultStatus2023(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.BestLapTimeInMs = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            finalClassData.TotalRaceTime = Unsafe.ReadUnaligned<double>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeDouble;
-
-            finalClassData.PenaltiesTime = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumTyreStints = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            for (var actualTyreStint = 0; actualTyreStint < 8; actualTyreStint++)
-            {
-                finalClassData.TyreStintsActual[actualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var visualTyreStint = 0; visualTyreStint < 8; visualTyreStint++)
-            {
-                finalClassData.TyreStintsVisual[visualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var endLap = 0; endLap < 8; endLap++)
-            {
-                finalClassData.TyreStintsEndLaps[endLap] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-        }
-
-        return finalClassData;
-    }
-
-    /// <summary>
-    /// Extract all data for a single car from final classification data packet
-    /// </summary>
-    /// <param name="dataPacket">Received data packet</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Single final classification data</returns>
-    private FinalClassificationCarData2024 ExtractFinalClassificationSingleCarData2024(ref byte dataPacket, int offsetToStart, int packetLength)
-    {
-        var finalClassData = new FinalClassificationCarData2024();
-
-        if (packetLength >= offsetToStart + ConstData.F12024FinalClassificationCarSize)
-        {
-            var actOffset = offsetToStart;
-
-            finalClassData.Position = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.LapsCompleted = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.Points = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.PitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            finalClassData.ResultStatus = ResultStatusMapper.MapResultStatus2024(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.BestLapTimeInMs = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            finalClassData.TotalRaceTime = Unsafe.ReadUnaligned<double>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeDouble;
-
-            finalClassData.PenaltiesTime = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumTyreStints = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            for (var actualTyreStint = 0; actualTyreStint < 8; actualTyreStint++)
-            {
-                finalClassData.TyreStintsActual[actualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var visualTyreStint = 0; visualTyreStint < 8; visualTyreStint++)
-            {
-                finalClassData.TyreStintsVisual[visualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var endLap = 0; endLap < 8; endLap++)
-            {
-                finalClassData.TyreStintsEndLaps[endLap] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-        }
-
-        return finalClassData;
-    }
-
-    /// <summary>
-    /// Extract all data for a single car from final classification data packet
-    /// </summary>
-    /// <param name="dataPacket">Received data packet</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Single final classification data</returns>
-    private FinalClassificationCarData2025 ExtractFinalClassificationSingleCarData2025(ref byte dataPacket, int offsetToStart, int packetLength)
-    {
-        var finalClassData = new FinalClassificationCarData2025();
-
-        if (packetLength >= offsetToStart + ConstData.F12025FinalClassificationCarSize)
-        {
-            var actOffset = offsetToStart;
-
-            finalClassData.Position = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.LapsCompleted = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.Points = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.PitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            finalClassData.ResultStatus = ResultStatusMapper.MapResultStatus2025(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultReason = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            finalClassData.ResultReason = (ResultReason)resultReason + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.BestLapTimeInMs = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            finalClassData.TotalRaceTime = Unsafe.ReadUnaligned<double>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeDouble;
-
-            finalClassData.PenaltiesTime = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumTyreStints = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            for (var actualTyreStint = 0; actualTyreStint < 8; actualTyreStint++)
-            {
-                finalClassData.TyreStintsActual[actualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var visualTyreStint = 0; visualTyreStint < 8; visualTyreStint++)
-            {
-                finalClassData.TyreStintsVisual[visualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var endLap = 0; endLap < 8; endLap++)
-            {
-                finalClassData.TyreStintsEndLaps[endLap] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-        }
-
-        return finalClassData;
-    }
-
-    /// <summary>
-    /// Extract all data for a single car from final classification data packet
-    /// </summary>
-    /// <param name="dataPacket">Received data packet</param>
-    /// <param name="offsetToStart">Offset to start</param>
-    /// <param name="packetLength">Size of received packet</param>
-    /// <returns>Single final classification data</returns>
-    private FinalClassificationCarData2026 ExtractFinalClassificationSingleCarData2026(ref byte dataPacket, int offsetToStart, int packetLength)
-    {
-        var finalClassData = new FinalClassificationCarData2026();
-
-        if (packetLength >= offsetToStart + ConstData.F12026FinalClassificationCarSize)
-        {
-            var actOffset = offsetToStart;
-
-            finalClassData.Position = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.LapsCompleted = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.GridPosition = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.Points = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.PitStops = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultStatus = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            finalClassData.ResultStatus = ResultStatusMapper.MapResultStatus2025(resultStatus);
-
-            actOffset += ConstData.TypeUInt8;
-
-            var resultReason = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            finalClassData.ResultReason = (ResultReason)resultReason + 1;
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.BestLapTimeInMs = Unsafe.ReadUnaligned<uint>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt32;
-
-            finalClassData.TotalRaceTime = Unsafe.ReadUnaligned<double>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeDouble;
-
-            finalClassData.PenaltiesTime = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumPenalties = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            finalClassData.NumTyreStints = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-            actOffset += ConstData.TypeUInt8;
-
-            for (var actualTyreStint = 0; actualTyreStint < 8; actualTyreStint++)
-            {
-                finalClassData.TyreStintsActual[actualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var visualTyreStint = 0; visualTyreStint < 8; visualTyreStint++)
-            {
-                finalClassData.TyreStintsVisual[visualTyreStint] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-
-            for (var endLap = 0; endLap < 8; endLap++)
-            {
-                finalClassData.TyreStintsEndLaps[endLap] = Unsafe.ReadUnaligned<byte>(ref Unsafe.Add(ref dataPacket, actOffset));
-
-                actOffset += ConstData.TypeUInt8;
-            }
-        }
-
-        return finalClassData;
+        return actOffset;
     }
 
     #endregion // Private methods
