@@ -135,6 +135,9 @@ jobs:
       # files (host bootstrap, web host wiring, OpenTelemetry setup) from the
       # coverage metric; they are still analyzed for issues. They only wire
       # up the real runtime environment and are not meaningfully unit-testable.
+      # sonar.cpd.exclusions removes the EF Core seed data (pure master data,
+      # one entity initializer per row) from duplication detection only; the
+      # files are still analyzed for issues.
       - name: Begin SonarQube analysis
         if: ${{ env.SONAR_TOKEN != '' }}
         run: |
@@ -146,6 +149,7 @@ jobs:
             /d:sonar.test.exclusions="**/*.packet" \
             /d:sonar.global.exclusions="**/*.packet" \
             /d:sonar.coverage.exclusions="F1Server/Program.cs,F1Server.WebApi/WebHosting.cs,F1Server.Observability/ObservabilityConfiguration.cs" \
+            /d:sonar.cpd.exclusions="F1Server.Db/Entity/Seed/**" \
             /d:sonar.cs.opencover.reportsPaths="${{ runner.temp }}/TestResults/**/coverage.opencover.xml"
 
       - name: Build
