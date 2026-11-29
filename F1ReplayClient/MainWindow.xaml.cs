@@ -1,13 +1,8 @@
-using System;
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net.Sockets;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 
 using F1ReplayClient.Data;
@@ -451,9 +446,9 @@ public partial class MainWindow : Window, IDisposable
                             if (_viewData.IgnoreCarPackets
                                 && (packetType == PacketTypes.CarSetups
                                     || packetType == PacketTypes.CarDamage
-                                    || packetType == PacketTypes.Motion
                                     || packetType == PacketTypes.TyreSets
-                                    || packetType == PacketTypes.MotionEx))
+                                    || packetType == PacketTypes.MotionEx
+                                    || packetType == PacketTypes.LobbyInfo))
                             {
                                 skipPacket = true;
                             }
@@ -563,7 +558,8 @@ public partial class MainWindow : Window, IDisposable
                                         || (packetType == PacketTypes.CarTelemetry2 && _viewData.BreakAtCarTelemetry2Packet)
                                         || (packetType == PacketTypes.CarStatus && _viewData.BreakAtCarStatusPacket)
                                         || (packetType == PacketTypes.TimeTrial && _viewData.BreakAtTimeTrialPacket)
-                                        || (packetType == PacketTypes.LapPositions && _viewData.BreakAtLapPositionsPacket);
+                                        || (packetType == PacketTypes.LapPositions && _viewData.BreakAtLapPositionsPacket)
+                                        || (packetType == PacketTypes.Motion && _viewData.BreakAtMotionPacket);
 
                     // Refreshing the view for every single packet floods the dispatcher with change notifications
                     if (breakAtPacket || viewWatch.ElapsedMilliseconds >= ViewRefreshIntervalMs)

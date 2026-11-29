@@ -55,22 +55,14 @@ public class LiveSessionController : ControllerBase
 
         if (_timerManager?.IsTimerStarted == false)
         {
-            bool? lastIsLiveSession = null;
-            long? lastLiveSessionId = null;
-
             _timerManager.PrepareTimer(() =>
                                        {
                                            var isLiveSession = _appData?.IsLiveSession == true;
                                            var liveSessionId = _appData?.LiveSessionId;
 
-                                           if (isLiveSession != lastIsLiveSession || liveSessionId != lastLiveSessionId)
-                                           {
-                                               lastIsLiveSession = isLiveSession;
-                                               lastLiveSessionId = liveSessionId;
-
-                                               _hub.Clients.All.SendAsync("IsLiveSession", isLiveSession, liveSessionId)
-                                                               .ContinueWith(LogBroadcastFailure, TaskContinuationOptions.OnlyOnFaulted);
-                                           }
+                                           // Sent on every tick so clients connecting after the session started receive the state as well
+                                           _hub.Clients.All.SendAsync("IsLiveSession", isLiveSession, liveSessionId)
+                                                           .ContinueWith(LogBroadcastFailure, TaskContinuationOptions.OnlyOnFaulted);
 
                                            if (_appData?.LiveSessionData != null)
                                            {

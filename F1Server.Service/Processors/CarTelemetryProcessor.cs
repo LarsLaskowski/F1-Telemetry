@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
-using F1Server.Core.Data;
 using F1Server.Core.Interfaces;
 using F1Server.Core.PacketData;
 using F1Server.Core.Packets.Data;

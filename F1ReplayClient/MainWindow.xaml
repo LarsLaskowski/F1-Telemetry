@@ -201,7 +201,7 @@
                       IsChecked="{Binding Path=SendData, UpdateSourceTrigger=PropertyChanged}"/>
                <CheckBox Grid.Column="1"
                       IsEnabled="{Binding Path=SendData, UpdateSourceTrigger=PropertyChanged}"
-                      Content="Ignore car packets (Motion, CarSetups...)"
+                      Content="Ignore car packets (CarDamage, CarSetups...)"
                       IsChecked="{Binding Path=IgnoreCarPackets, UpdateSourceTrigger=PropertyChanged}"/>
             </Grid>
             
@@ -270,6 +270,10 @@
                          Margin="0,5,0,0"
                          Content="lap positions packet"
                          IsChecked="{Binding Path=BreakAtLapPositionsPacket, UpdateSourceTrigger=PropertyChanged}"/>
+               <CheckBox Grid.Row="3" Grid.Column="3"
+                         Margin="0,5,0,0"
+                         Content="motion packet"
+                         IsChecked="{Binding Path=BreakAtMotionPacket, UpdateSourceTrigger=PropertyChanged}"/>
             </Grid>
          </Grid>
       </Grid>
