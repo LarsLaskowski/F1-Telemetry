@@ -40,8 +40,7 @@ public static class Program
     {
         var runInDocker = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
 
-        // Replace Assembly.GetExecutingAssembly() with typeof(Program).Assembly
-        Console.WriteLine($"F1 telemetry service starting (version: {typeof(Program).Assembly.GetName().Version})...");
+        Console.WriteLine($"F1 telemetry service starting (version: {ServiceInformation.ServiceVersion})...");
         Console.WriteLine($"System has {Environment.ProcessorCount} processors/cores");
 
         var hasDatabase = CheckDatabaseConfiguration(out var activateWeb);

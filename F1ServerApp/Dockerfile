@@ -16,6 +16,12 @@ RUN npm ci
 
 COPY . /app
 
+# Release version derived from the vX.Y.Z git tag by the release workflow; it is
+# written into package.json (read by the footer) only inside the image. Local
+# builds keep the placeholder version from package.json.
+ARG VERSION
+RUN if [ -n "$VERSION" ]; then npm version "$VERSION" --no-git-tag-version --allow-same-version; fi
+
 RUN npm run build
 
 FROM ${BASE_NGINX}@${BASE_NGINX_DIGEST} AS runtime

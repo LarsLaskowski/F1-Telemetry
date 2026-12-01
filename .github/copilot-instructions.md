@@ -99,7 +99,8 @@ F1-Telemetry is a multi-project .NET and Angular solution for receiving, process
 - Implicit usings are enabled in the solution
 - XML documentation files are generated
 - Central package management is used via `Directory.Packages.props`
-- Shared files such as `GlobalSuppressions.cs` and `SharedAssemblyInfo.cs` are linked across projects
+- `GlobalSuppressions.cs` is linked across projects
+- Assembly metadata and the placeholder version `0.0.0` are set in `Directory.Build.props`; the real version is injected from the `vX.Y.Z` git tag by the release workflow, so never bump versions in the repository
 - The solution file format is `.slnx`
 
 ### Naming

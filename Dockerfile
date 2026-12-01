@@ -4,6 +4,10 @@ ARG BASE_RUNTIME_DIGEST
 
 FROM ${BASE_SDK} AS build
 
+# Release version derived from the vX.Y.Z git tag by the release workflow;
+# local builds keep the placeholder version from Directory.Build.props.
+ARG VERSION=0.0.0
+
 WORKDIR /src
 
 # Copy Directory.Build.props and Directory.Packages.props first for Central Package Management
@@ -29,10 +33,10 @@ COPY . .
 
 WORKDIR "/src"
 
-RUN dotnet build "./F1Server/F1Server.csproj" -c Release -o /app/build
+RUN dotnet build "./F1Server/F1Server.csproj" -c Release -o /app/build /p:Version=${VERSION}
 
 FROM build AS publish
-RUN dotnet publish "./F1Server/F1Server.csproj" -c Release -o /app /p:UseAppHost=false --no-restore
+RUN dotnet publish "./F1Server/F1Server.csproj" -c Release -o /app /p:UseAppHost=false /p:Version=${VERSION} --no-restore
 
 FROM ${BASE_RUNTIME} AS base
 ARG BASE_RUNTIME
