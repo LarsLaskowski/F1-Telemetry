@@ -313,14 +313,13 @@ The driver tracker shows every car of the live session on the learned outline:
 
 ## Frontend architecture
 
-- **`F1ServerApp`** deliberately mixes modern and legacy Angular bootstrap
-  styles rather than being purely standalone or purely module-based:
-  `main.ts` calls `bootstrapApplication(AppComponent, …)` with `provideRouter`
-  and lazy `loadComponent` routes (no root `NgModule`), while
-  `material.module.ts` remains an actual `@NgModule` re-exporting Angular
-  Material modules for components to import. New code should follow whichever
-  pattern the surrounding files already use rather than trying to force
-  full consistency in one change.
+- **`F1ServerApp`** uses standalone components throughout: `main.ts` calls
+  `bootstrapApplication(AppComponent, …)` with `provideRouter` and lazy
+  `loadComponent` routes (no root `NgModule`). The routes live in
+  `src/app/app.module.ts`, which only exports the `routes` array despite its
+  name. Each component imports the specific Angular Material symbols it needs in
+  its own `imports` array; there is no shared Material module. New code should
+  follow the pattern the surrounding files already use.
 - **Change detection is zone-based, not zoneless.** `main.ts` calls
   `provideZoneChangeDetection()`. Consistent with that, components that receive
   data from the SignalR service (e.g. `LiveSessionComponent`) inject
@@ -382,9 +381,8 @@ The driver tracker shows every car of the live session on the learned outline:
     secrets to them; `build-test` still runs and still gates the PR in that case.
   - `build-frontend` builds `F1ServerApp` with `npm ci --force --ignore-scripts`
     (mirroring the flags the frontend Dockerfile uses) across a Node.js version
-    matrix (`24`, `26`). No frontend test step runs yet — no spec files exist in the
-    Angular project — the step is present but commented out, ready to enable once
-    tests are added.
+    matrix (`24`, `26`) and runs the frontend tests with
+    `npm test -- --watch=false` (Vitest in jsdom).
 - **CodeQL (`.github/workflows/codeql.yml`)** runs a C#-only security analysis on
   push to `main`, on every pull request, and on a weekly schedule (Mondays,
   04:00 UTC), building the same restricted `F1Server/F1Server.csproj` project set as

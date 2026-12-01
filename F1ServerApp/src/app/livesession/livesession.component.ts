@@ -14,7 +14,8 @@ import { TrackMapComponent } from '../trackmap/trackmap.component';
 {
   imports: [CommonModule, TrackMapComponent],
   selector: 'app-livesession',
-  templateUrl: './livesession.component.html'
+  templateUrl: './livesession.component.html',
+  styleUrls: ['./livesession.component.css']
 })
 
 export class LiveSessionComponent implements OnInit, OnDestroy

@@ -35,7 +35,8 @@ export interface DeleteSessionDialogData
     MatButtonModule
 ],
   selector: 'app-deletesession',
-  templateUrl: './deletesession.component.html'
+  templateUrl: './deletesession.component.html',
+  styleUrls: ['./deletesession.component.css']
 })
 
 export class DeleteSessionComponent

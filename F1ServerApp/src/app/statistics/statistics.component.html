@@ -1,9 +1,5 @@
 <h1 id="tableLabel">Statistics</h1>
 
-@if (!stats) {
-  <p><em>Waiting...</em></p>
-}
-
 @if (stats) {
   <div class="status-row">
     <div class="status-column">
@@ -51,9 +47,6 @@
       </table>
     </div>
   </div>
-}
-
-@if (stats) {
   <div>
     <br />
     <div class="status-row">
@@ -254,7 +247,7 @@
         </div>
       }
       @if (stats.packetsReceivedLastSession > 0) {
-        <div class="status-column" style="padding-left: 70px">
+        <div class="status-column status-column-last-session">
           <h2 id="tableLabel">Last session</h2>
           <table class="status-table">
             <tr class="status-tr">
@@ -451,4 +444,6 @@
       }
     </div>
   </div>
+} @else {
+  <p><em>Waiting...</em></p>
 }
