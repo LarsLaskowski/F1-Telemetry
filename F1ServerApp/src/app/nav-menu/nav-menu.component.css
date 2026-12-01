@@ -7,3 +7,11 @@ a.navbar-brand {
 .box-shadow {
   box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .05);
 }
+
+.live-icon {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 48;
+}
+
+.live-icon-active {
+  color: #d32f2f;
+}

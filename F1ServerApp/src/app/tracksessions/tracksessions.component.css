@@ -1,29 +1,3 @@
-.td-position {
-  vertical-align: middle;
-}
-
-.td-text {
-  vertical-align: middle;
-}
-
-.btn-primary {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
-}
-
-.fastestTime {
-  color: rebeccapurple;
-  font-weight: bold;
-  vertical-align: middle;
-}
-
-.normalTime {
-  color: black;
-  font-weight: normal;
-  vertical-align: middle;
-}
-
 .session-td {
    width: 100%;
 }

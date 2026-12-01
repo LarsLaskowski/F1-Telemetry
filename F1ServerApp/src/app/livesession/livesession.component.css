@@ -1,0 +1,28 @@
+.td-position {
+  vertical-align: middle;
+}
+
+.td-text {
+  vertical-align: middle;
+}
+
+.fastestTime {
+  color: rebeccapurple;
+  font-weight: bold;
+  vertical-align: middle;
+}
+
+.normalTime {
+  color: black;
+  font-weight: normal;
+  vertical-align: middle;
+}
+
+.tyre-image {
+  vertical-align: middle;
+}
+
+/* Row of the live time table whose driver is highlighted on the track map */
+.table > tbody > tr.highlighted-row > * {
+  --bs-table-bg-state: rgba(255, 215, 0, 0.25);
+}

@@ -63,7 +63,7 @@ export class CreateChampionshipComponent
     this.tracks.set(21, new TrackData(25, "Hanoi", 21));
     this.tracks.set(22, new TrackData(26, "Zandvoort", 22));
     this.tracks.set(23, new TrackData(27, "Imola", 23));
-    this.tracks.set(24, new TrackData(28, "Portimão", 24));
+    this.tracks.set(24, new TrackData(28, "Portim\u00e3o", 24));
     this.tracks.set(25, new TrackData(29, "Jeddah", 25));
     this.tracks.set(26, new TrackData(30, "Miami", 26));
     this.tracks.set(27, new TrackData(31, "Las Vegas", 27));

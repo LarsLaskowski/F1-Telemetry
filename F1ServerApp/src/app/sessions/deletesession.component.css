@@ -1,0 +1,12 @@
+.delete-content {
+  margin: 20px;
+}
+
+.session-code-field {
+  width: 100%;
+}
+
+.deleting-spinner {
+  margin-left: 20px;
+  display: inline-flex;
+}

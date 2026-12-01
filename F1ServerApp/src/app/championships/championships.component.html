@@ -1,5 +1,5 @@
 <h1 id="tableLabel">Championships</h1>
-<div style="float: right">
+<div class="create-button-wrapper">
   <button mat-flat-button (click)="createChampionship();$event.stopPropagation()">Create championship</button>
 </div>
 <div>
@@ -19,9 +19,6 @@
 
 @if (selectedChampionship) {
   <div>
-    @if (!selectedChampionship.isTracksLoaded) {
-      <mat-spinner diameter="60" strokeWidth="1" style="margin-top: 24px; justify-self: center" />
-    }
     @if (selectedChampionship.isTracksLoaded) {
       <table mat-table [dataSource]="dataSource">
         <!-- Track -->
@@ -86,6 +83,8 @@
         <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
       </table>
+    } @else {
+      <mat-spinner class="loading-spinner" diameter="60" strokeWidth="1" />
     }
   </div>
 }

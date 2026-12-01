@@ -27,28 +27,26 @@
         @if (session.isExpanded) {
           <tr>
             <td colspan="7" class="session-td">
-              @if (session.isExpanded) {
-                <table class='table' aria-labelledby="tableLabel">
-                  <thead>
+              <table class='table' aria-labelledby="tableLabel">
+                <thead>
+                  <tr>
+                    <th>Car number</th>
+                    <th>Driver</th>
+                    <th>Team</th>
+                    <th>Nationality</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (participant of session.participants; track participant) {
                     <tr>
-                      <th>Car number</th>
-                      <th>Driver</th>
-                      <th>Team</th>
-                      <th>Nationality</th>
+                      <td>{{ participant.carRaceNumber }}</td>
+                      <td>{{ participant.driverName }}</td>
+                      <td>{{ participant.teamName }}</td>
+                      <td>{{ participant.driverNationality }}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    @for (participant of session.participants; track participant) {
-                      <tr>
-                        <td>{{ participant.carRaceNumber }}</td>
-                        <td>{{ participant.driverName }}</td>
-                        <td>{{ participant.teamName }}</td>
-                        <td>{{ participant.driverNationality }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              }
+                  }
+                </tbody>
+              </table>
             </td>
           </tr>
         }

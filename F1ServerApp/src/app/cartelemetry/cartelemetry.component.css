@@ -11,3 +11,16 @@
   margin: auto;
   height: 35vh;
 }
+
+.loading-spinner {
+  margin: auto;
+}
+
+.telemetry-content {
+  margin: 0 20px 20px 20px;
+}
+
+.chart-title {
+  text-align: center;
+  font-weight: 500;
+}

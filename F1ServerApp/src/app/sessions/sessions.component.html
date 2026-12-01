@@ -43,11 +43,10 @@
             <span class="material-symbols-outlined" [ngClass]="getTimesIconClass(session)" aria-hidden="false">bid_landscape</span>
           </div>
         </button>
-        @if (!session.isLoadingTimes) {
-          <div class="fastestlap-text">{{session.fastestLap}} ({{session.fastestLapDriver}})</div>
-        }
         @if (session.isLoadingTimes) {
           <mat-spinner diameter="24" strokeWidth="1" class="fastestlap-spinner" />
+        } @else {
+          <div class="fastestlap-text">{{session.fastestLap}} ({{session.fastestLapDriver}})</div>
         }
       </div>
     </td>

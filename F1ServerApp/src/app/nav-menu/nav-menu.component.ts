@@ -40,11 +40,6 @@ export class NavMenuComponent implements OnInit, OnDestroy
     }
   }
 
-  collapse()
-  {
-    this.isExpanded = false;
-  }
-
   toggle()
   {
     this.isExpanded = !this.isExpanded;

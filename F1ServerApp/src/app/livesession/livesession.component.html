@@ -1,10 +1,6 @@
 @if (liveSession) {
   <h1>{{liveSession.gameVersion}} - {{ liveSession.formulaType }} - {{ liveSession.track }} - {{ liveSession.sessionType }}</h1>
-}
-@if (liveSession) {
-  <h4>Weather: {{liveSession.weatherCondition }} | Air temperature: {{ liveSession.airTemperature }} °C | Track temperature: {{ liveSession.trackTemperature }} °C</h4>
-}
-@if (liveSession) {
+  <h4>Weather: {{liveSession.weatherCondition }} | Air temperature: {{ liveSession.airTemperature }} &deg;C | Track temperature: {{ liveSession.trackTemperature }} &deg;C</h4>
   <h4>Fastest lap: {{ liveSession.fastestLap }} - driver: {{ liveSession.fastestLapDriver }} - Session time left: {{ liveSession.sessionTimeLeft}}</h4>
 }
 <br/>
@@ -47,7 +43,7 @@
           <td class='td-text'>{{ driver.lapsDriven }}</td>
           <td class='td-text'>{{ driver.currentDriverStatus }}</td>
           <td>@if (driver.currentTyre) {
-            <img src={{driver.currentTyre}} height="54" style="vertical-align:middle" alt="Current tyre type" />
+            <img src={{driver.currentTyre}} height="54" class="tyre-image" alt="Current tyre type" />
           }</td>
         </tr>
       }

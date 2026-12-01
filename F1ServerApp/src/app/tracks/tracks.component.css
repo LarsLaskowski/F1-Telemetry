@@ -46,3 +46,20 @@
   stroke-width: 3px;
   vector-effect: non-scaling-stroke;
 }
+
+.loading-spinner {
+  margin: 0 auto;
+}
+
+.toggle-tracks-with-sessions {
+  margin-bottom: 20px;
+}
+
+.toggle-reference-time {
+  margin-left: 20px;
+  margin-bottom: 20px;
+}
+
+.track-card-content {
+  margin-top: 35px;
+}

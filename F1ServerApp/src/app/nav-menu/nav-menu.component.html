@@ -1,12 +1,10 @@
 <header>
-  <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+  <nav class="navbar navbar-expand-sm navbar-light bg-white border-bottom box-shadow mb-3">
     <div class="container">
       <a class="navbar-brand" [routerLink]="['/']">F1 Telemetry</a>
       <button
         class="navbar-toggler"
         type="button"
-        data-toggle="collapse"
-        data-target=".navbar-collapse"
         aria-label="Toggle navigation"
         [attr.aria-expanded]="isExpanded"
         (click)="toggle()">
@@ -15,7 +13,7 @@
       <div
         class="navbar-collapse collapse d-sm-inline-flex justify-content-end"
         [ngClass]="{ show: isExpanded }">
-        <ul class="navbar-nav flex-grow">
+        <ul class="navbar-nav flex-grow-1">
           <li class="nav-item"
             [routerLinkActive]="['link-active']"
             [routerLinkActiveOptions]="{ exact: true }">
@@ -42,12 +40,11 @@
           <li class="nav-item" [routerLinkActive]="['link-active']">
             <a class="nav-link text-dark" [routerLink]="liveSessionService.isLiveSession ? '/livesession' : null" [title]="liveStatusTooltip()">
               @if (isLiveSession()) {
-                <div style="font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 48;">
-                  <span class="material-symbols-outlined" style="color: #D32F2F">cast_connected</span>
+                <div class="live-icon">
+                  <span class="material-symbols-outlined live-icon-active">cast_connected</span>
                 </div>
-              }
-              @if (!isLiveSession()) {
-                <div style="font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 48;">
+              } @else {
+                <div class="live-icon">
                   <span class="material-symbols-outlined">cast</span>
                 </div>
               }
