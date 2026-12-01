@@ -80,6 +80,7 @@ jobs:
           push: true
           build-args: |
             BASE_RUNTIME_DIGEST=${{ steps.basedigest.outputs.runtime }}
+            VERSION=${{ steps.version.outputs.version }}
           tags: |
             ${{ env.SERVER_REPOSITORY }}:${{ steps.version.outputs.version }}
             ${{ env.SERVER_REPOSITORY }}:latest
@@ -92,6 +93,7 @@ jobs:
           push: true
           build-args: |
             BASE_NGINX_DIGEST=${{ steps.basedigest.outputs.nginx }}
+            VERSION=${{ steps.version.outputs.version }}
           tags: |
             ${{ env.APP_REPOSITORY }}:${{ steps.version.outputs.version }}
             ${{ env.APP_REPOSITORY }}:latest

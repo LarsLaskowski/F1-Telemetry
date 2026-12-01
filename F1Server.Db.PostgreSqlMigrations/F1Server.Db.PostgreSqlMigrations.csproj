@@ -2,12 +2,10 @@
 
   <PropertyGroup>
     <BaseOutputPath>..\F1Server.Db\bin\</BaseOutputPath>
-    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
   </PropertyGroup>
 
    <ItemGroup>
       <Compile Include="..\GlobalSuppressions.cs" Link="GlobalSuppressions.cs" />
-      <Compile Include="..\SharedAssemblyInfo.cs" Link="SharedAssemblyInfo.cs" />
    </ItemGroup>
 
    <ItemGroup>

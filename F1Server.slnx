@@ -10,7 +10,6 @@
     <File Path="GlobalSuppressions.cs" />
     <File Path="nuget.config" />
     <File Path="README.md" />
-    <File Path="SharedAssemblyInfo.cs" />
   </Folder>
   <Folder Name="/00 Solution Items/Documentation/">
     <File Path="docs/F1 2019 Telemetry.docx" />

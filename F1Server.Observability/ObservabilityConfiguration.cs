@@ -18,13 +18,6 @@ namespace F1Server.Observability;
 /// </summary>
 public sealed class ObservabilityConfiguration : IDisposable
 {
-    #region Const fields
-
-    private const string ServiceName = "F1-Telemetry";
-    private const string ServiceVersion = "1.0";
-
-    #endregion // Const fields
-
     #region Fields
 
     private TracerProvider? _traceProvider;
@@ -95,9 +88,9 @@ public sealed class ObservabilityConfiguration : IDisposable
         {
             // Replace the problematic line with the correct method call
             var otlpProvider = Sdk.CreateTracerProviderBuilder()
-                                  .AddSource(ServiceName)
+                                  .AddSource(ServiceInformation.ServiceName)
                                   .AddSource("F1-Telemetry-WebAPI")
-                                  .ConfigureResource(r => r.AddService(ServiceName, serviceVersion: ServiceVersion, serviceInstanceId: _instanceName))
+                                  .ConfigureResource(r => r.AddService(ServiceInformation.ServiceName, serviceVersion: ServiceInformation.ServiceVersion, serviceInstanceId: _instanceName))
                                   .AddEntityFrameworkCoreInstrumentation();
 
             if (OpenTelemetryTarget is TracingTarget.OpenTelemetry)
@@ -136,7 +129,7 @@ public sealed class ObservabilityConfiguration : IDisposable
         if (string.IsNullOrEmpty(OpenTelemetryMetricsEndpoint) == false)
         {
             var otlpProvider = Sdk.CreateMeterProviderBuilder()
-                                  .ConfigureResource(r => r.AddService(ServiceName, serviceVersion: ServiceVersion, serviceInstanceId: _instanceName))
+                                  .ConfigureResource(r => r.AddService(ServiceInformation.ServiceName, serviceVersion: ServiceInformation.ServiceVersion, serviceInstanceId: _instanceName))
                                   .AddMeter(MetricsName.F1MeterName)
                                   .AddRuntimeInstrumentation()
                                   .AddProcessInstrumentation()
@@ -182,7 +175,7 @@ public sealed class ObservabilityConfiguration : IDisposable
                                                                      builder.AddOpenTelemetry(options =>
                                                                                               {
                                                                                                   options.SetResourceBuilder(ResourceBuilder.CreateEmpty()
-                                                                                                                                            .AddService(ServiceName, serviceVersion: ServiceVersion, serviceInstanceId: _instanceName));
+                                                                                                                                            .AddService(ServiceInformation.ServiceName, serviceVersion: ServiceInformation.ServiceVersion, serviceInstanceId: _instanceName));
 
                                                                                                   options.IncludeFormattedMessage = true;
                                                                                                   options.IncludeScopes = true;

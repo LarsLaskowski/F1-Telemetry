@@ -58,15 +58,15 @@ public class WebHosting : IWebHosting
         var instanceName = isDevelopment ? "Development" : "Production";
 
         var otl = builder.Services.AddOpenTelemetry()
-                                  .ConfigureResource(c => c.AddService("F1-Telemetry",
-                                                                       serviceVersion: "1.0",
+                                  .ConfigureResource(c => c.AddService(ServiceInformation.ServiceName,
+                                                                       serviceVersion: ServiceInformation.ServiceVersion,
                                                                        serviceInstanceId: instanceName));
 
         var observabilityConfiguration = serviceProvider?.GetRequiredService<Observability.ObservabilityConfiguration>();
 
         if (observabilityConfiguration != null)
         {
-            var resourceBuilder = ResourceBuilder.CreateDefault().AddService("F1-Telemetry", serviceVersion: "1.0", serviceInstanceId: instanceName);
+            var resourceBuilder = ResourceBuilder.CreateDefault().AddService(ServiceInformation.ServiceName, serviceVersion: ServiceInformation.ServiceVersion, serviceInstanceId: instanceName);
 
             ActivateTracing(observabilityConfiguration, otl, resourceBuilder);
             ActivateLogging(observabilityConfiguration, builder, resourceBuilder);

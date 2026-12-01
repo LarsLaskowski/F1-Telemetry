@@ -4,12 +4,23 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <SuppressNETCoreSdkPreviewMessage>true</SuppressNETCoreSdkPreviewMessage>
-    <Deterministic>false</Deterministic>
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <Copyright>Lars Laskowski</Copyright>
-    <Company>e-networld.de</Company>
+  </PropertyGroup>
+
+  <!--
+    Assembly metadata for every project. The version is a neutral placeholder:
+    the release workflow injects the real version derived from the vX.Y.Z git
+    tag via -p:Version=X.Y.Z, so it never has to be bumped in the repository.
+  -->
+  <PropertyGroup>
+    <Version>0.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>F1-Telemetry</Product>
+    <Description>F1-Telemetry service</Description>
+    <Company>e-networld.com</Company>
+    <Copyright>Copyright © e-networld.com 2021 - 2026</Copyright>
   </PropertyGroup>
   
   <!-- Reihitsu code analysis in every project (dev-only) -->

@@ -101,7 +101,10 @@ and visualizing telemetry data from EA F1 games.
 - Target framework `net11.0`; nullable reference types and implicit usings enabled.
 - XML documentation files are generated.
 - Central package management via `Directory.Packages.props`.
-- Shared files (`GlobalSuppressions.cs`, `SharedAssemblyInfo.cs`) are linked across projects.
+- `GlobalSuppressions.cs` is linked across projects.
+- Assembly metadata and the placeholder version `0.0.0` are set in `Directory.Build.props`; the real
+  version is injected from the `vX.Y.Z` git tag by the release workflow, so never bump versions in the
+  repository (see `docs/ARCHITECTURE.md`).
 
 ### Naming
 
