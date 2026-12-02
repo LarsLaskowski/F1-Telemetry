@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
 using F1Server.Core.Enumerations;
@@ -6,6 +6,7 @@ using F1Server.Core.Interfaces;
 using F1Server.Core.PacketData;
 using F1Server.Core.Packets.Data;
 using F1Server.Core.Packets.Interfaces;
+using F1Server.Core.Utils;
 using F1Server.Data;
 using F1Server.Db.Entity.Tables;
 using F1Server.Service.Runtime;
@@ -88,8 +89,7 @@ internal class LapDataProcessor : BaseProcessor
         sessionRuntimeData.CurrentSession.CurrentCarsOnTrack = carsOnTrack;
 
         // Race: the time table follows the current car position, including overtakes during a lap
-        if (sessionRuntimeData.CurrentSession.SessionType is SessionType.Race or SessionType.Race2 or SessionType.Race3
-            && sessionRuntimeData.CurrentSession.Drivers?.Count > 0)
+        if (sessionRuntimeData.CurrentSession.SessionType.IsRace() && sessionRuntimeData.CurrentSession.Drivers?.Count > 0)
         {
             var carPositionOrder = sessionRuntimeData.CurrentSession.Drivers.Where(d => d.CarPosition > 0)
                                                                             .OrderBy(d => d.CarPosition)
@@ -98,7 +98,11 @@ internal class LapDataProcessor : BaseProcessor
 
             if (carPositionOrder.Count > 0)
             {
-                sessionRuntimeData.CurrentSession.TimeTable = carPositionOrder;
+                // Replace the list only if the order changed, the packets arrive with a high frequency
+                if (carPositionOrder.SequenceEqual(sessionRuntimeData.CurrentSession.TimeTable) == false)
+                {
+                    sessionRuntimeData.CurrentSession.TimeTable = carPositionOrder;
+                }
 
                 return;
             }
@@ -355,9 +359,7 @@ internal class LapDataProcessor : BaseProcessor
 
         participantRuntimeData.CarIsOnTrack = driverStatus is DriverStatus.InLap or DriverStatus.OutLap or DriverStatus.FlyingLap or DriverStatus.OnTrack;
 
-        if (sessionType is SessionType.Race
-                        or SessionType.Race2
-                        or SessionType.Race3)
+        if (sessionType.IsRace())
         {
             // Race
             isRecordableLap = driverStatus is DriverStatus.InLap or DriverStatus.OutLap or DriverStatus.OnTrack;
