@@ -87,6 +87,23 @@ internal class LapDataProcessor : BaseProcessor
     {
         sessionRuntimeData.CurrentSession.CurrentCarsOnTrack = carsOnTrack;
 
+        // Race: the time table follows the current car position, including overtakes during a lap
+        if (sessionRuntimeData.CurrentSession.SessionType is SessionType.Race or SessionType.Race2 or SessionType.Race3
+            && sessionRuntimeData.CurrentSession.Drivers?.Count > 0)
+        {
+            var carPositionOrder = sessionRuntimeData.CurrentSession.Drivers.Where(d => d.CarPosition > 0)
+                                                                            .OrderBy(d => d.CarPosition)
+                                                                            .Select(d => d.ArrayIndex)
+                                                                            .ToList();
+
+            if (carPositionOrder.Count > 0)
+            {
+                sessionRuntimeData.CurrentSession.TimeTable = carPositionOrder;
+
+                return;
+            }
+        }
+
         // No one with a time? Use grid position or car position
         if (sessionRuntimeData.CurrentSession.TimeTable.Count == 0 && sessionRuntimeData.CurrentSession.Drivers?.Count > 0)
         {

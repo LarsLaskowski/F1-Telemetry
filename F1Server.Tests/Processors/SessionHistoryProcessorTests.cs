@@ -120,11 +120,19 @@ public class SessionHistoryProcessorTests
                                                       }
                                  };
 
+        var liveDriverData = new LiveDriverData
+                             {
+                                 ArrayIndex = TestCarIndex
+                             };
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(liveDriverData);
+
         var participantRuntimeData = new ParticipantRuntimeData(sessionRuntimeData)
                                      {
                                          IsValidObject = true,
                                          ParticipantDbId = participantDbId,
-                                         ArrayIndex = TestCarIndex
+                                         ArrayIndex = TestCarIndex,
+                                         LiveData = liveDriverData
                                      };
 
         Assert.IsTrue(sessionRuntimeData.Participants.TryAdd(TestCarIndex, participantRuntimeData), "Participant runtime data could not be registered!");
@@ -190,6 +198,9 @@ public class SessionHistoryProcessorTests
         Assert.IsTrue(isProcessed, "Session history packet not correctly processed!");
 
         AssertSingleLapRow(participantDbId, "The completed lap was inserted a second time by the session history processor!");
+
+        Assert.IsGreaterThan(0L, liveDriverData.FastestLapTime, "The fastest lap time of the driver should be updated!");
+        Assert.IsEmpty(sessionRuntimeData.CurrentSession.TimeTable, "The fastest lap ranking must not replace the time table in a race!");
 
         // A repeated history packet for the same lap must not create another row either
         isProcessed = sessionHistoryProcessor.Process(sessionHistoryData, sessionRuntimeData);
