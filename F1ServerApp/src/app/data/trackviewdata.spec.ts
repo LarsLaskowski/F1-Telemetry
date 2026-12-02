@@ -61,7 +61,7 @@ describe('TrackViewData', () =>
     httpTesting.expectOne('http://server/api/tracks/track/7/shape').flush(null, { status: 404, statusText: 'Not Found' });
 
     expect(track.shape).toBeNull();
-    expect(track.imagePath).toBe('/assets/tracks/track-7.png');
+    expect(track.imagePath).toBe('assets/tracks/track-7.png');
     expect(log).not.toHaveBeenCalled();
   });
 

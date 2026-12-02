@@ -1,0 +1,82 @@
+name: Demo
+
+# Publishes the web app with the recorded demo data (F1ServerApp/src/demo-data) to GitHub Pages
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build demo
+    runs-on: ubuntu-latest
+    outputs:
+      has-demo-data: ${{ steps.demo-data.outputs.available }}
+    defaults:
+      run:
+        working-directory: F1ServerApp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The demo needs the data exported with demo/export-demo-data.mjs, without it nothing is published
+      - name: Check demo data
+        id: demo-data
+        run: |
+          if [ -f src/demo-data/live/recording.json ] && [ -f src/demo-data/api/sessions.json ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No demo data in F1ServerApp/src/demo-data, the demo is not published."
+          fi
+
+      - name: Install Node.js
+        if: steps.demo-data.outputs.available == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: F1ServerApp/package-lock.json
+
+      - name: Install dependencies
+        if: steps.demo-data.outputs.available == 'true'
+        run: npm ci --force --ignore-scripts
+
+      # Same as the release images, the footer shows the version of the tag
+      - name: Set version from tag
+        if: steps.demo-data.outputs.available == 'true' && github.ref_type == 'tag'
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+
+      - name: Build
+        if: steps.demo-data.outputs.available == 'true'
+        run: npm run build:demo
+
+      - name: Upload Pages artifact
+        if: steps.demo-data.outputs.available == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: F1ServerApp/dist/f1-server-app/browser
+
+  deploy:
+    name: Deploy demo
+    needs: build
+    if: needs.build.outputs.has-demo-data == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

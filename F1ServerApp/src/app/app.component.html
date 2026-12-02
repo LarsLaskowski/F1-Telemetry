@@ -1,5 +1,10 @@
 <div class="app-shell">
   <app-nav-menu></app-nav-menu>
+  @if (isDemo) {
+    <div class="demo-banner">
+      Demo: all data comes from a recorded session, the live session is replayed in a loop and changes are disabled.
+    </div>
+  }
   <div class="container app-content">
     <router-outlet></router-outlet>
   </div>

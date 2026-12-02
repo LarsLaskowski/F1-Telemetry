@@ -7,6 +7,7 @@ import { provideRouter, withHashLocation } from '@angular/router';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { routes } from './app/app.module';
+import { demoProviders } from './app/demo/demo-providers';
 
 export function getBaseUrl()
 {
@@ -32,7 +33,8 @@ bootstrapApplication(AppComponent,
       provideZoneChangeDetection(),provideRouter(routes, withHashLocation()),
       provideHttpClient(withInterceptorsFromDi()),
       provideCharts(withDefaultRegisterables()),
-      { provide: 'BASE_URL', useFactory: getBaseUrl, deps: [] }
+      { provide: 'BASE_URL', useFactory: getBaseUrl, deps: [] },
+      ...demoProviders
     ]
 })
 .catch(err => console.error(err));

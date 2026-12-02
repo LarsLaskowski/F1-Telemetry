@@ -363,6 +363,7 @@ public partial class MainWindow : Window, IDisposable
             var viewWatch = new Stopwatch();
             var packetCounters = new PacketViewTypes();
             var timings = new ReplayTimingData();
+            var pacer = new RealTimePacer();
             var processedFiles = 0;
             var failedConnectsInRow = 0;
             var sessionFrequency = 0;
@@ -397,6 +398,9 @@ public partial class MainWindow : Window, IDisposable
 
                     while (_viewData.IsPaused)
                     {
+                        // The pause must not be caught up afterwards
+                        pacer.Reset();
+
                         cancelToken.WaitHandle.WaitOne(25);
                     }
 
@@ -458,6 +462,22 @@ public partial class MainWindow : Window, IDisposable
                                 && skipPacket == false
                                 && fileLength <= ConstData.MaxReplayPacketLength)
                             {
+                                if (_viewData.ReplayInRealTime
+                                    && packet.PacketHeader is not null)
+                                {
+                                    var delay = pacer.GetDelay(packet.PacketHeader.SessionTime);
+
+                                    if (delay > TimeSpan.Zero)
+                                    {
+                                        cancelToken.WaitHandle.WaitOne(delay);
+                                    }
+                                }
+                                else
+                                {
+                                    // Switching the real time on again during the replay starts a new pace
+                                    pacer.Reset();
+                                }
+
                                 if (tcpClient == null || tcpClient.Connected == false)
                                 {
                                     // An existing but no longer connected client means the server has closed the connection
