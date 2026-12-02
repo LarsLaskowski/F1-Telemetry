@@ -71,6 +71,16 @@ public class SessionHistoryProcessorTests
     private const ushort TestCarIndex5 = 11;
 
     /// <summary>
+    /// Unique game session id used by the race time table test
+    /// </summary>
+    private const ulong TestSessionUniqueId6 = 419419419424UL;
+
+    /// <summary>
+    /// Car index of the test participant of the race time table test
+    /// </summary>
+    private const ushort TestCarIndex6 = 12;
+
+    /// <summary>
     /// Sector 3 sentinel time written directly to the database to detect an unwanted second update
     /// </summary>
     private const uint SentinelSector3Time = 12345;
@@ -120,19 +130,11 @@ public class SessionHistoryProcessorTests
                                                       }
                                  };
 
-        var liveDriverData = new LiveDriverData
-                             {
-                                 ArrayIndex = TestCarIndex
-                             };
-
-        sessionRuntimeData.CurrentSession.Drivers.Add(liveDriverData);
-
         var participantRuntimeData = new ParticipantRuntimeData(sessionRuntimeData)
                                      {
                                          IsValidObject = true,
                                          ParticipantDbId = participantDbId,
-                                         ArrayIndex = TestCarIndex,
-                                         LiveData = liveDriverData
+                                         ArrayIndex = TestCarIndex
                                      };
 
         Assert.IsTrue(sessionRuntimeData.Participants.TryAdd(TestCarIndex, participantRuntimeData), "Participant runtime data could not be registered!");
@@ -198,9 +200,6 @@ public class SessionHistoryProcessorTests
         Assert.IsTrue(isProcessed, "Session history packet not correctly processed!");
 
         AssertSingleLapRow(participantDbId, "The completed lap was inserted a second time by the session history processor!");
-
-        Assert.IsGreaterThan(0L, liveDriverData.FastestLapTime, "The fastest lap time of the driver should be updated!");
-        Assert.IsEmpty(sessionRuntimeData.CurrentSession.TimeTable, "The fastest lap ranking must not replace the time table in a race!");
 
         // A repeated history packet for the same lap must not create another row either
         isProcessed = sessionHistoryProcessor.Process(sessionHistoryData, sessionRuntimeData);
@@ -440,6 +439,31 @@ public class SessionHistoryProcessorTests
             Assert.IsNotNull(lapRow, "The lap row must still exist after the repeated session history packet!");
             Assert.AreEqual(SentinelSector3Time, lapRow.Sector3Time, "The repeated session history packet must not update the unchanged lap again!");
         }
+    }
+
+    /// <summary>
+    /// The fastest lap ranking updates the fastest lap of the driver, but must not replace the time table in a race
+    /// </summary>
+    [TestMethod]
+    public void SessionHistoryProcessorRaceFastestLapKeepsTimeTableUntouched()
+    {
+        var (sessionDbId, participantDbId) = CreateTestEntities(419011, 4195, 419012, TestSessionUniqueId6, TestCarIndex6, 196);
+
+        var (sessionRuntimeData, sessionHistoryProcessor, packetHeader) = CreateProcessor(sessionDbId, participantDbId, TestSessionUniqueId6, TestCarIndex6);
+
+        var liveDriverData = new LiveDriverData
+                             {
+                                 ArrayIndex = TestCarIndex6
+                             };
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(liveDriverData);
+        sessionRuntimeData.Participants[TestCarIndex6].LiveData = liveDriverData;
+
+        var sessionHistoryData = CreateSessionHistoryData(packetHeader, TestCarIndex6, HistoryLapTime);
+
+        Assert.IsTrue(sessionHistoryProcessor.Process(sessionHistoryData, sessionRuntimeData), "Session history packet not correctly processed!");
+        Assert.AreEqual((long)HistoryLapTime, (long)liveDriverData.FastestLapTime, "The fastest lap time of the driver should be updated!");
+        Assert.IsEmpty(sessionRuntimeData.CurrentSession.TimeTable, "The fastest lap ranking must not replace the time table in a race!");
     }
 
     /// <summary>

@@ -707,6 +707,41 @@ public class LapDataProcessorTests
     }
 
     /// <summary>
+    /// In a race the time table list is not replaced while the car positions stay the same
+    /// </summary>
+    [TestMethod]
+    public void LapDataProcessorRaceUnchangedCarPositionsKeepTimeTableInstance()
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Race);
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 0,
+                                                          CarPosition = 2
+                                                      });
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 1,
+                                                          CarPosition = 1
+                                                      });
+
+        var existingTimeTable = new List<int>
+                                {
+                                    1,
+                                    0
+                                };
+
+        sessionRuntimeData.CurrentSession.TimeTable = existingTimeTable;
+
+        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+
+        var isProcessed = CreateProcessor(lapData).Process(lapData, sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, "Lap data packet not correctly processed!");
+        Assert.AreSame(existingTimeTable, sessionRuntimeData.CurrentSession.TimeTable, "The time table should not be replaced when the order did not change!");
+    }
+
+    /// <summary>
     /// In a race without any positions the time table stays empty
     /// </summary>
     [TestMethod]
