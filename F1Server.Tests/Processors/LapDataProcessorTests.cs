@@ -707,6 +707,27 @@ public class LapDataProcessorTests
     }
 
     /// <summary>
+    /// In a race without any positions the time table stays empty
+    /// </summary>
+    [TestMethod]
+    public void LapDataProcessorRaceWithoutPositionsKeepTimeTableEmpty()
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Race);
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 0
+                                                      });
+
+        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+
+        var isProcessed = CreateProcessor(lapData).Process(lapData, sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, "Lap data packet not correctly processed!");
+        Assert.IsEmpty(sessionRuntimeData.CurrentSession.TimeTable, "The time table of a race should stay empty without any positions!");
+    }
+
+    /// <summary>
     /// Without lap times and grid positions the time table is built from the car positions
     /// </summary>
     [TestMethod]
