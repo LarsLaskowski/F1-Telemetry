@@ -639,7 +639,7 @@ public class LapDataProcessorTests
     [TestMethod]
     public void LapDataProcessorGridPositionsBuildTimeTable()
     {
-        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Race);
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Practice1);
 
         sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
                                                       {
@@ -658,7 +658,7 @@ public class LapDataProcessorTests
                                                           ArrayIndex = 2
                                                       });
 
-        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+        var lapData = CreateLapData2025(1, DriverStatus.FlyingLap, 100, 0);
 
         var isProcessed = CreateProcessor(lapData).Process(lapData, sessionRuntimeData);
 
@@ -670,6 +670,40 @@ public class LapDataProcessorTests
                                 },
                                 sessionRuntimeData.CurrentSession.TimeTable,
                                 "The time table should be ordered by grid position and skip drivers without one!");
+    }
+
+    /// <summary>
+    /// In a race the time table follows the current car positions, even if it was already filled
+    /// </summary>
+    [TestMethod]
+    public void LapDataProcessorRaceCarPositionsUpdateExistingTimeTable()
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Race);
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 0,
+                                                          CarPosition = 2
+                                                      });
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 1,
+                                                          CarPosition = 1
+                                                      });
+        sessionRuntimeData.CurrentSession.TimeTable = [0, 1];
+
+        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+
+        var isProcessed = CreateProcessor(lapData).Process(lapData, sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, "Lap data packet not correctly processed!");
+        Assert.AreSequenceEqual(new List<int>
+                                {
+                                    1,
+                                    0
+                                },
+                                sessionRuntimeData.CurrentSession.TimeTable,
+                                "The time table of a race should follow the current car position!");
     }
 
     /// <summary>

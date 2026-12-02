@@ -504,6 +504,12 @@ internal class SessionHistoryProcessor : BaseProcessor
             liveSession.FastestLapDriver = liveDriverData.ArrayIndex;
         }
 
+        // In races the time table follows the current car position (see LapDataProcessor)
+        if (liveSession.SessionType is SessionType.Race or SessionType.Race2 or SessionType.Race3)
+        {
+            return;
+        }
+
         liveSession.TimeTable = liveSession.Drivers.Where(d => d.FastestLapTime > 0)
                                                    .OrderBy(d => d.FastestLapTime)
                                                    .Select(d => d.ArrayIndex)
