@@ -304,7 +304,10 @@ The driver tracker shows every car of the live session on the learned outline:
   library.
 - **`F1ReplayClient`** (WPF) replays previously recorded packet files to the
   service's TCP replay port, so a session can be re-processed without a live
-  game running.
+  game running. By default the packets are sent as fast as possible; the option
+  *Replay in real time* paces them by the session time in their headers
+  (`RealTimePacer` in `F1Server.Shared`), which is needed whenever the live view
+  is observed or recorded, e.g. for the [demo](#frontend-architecture).
 - **`F1PacketTester`** (console) reads recorded packet files from disk and runs
   them through packet analysis for format verification/debugging outside the
   live pipeline.
@@ -336,6 +339,21 @@ The driver tracker shows every car of the live session on the learned outline:
   `HubConnectionBuilder` (with automatic reconnect) for the live `/live` hub
   feed. Reuse `SignalrService` for any new live-update feature instead of
   opening a second hub connection.
+- **Static demo without a server.** The build configuration `demo` replaces
+  `environment.ts` and `src/app/demo/demo-providers.ts` (empty in every other
+  build, so no demo code ships in the Docker image) and adds two providers:
+  `DemoApiInterceptor` maps every `api/...` GET request to a lower-case JSON file
+  in `demo-data/api` (mutating requests fail with 405), and `DemoSignalrService`
+  overrides `SignalrService.createConnection` with a `DemoHubConnection` that
+  replays `demo-data/live/recording.json` in a loop with the same messages and
+  rates as the hub. **Why this way:** the components call `HttpClient` and
+  `SignalrService` directly, so swapping both at the DI level keeps every
+  component unchanged and the demo cannot drift from the real data flow. The
+  data in `F1ServerApp/src/demo-data` is real server output, recorded and
+  exported - and anonymized - by `F1ServerApp/demo/export-demo-data.mjs`,
+  because synthetic data cannot produce learned track shapes or plausible live
+  positions. Asset URLs must stay relative to the base href (`assets/...`), since
+  the demo is served below `/F1-Telemetry/`.
 
 ## Deployment
 
@@ -400,6 +418,11 @@ The driver tracker shows every car of the live session on the learned outline:
   exact base image it was built against rather than floating on a mutable tag. The
   job finishes by creating a GitHub Release for the tag with auto-generated release
   notes plus a short list of the two published image references.
+- **Demo (`.github/workflows/demo.yml`)** also triggers on `v*.*.*` tags (and
+  manually). It builds the web app with `npm run build:demo` - with the tag's
+  version, like the web app image - and deploys it to GitHub Pages. Without demo
+  data in `F1ServerApp/src/demo-data` the deployment is skipped instead of
+  publishing an empty demo.
 - **The `vX.Y.Z` git tag is the single source of truth for the version.** Nothing has
   to be bumped in the repository before a release; the release workflow passes the
   version derived from the tag as a `VERSION` build arg to both Docker builds:

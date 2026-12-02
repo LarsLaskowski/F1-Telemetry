@@ -348,6 +348,20 @@ internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
     }
 
     /// <summary>
+    /// Send the packets at the pace of the session time instead of as fast as possible
+    /// </summary>
+    public bool ReplayInRealTime
+    {
+        get;
+        set
+        {
+            field = value;
+
+            RaisePropertyChange(nameof(ReplayInRealTime));
+        }
+    }
+
+    /// <summary>
     /// Break after sending a session packet
     /// </summary>
     public bool BreakAtSessionPacket

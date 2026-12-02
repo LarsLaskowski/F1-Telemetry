@@ -15,6 +15,41 @@ Run `ng generate component component-name` to generate a new component. You can 
 
 Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
 
+## Demo (GitHub Pages)
+
+The demo is a static build of the web app without a server: `npm run build:demo` (configuration `demo`
+in `angular.json`) swaps in a `DemoApiInterceptor` that answers every `api/...` request from the JSON
+files in `src/demo-data/api`, and a `DemoSignalrService` that replays the live session recorded in
+`src/demo-data/live/recording.json` in an endless loop. Changes (deleting sessions, championships) are
+rejected. `npm run start:demo` serves the demo locally at `http://localhost:4810/F1-Telemetry/`.
+
+The demo data is created from a running F1 server with `demo/export-demo-data.mjs`. Every string is
+anonymized before it is written, `--name` is repeatable (`"Real Name=Replacement"` sets the replacement):
+
+1. Start an F1 server with an **empty database** (everything in it ends up in the demo) and the web app
+   API at `http://localhost:4812/` (otherwise pass `--server <url>` to every command).
+2. Start the recording, it waits for the first live positions:
+
+   ```bash
+   npm run demo:record -- --name "Max Kane" --duration 300 --skip 0
+   ```
+
+3. Replay the session with the `F1ReplayClient` and the option **Replay in real time**, otherwise the
+   packets are sent as fast as possible and the recording is compressed. The recording stops after
+   `--duration` seconds (or with Ctrl+C); `--skip` leaves out the first seconds (e.g. the formation lap).
+   Afterwards switch off the real time option, so the rest of the session is processed quickly.
+4. When the session is finished, export the API responses:
+
+   ```bash
+   npm run demo:export -- --name "Max Kane"
+   ```
+
+5. `npm run demo:verify -- --name "Max Kane"` checks the data again (record and export do this as well),
+   then check the demo with `npm run start:demo` and commit `src/demo-data`.
+
+The workflow `.github/workflows/demo.yml` publishes the demo to GitHub Pages for every release tag
+(Settings > Pages > Source: GitHub Actions); without demo data nothing is published.
+
 ## Running unit tests
 
 Run `ng test` to execute the unit tests via [Vitest](https://vitest.dev).

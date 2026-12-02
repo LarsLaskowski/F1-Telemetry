@@ -5,6 +5,7 @@ import { SignalrService } from './services/signalr.service';
 import { NavMenuComponent } from './nav-menu/nav-menu.component';
 import { FooterComponent } from './footer/footer.component';
 import { RouterOutlet } from '@angular/router';
+import { environment } from '../environments/environment';
 
 @Component(
 {
@@ -15,6 +16,7 @@ import { RouterOutlet } from '@angular/router';
 
 export class AppComponent implements OnInit
 {
+  public readonly isDemo: boolean = environment.demo;
   private readonly url: string;
 
   constructor(public signalRService: SignalrService, private readonly http: HttpClient, @Inject('BASE_URL') baseUrl: string)

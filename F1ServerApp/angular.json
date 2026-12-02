@@ -58,6 +58,40 @@
               ],
               "outputHashing": "all"
             },
+            "demo": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "2mb",
+                  "maximumError": "5mb"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "2kb",
+                  "maximumError": "4kb"
+                }
+              ],
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.demo.ts"
+                },
+                {
+                  "replace": "src/app/demo/demo-providers.ts",
+                  "with": "src/app/demo/demo-providers.demo.ts"
+                }
+              ],
+              "assets": [
+                "src/assets",
+                {
+                  "glob": "**/*",
+                  "input": "src/demo-data",
+                  "output": "demo-data"
+                }
+              ],
+              "baseHref": "/F1-Telemetry/",
+              "outputHashing": "all"
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,
@@ -72,6 +106,9 @@
           "configurations": {
             "production": {
               "buildTarget": "F1ServerApp:build:production"
+            },
+            "demo": {
+              "buildTarget": "F1ServerApp:build:demo"
             },
             "development": {
               "buildTarget": "F1ServerApp:build:development"

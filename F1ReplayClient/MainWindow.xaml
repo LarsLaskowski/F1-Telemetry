@@ -194,6 +194,7 @@
                <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*"/>
                   <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="*"/>
                </Grid.ColumnDefinitions>
                <CheckBox Grid.Column="0"
                       Content="Send data to server"
@@ -203,6 +204,11 @@
                       IsEnabled="{Binding Path=SendData, UpdateSourceTrigger=PropertyChanged}"
                       Content="Ignore car packets (CarDamage, CarSetups...)"
                       IsChecked="{Binding Path=IgnoreCarPackets, UpdateSourceTrigger=PropertyChanged}"/>
+               <CheckBox Grid.Column="2"
+                      IsEnabled="{Binding Path=SendData, UpdateSourceTrigger=PropertyChanged}"
+                      Content="Replay in real time"
+                      ToolTip="Send the packets at the pace of the session time instead of as fast as possible"
+                      IsChecked="{Binding Path=ReplayInRealTime, UpdateSourceTrigger=PropertyChanged}"/>
             </Grid>
             
             <!-- Packettypes -->

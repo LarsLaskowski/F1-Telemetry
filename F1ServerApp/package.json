@@ -5,6 +5,11 @@
     "ng": "ng",
     "start": "ng serve --port 4810 --host=127.0.0.1",
     "build": "ng build",
+    "build:demo": "ng build --configuration demo",
+    "start:demo": "ng serve --configuration demo --port 4810 --host=127.0.0.1",
+    "demo:record": "node demo/export-demo-data.mjs record",
+    "demo:export": "node demo/export-demo-data.mjs export",
+    "demo:verify": "node demo/export-demo-data.mjs verify",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

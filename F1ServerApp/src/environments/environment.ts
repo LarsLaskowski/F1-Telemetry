@@ -4,6 +4,7 @@
 
 export const environment = {
   production: false,
+  demo: false,
   apiUrl: window["env"]["apiUrl"]
 };
 

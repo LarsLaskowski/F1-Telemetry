@@ -16,3 +16,13 @@ app-root {
 .app-content {
   flex: 1 0 auto;
 }
+
+.demo-banner {
+  padding: 6px 12px;
+  margin-bottom: 10px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #664d03;
+  background-color: #fff3cd;
+  border-bottom: 1px solid #ffe69c;
+}
