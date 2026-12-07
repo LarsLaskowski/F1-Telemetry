@@ -70,10 +70,10 @@ tooling workaround.
    split: a year whose layout only adds fields derives from the previous year (for
    example `LapData2023 : LapData2022`), and years whose layouts diverge share an
    abstract base class with the common properties (`LapDataBase`,
-   `CarStatusDataBase`). An object of a newer year is therefore also an instance of
-   every older year it derives from, so the extraction code selects year-specific
-   behavior by `GameVersion` and never by checking an object against an older year
-   type. `PacketDataHierarchyTests` guards the inheritance chains.
+   `CarStatusDataBase`). In an inheritance chain, a year-type check means that
+   year or a newer year derived from it, not an exact year match. Use `GameVersion`
+   when the exact game year matters. `PacketDataHierarchyTests` pins the expected
+   direct base types of the listed data classes.
    The extraction follows the same idea: the version dispatch still creates the data
    object of the exact game year, but years that only extend an earlier layout share
    one extraction method that fills this object (for example
@@ -159,8 +159,8 @@ The driver tracker shows every car of the live session on the learned outline:
   others.
 - The **Tracks** page shows the learned outline instead of the stored track
   image once one exists. `GET api/Tracks/Track/{trackId}/Shape` returns the
-  outline of the most recent game version (by year, then major and minor
-  version), because the tracks page lists sessions of all game versions.
+  outline of the most recent game version (by game version year), because the
+  tracks page lists sessions of all game versions.
 - **Map orientation:** the SVG uses the world X/Z coordinates unchanged.
   Inverting Z (the usual "Y up" conversion) mirrors the tracks, which was
   verified against the known direction of travel of the recorded tracks
@@ -247,11 +247,11 @@ The driver tracker shows every car of the live session on the learned outline:
 - **`LiveSessionHub`** (`/live`) only offers the server-invokable methods
   `SubscribeLivePositions` / `UnsubscribeLivePositions` for the group of the live
   positions (see [Live positions](#live-positions)). All other broadcasting is
-  driven from the outside: `LiveSessionController`
-  polls the current live-session state with `TimerManager` and, only when that
-  state actually changed (diffing the last known `IsLiveSession`/session id),
-  pushes `"IsLiveSession"` / `"LiveSessionDataUpdated"` events to every connected
-  client via `IHubContext<LiveSessionHub>.Clients.All.SendAsync`. The hub is a
+  driven by `LiveSessionController`. The first `GET api/LiveSession` request starts
+  its `TimerManager` polling. On every tick it sends `"IsLiveSession"` so late-joining
+  clients receive the current state. It also sends `"LiveSessionDataUpdated"` on
+  every tick when live session data exists. Both go to every connected client via
+  `IHubContext<LiveSessionHub>.Clients.All.SendAsync`. The hub is a
   broadcast channel, not an RPC endpoint.
 - **No authentication or authorization is implemented.** Every controller action
   and the `/live` hub are anonymously reachable; this is a documented, deliberate
@@ -398,9 +398,9 @@ The driver tracker shows every car of the live session on the learned outline:
     Dependabot-triggered and fork-PR runs, since GitHub does not expose repository
     secrets to them; `build-test` still runs and still gates the PR in that case.
   - `build-frontend` builds `F1ServerApp` with `npm ci --force --ignore-scripts`
-    (mirroring the flags the frontend Dockerfile uses) across a Node.js version
-    matrix (`24`, `26`) and runs the frontend tests with
-    `npm test -- --watch=false` (Vitest in jsdom).
+    across a Node.js version matrix (`24`, `26`) and runs the frontend tests with
+    `npm test -- --watch=false` (Vitest in jsdom). The demo workflow uses the same
+    npm install flags; the frontend Docker image build uses plain `npm ci`.
 - **CodeQL (`.github/workflows/codeql.yml`)** runs a C#-only security analysis on
   push to `main`, on every pull request, and on a weekly schedule (Mondays,
   04:00 UTC), building the same restricted `F1Server/F1Server.csproj` project set as
