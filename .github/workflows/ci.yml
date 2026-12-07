@@ -201,7 +201,7 @@ jobs:
       # CI and the demo workflow use --force to tolerate the Angular 22 peer
       # dependency ranges. The frontend Docker image build uses plain npm ci.
       # --ignore-scripts is intentionally used to prevent arbitrary npm script
-      # execution. The Angular 21+ dependency tree is well-known and audited,
+      # execution. The Angular 22 dependency tree is well-known and audited,
       # and all pinned versions are locked in package-lock.json.
       - name: Install dependencies
         run: npm ci --force --ignore-scripts
