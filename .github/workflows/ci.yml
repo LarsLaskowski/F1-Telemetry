@@ -201,7 +201,7 @@ jobs:
       # --force mirrors the frontend Dockerfile, which installs with the same
       # flag to tolerate the peer-dependency ranges of the Angular 22 stack.
       # --ignore-scripts is intentionally used to prevent arbitrary npm script
-      # execution. The Angular 21+ dependency tree is well-known and audited,
+      # execution. The Angular 22 dependency tree is well-known and audited,
       # and all pinned versions are locked in package-lock.json.
       - name: Install dependencies
         run: npm ci --force --ignore-scripts
