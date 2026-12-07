@@ -1,5 +1,5 @@
 # Controls the notes GitHub generates for a release ("Generate release notes" on the release page).
-# GitHub groups by pull request label only (not by title); the squad's create-pr sets the label.
+# GitHub groups by pull request label only (not by title); labels are set manually on the pull request.
 # Excluded: `ignore-for-release` and Dependabot's GitHub Actions updates (label `github_actions`, from the
 # `github-actions` ecosystem in .github/dependabot.yml): a bumped workflow action does not interest a release's readers.
 # Any other pull request without a known label (Dependabot's other updates included) is listed under "Other changes".
@@ -11,19 +11,19 @@ changelog:
       - ignore-for-release
       - github_actions
   categories:
-    - title: "Breaking changes"
-      labels:
-        - breaking-change
     - title: "Features"
       labels:
         - enhancement
-        - feature
     - title: "Security fixes"
       labels:
         - security
     - title: "Bug fixes"
       labels:
         - bug
+    - title: "Robustness and performance"
+      labels:
+        - robustness
+        - performance
     - title: "Other changes"
       labels:
         - "*"
