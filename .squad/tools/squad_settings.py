@@ -36,9 +36,14 @@ COVERAGE_THRESHOLD = 80
 COVERAGE_OVERALL_THRESHOLD = 80
 COVERAGE_FORMAT = "cobertura"
 COVERAGE_REPORT_GLOB = "TestResults/**/coverage.cobertura.xml"
-COVERAGE_PATHSPECS = ["src/*.cs", "src/*.razor"]
-COVERAGE_EXCLUDES = []
-COVERAGE_TEST_PATHSPECS = ["tests/*.cs"]  # a diff touching these is gated on overall coverage too
+COVERAGE_PATHSPECS = ["F1Server/*.cs", "F1Server.Core/*.cs", "F1Server.Data/*.cs", "F1Server.Db/*.cs",
+                      "F1Server.Observability/*.cs", "F1Server.Service/*.cs", "F1Server.Shared/*.cs",
+                      "F1Server.Telemetry/*.cs", "F1Server.WebApi/*.cs", "F1PacketTester/*.cs"]
+# The same files the SonarQube analysis leaves out of coverage (.github/workflows/ci.yml, Begin SonarQube analysis):
+# the EF Core migrations (sonar.exclusions) and the startup wiring (sonar.coverage.exclusions)
+COVERAGE_EXCLUDES = ["**/Migrations/*.cs", "F1Server/Program.cs", "F1Server.WebApi/WebHosting.cs",
+                     "F1Server.Observability/ObservabilityConfiguration.cs"]
+COVERAGE_TEST_PATHSPECS = ["F1Server.Tests/*"]  # a diff touching these is gated on overall coverage too
 
 # Size warnings (config-check.py, plan-check.py, decision-check.py): a file or a change past its limit is reported with
 # what it needs.
