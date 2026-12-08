@@ -1,33 +1,42 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-title: "[BUG]"
+about: Report a problem
+title: ""
 labels: bug
 assignees: ''
 
 ---
 
 **Describe the bug**
-A clear and concise description of what the bug is.
+A clear and concise description of what went wrong.
 
 **To Reproduce**
 Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+1. ...
+2. ...
 
 **Expected behavior**
 A clear and concise description of what you expected to happen.
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+<!-- project:begin environment -->
+**Environment**
+ - Version / image tag: [e.g. `1.2.2` or `latest`]
+ - Deployment method: [e.g. `docker run`, Docker Compose, binary, package]
+ - Versions of systems it talks to: [e.g. server or API versions]
+ - Host OS: [e.g. Debian 12]
 
-**Environment (please complete the following information):**
- - OS: [e.g. Windows, Linux]
- - Component: [e.g. F1Server, F1ServerApp, F1ReplayClient]
- - Database: [e.g. SQL Server, MySQL/MariaDB, PostgreSQL]
- - Version [e.g. commit hash or release]
+**Configuration**
+ - Relevant non-default settings (redact secrets and private paths):
+<!-- project:end environment -->
+
+**Logs**
+<!-- project:begin logs -->
+Paste the relevant log excerpt (redact tokens, passwords and other secrets).
+<!-- project:end logs -->
+
+```
+paste logs here
+```
 
 **Additional context**
 Add any other context about the problem here.

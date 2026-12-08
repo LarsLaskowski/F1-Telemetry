@@ -1,343 +1,193 @@
-# GitHub Copilot Instructions for F1-Telemetry
+# Copilot instructions
 
-These instructions apply to the F1-Telemetry solution. Keep suggestions aligned with the current repository state instead of generic defaults.
+Project guidance for GitHub Copilot when working in this repository. These rules mirror
+[`AGENTS.md`](/AGENTS.md): everything from the first `##` heading on is generated from it by the template's
+`adopt-template` skill (Claude Code's `@` import lines aside — Copilot reads
+`.github/instructions/*.instructions.md` through their `applyTo` front matter), and
+`.squad/tools/config-check.py` fails when the two differ. Change both files together. This file is a
+summary; the binding, detailed references are [`ARCHITECTURE.md`](/docs/ARCHITECTURE.md) (how the system is
+put together and why), [`CONTRIBUTING.md`](/docs/CONTRIBUTING.md) (workflow, PR conventions, versioning),
+[`UNIT_TESTS.md`](/docs/UNIT_TESTS.md) (test conventions — **unit tests are mandatory for new code**) and
+[`.squad/stack.md`](/.squad/stack.md) (toolchain and commands). Read them before making a non-trivial
+change; when this file and one of them appear to disagree, treat that as a sync bug to fix, not as
+license to pick either one.
 
----
+## What this project is
 
-## Additional documentation
+<!-- project:begin overview -->
+{{TODO: Two or three sentences: what the software does, how it runs (service, CLI, web app, container), who
+uses it. See [`ARCHITECTURE.md`](/docs/ARCHITECTURE.md) for how it fits together.}}
+<!-- project:end overview -->
 
-These documents are binding project conventions, not optional background reading:
+## Golden rules
 
-- [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) — current system architecture and the
-  reasoning behind key design decisions (packet pipeline, multi-database access, hosting,
-  observability, frontend bootstrap). Read it before proposing structural changes, and keep
-  it up to date when a change alters the architecture it describes.
-- [`docs/UNIT_TESTS.md`](../docs/UNIT_TESTS.md) — binding test conventions for
-  `F1Server.Tests` (naming, structure, assertions, what not to introduce). Follow it
-  whenever adding or changing tests, in addition to the [Testing](#testing) section below.
+- **Never commit or push to `main`** — no one, not even with approval. Every change goes through a
+  separate branch and a pull request.
+- **Commits and pushes to a feature branch are always allowed** without asking (squad members never commit
+  or push: `.squad/team.md`, *Git and GitHub*): commit finished work and push it to the current feature
+  branch (creating that branch off `main` if needed), so nothing is lost when a session ends. Force-pushing
+  or otherwise rewriting published history, deleting branches, and creating tags (a `v*` tag may trigger a
+  release) still need explicit user approval.
+- **Pull requests are only opened by the squad or by the user.** The `squad-issue` and `squad-spec`
+  skills open a PR once it is approved (`.squad/routing.md`, *PR approval*); outside the squad, a PR is
+  opened only when the user explicitly asks for one (e.g. by running the `create-pr` skill). Never open a PR
+  on your own initiative.
+- **A change made outside the squad that touches a security area** — one listed in
+  [`.squad/project.md`](/.squad/project.md) (*Security areas*), a CI workflow (any change to it: permissions,
+  secrets, triggers, the actions it uses), Docker or build configuration, or a dependency — is reviewed before it
+  is merged: `create-pr` adds Security's diff review to its review loop, and a pull request opened another way
+  (by hand, from a plain session) gets a `review-pr` run whose findings are worked in that pull request.
+- Run *Format* from [`.squad/stack.md`](/.squad/stack.md) after editing code and before building; CI is
+  not meant to find formatting issues (in the squad skills: `.squad/team.md`, *Shared rules*).
+- A changed file may not carry **any analyzer diagnostic of any severity**, including info-level ones the
+  build never shows as warnings but the CI code analysis (e.g. SonarQube Cloud) reports. Check with the
+  *Analyzer gate* from `.squad/stack.md` and fix every finding before the work is done (in the squad skills,
+  the Code Officer owns this).
+- New or changed production code needs unit tests until the *Coverage gate* in `.squad/stack.md` passes:
+  **at least 80 % coverage** on new or changed lines (with the branch conditions the coverage report records, as
+  SonarQube counts them) and line coverage overall (the thresholds live in
+  `.squad/tools/squad_settings.py`, see [`UNIT_TESTS.md`](/docs/UNIT_TESTS.md#code-coverage)).
+<!-- stack:begin golden-rules -->
+- Add new packages via **Central Package Management** (`Directory.Packages.props`); do not put version
+  numbers in individual `.csproj` files.
+- Every C# project uses the **Reihitsu.Analyzer** and the **SonarAnalyzer.CSharp** rules, so SonarQube
+  issues surface in the local build, not first in the CI analysis. A build must finish with **zero
+  Reihitsu (`RH####`) warnings and errors**.
+- Wrap every type's members in `#region` blocks **as you write the code** — never leave a type
+  un-regioned and never add the regions only after an analyzer warning.
+<!-- stack:end golden-rules -->
 
----
+## Commit messages and pull requests
 
-## Git workflow
+- Commit subject: one summary of **no more than 80 characters**, no trailing period, not in the first
+  person. A body only where the subject does not explain the change; pull requests are squash-merged, so
+  branch commits never reach `main` and may simply name the pipeline step.
+- Pull request title `[area] Description` (areas in `docs/CONTRIBUTING.md`), description of **3–5
+  sentences** on what changed and why: they become the commit on `main`.
+- Everything written to the repository or to GitHub — code, comments, documentation, commit messages, PR
+  titles and descriptions, review comments — is in **English**, regardless of the conversation's language.
 
-- Never run `git commit`, `git push`, create branches, or perform other Git write operations without explicit user approval
-- Read-only Git commands such as `git status`, `git diff`, and `git log` are allowed
-- After making changes, summarize the modifications before proposing a commit
+## Commands
 
-### Commit messages
+<!-- stack:begin commands -->
+Run from the repository root, where the solution file lives, in this order: *Restore*, *Format*, *Build*,
+*Test*, *Analyzer gate*, and after *Test with coverage* the *Coverage gate*. Use the commands of those names
+in `.squad/stack.md` as they stand, never a copy from memory: they carry the solution name, the build
+configuration the project tests in, and the formatter's `--force` (`reihitsu-format` asks for confirmation
+for more than 25 files and, without a terminal, formats nothing). The formatter is restored from the repository's tool
+manifest (`.config/dotnet-tools.json`) with `dotnet tool restore` and run as `dotnet tool run reihitsu-format`.
+<!-- stack:end commands -->
 
-- Subject line: maximum 80 characters
-- Do not end the subject line with a period
-- Do not write the message in the first person
-- Keep the body concise, usually 3-5 sentences
-- Do not add AI-attribution trailers (e.g. `Co-Authored-By: Claude`, session URLs) unless the
-  user explicitly asks for them
+All commands, with what each one checks, are listed in [`.squad/stack.md`](/.squad/stack.md).
 
-### Pull requests
+## Architecture
 
-- Always write the PR title and description in English, regardless of the language used in the
-  conversation, issue, or user request
-- Never mention Claude, Copilot, Anthropic, "Claude Code", AI assistance, or any session/
-  co-authorship link in the PR title or description. This includes footers such as "Generated
-  with Claude Code" and session URLs
-- Follow the PR template in `.github/pull_request_template.md`. Use its sections and do not add
-  extra sections beyond it
-- Do not add a "Validation", "Verification", "Testing", or similar section that lists
-  `reihitsu-format`, `dotnet build`, `dotnet test`, or other build/test commands. Build and tests
-  run automatically as PR checks, so restating them in the description is unnecessary
-- This applies to every PR created for this repository, whether opened directly or through a
-  skill (see `fix-issue`, `publish-pr`, `review-pr`, `rereview-pr` in `.claude/skills`)
+<!-- project:begin architecture -->
+{{TODO: The main projects/packages/modules, one line each.}}
+<!-- project:end architecture -->
 
----
+## Project configuration
 
-## Solution overview
+<!-- stack:begin configuration -->
+- **Target framework** set once in `Directory.Build.props` (a project file names only a platform of the same major,
+  `net11.0-windows`), with **nullable reference types**, **implicit usings**, **documentation XML**,
+  `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild` and `AnalysisLevel` `latest-recommended` for every project;
+  `dotnet_config.py` checks the build structure in the *Analyzer gate* (`.squad/stack.md`).
+- **Central Package Management** via `Directory.Packages.props`; never put versions in individual
+  `.csproj` files.
+- **Reihitsu.Analyzer** and **SonarAnalyzer.CSharp** are dev dependencies in every project (via
+  `Directory.Build.props`).
+- **Analyzer rules** and their severities come from the template, the same in every .NET repository: the
+  `squad:dotnet-rules` and `squad:sonar-rules` blocks of `.editorconfig`, written by `.squad/tools/dotnet-rules.py`
+  and `sonar-rules.py`; never set them outside the blocks (a rule the code does not meet yet: `DOTNET_RULES_PENDING`,
+  `.squad/stack.md`, *Analyzer gate*).
+- **Solution format** is `.slnx` (XML-based) at the repository root.
+<!-- stack:end configuration -->
+<!-- project:begin configuration -->
+<!-- project:end configuration -->
 
-F1-Telemetry is a multi-project .NET and Angular solution for receiving, processing, storing, and visualizing telemetry data from EA F1 games.
+## Code style
 
-- Backend: .NET 11
-- Frontend: Angular 22
-- Databases: Microsoft SQL Server, MySQL/MariaDB, PostgreSQL
-- Observability: OpenTelemetry, metrics, tracing, structured logging
-- Delivery: Docker images and Azure Pipelines
-
-### Main projects
-
-| Project | Purpose |
-|---|---|
-| `F1Server` | Main host and startup application |
-| `F1Server.Core` | Core logic, packet contracts, enums, exceptions |
-| `F1Server.Data` | DTOs, view data, shared data models |
-| `F1Server.Db` | `F1ServerDbContext`, repositories, entity tables |
-| `F1Server.Db.*Migrations` | Provider-specific EF Core migrations |
-| `F1Server.Service` | Business logic and packet processing |
-| `F1Server.Telemetry` | Telemetry logging and telemetry-specific runtime work |
-| `F1Server.WebApi` | Controllers, hubs, caching, authentication, hosting |
-| `F1Server.Observability` | Metrics, tracing, logging configuration |
-| `F1Server.Shared` | Shared helpers for the desktop tools (session file detection and file utilities); referenced only by `F1ReplayClient` and `F1SessionFolderRename`, not by the server projects |
-| `F1Server.Tests` | MSTest-based automated tests |
-| `F1ServerApp` | Angular frontend |
-| `F1ReplayClient` | Replay client |
-| `F1PacketTester`, `F1SessionFolderRename` | Supporting tools/utilities |
-
-### Architectural expectations
-
-- Keep controllers thin and move business logic into services or processors
-- Keep database access inside repositories
-- Reuse `RepositoryFactory` and `RepositoryBase` patterns instead of bypassing them
-- Follow existing packet processing flow: analyzers/factories select specialized processors
-- Preserve multi-database support when changing persistence code
-- Preserve observability hooks when changing important workflows
-
----
-
-## .NET and C# conventions
-
-### Project configuration
-
-- Target framework is `net11.0`
-- Nullable reference types are enabled
-- Implicit usings are enabled in the solution
-- XML documentation files are generated
-- Central package management is used via `Directory.Packages.props`
-- `GlobalSuppressions.cs` is linked across projects
-- Assembly metadata and the placeholder version `0.0.0` are set in `Directory.Build.props`; the real version is injected from the `vX.Y.Z` git tag by the release workflow, so never bump versions in the repository
-- The solution file format is `.slnx`
-
-### Naming
-
-- Types, methods, properties, and enums use PascalCase
-- Private fields use `_camelCase`
-- Interfaces use `I` prefixes
-- Repository classes end with `Repository`
-- Controllers end with `Controller`
-- DTO and projection classes typically end with `Data` or `ViewData`
-- Test classes end with `Tests`
-
-### Formatting and structure
-
-- Use file-scoped namespaces
-- Keep `using` directives outside the namespace
-- Group `using` directives by system, project, then third-party namespaces
-- Use 4 spaces for indentation and Allman braces
-- Prefer `var` where the type is obvious
-- Do not use primary constructors
-- Do not use `this.`
-- Prefer explicit `using (...) { }` blocks
-- Method chaining: first call on the same line as the receiver; every subsequent line's dot must
-  align exactly under the dot of that first chained call (Reihitsu rule `RH5201`)
-- Object initializers with more than one member go one property per line with braces on their own
-  line (`RH5301`); array/collection initializers never end with a trailing comma (`RH5410`)
-- Run `reihitsu-format <path>` to auto-fix layout-only findings instead of hand-formatting; it does
-  not fix naming rules such as `RH4103`
-- Regions are used extensively and should match the surrounding file style, for example:
-  - `#region Fields`
-  - `#region Constructors`
-  - `#region Properties`
-  - `#region Methods`
-  - `#region Controller methods`
-  - `#endregion // Fields`
-
-### Documentation
-
-- Add XML documentation to all public members
-- Document non-public members as well, including private fields and private properties
-- Do not add `<remarks>`
-- Every method with a return type must have a `<returns>` tag
-- Use `/// <inheritdoc/>` for interface implementations where appropriate
-- Keep documentation in English
-
-### Coding style
-
-- Prefer constructor injection with private readonly fields
-- Use `ILogger<T>` instead of console output
-- Prefer structured logging
-- Use `condition == false` instead of `!condition` when touching code that follows this project style
-- Prefer `is null` and `is not null` for reference checks
-- Use `string.IsNullOrEmpty(...)` or `string.IsNullOrWhiteSpace(...)` for string checks
-- Keep async I/O operations async end-to-end
-- Avoid broad catches and silent fallbacks unless an existing surrounding pattern requires them
-
----
-
-## Build warnings and formatting
-
-- The `Reihitsu.Analyzer` NuGet package runs during every build. A clean build must show **0
-  warnings** from any `RH####` rule (chain alignment `RH5201`, initializer formatting
-  `RH5301`/`RH5410`, member naming `RH4103`, etc.) — `.editorconfig` disables eleven
-  `RH####` rules (RH0396, RH0428, RH2008, RH2009, RH2102, RH2111, RH4119, RH4124, RH7004, RH8027,
-  RH8306; the size and complexity limits RH2008/RH2009/RH2111 only until the existing oversized
-  members are refactored, permanently for migrations and seed data), every other rule is active
-  project-wide
-- Rebuild fully (delete `obj`/`bin` if in doubt) before concluding a change is warning-free, since
-  Roslyn does not always re-emit analyzer warnings for unchanged files
-- Use the `reihitsu-format` global dotnet tool (`reihitsu-format --check|--dry-run|<path>`) to
-  auto-fix layout-only findings instead of formatting by hand; it does not fix naming rules
-
----
-
-## Data access and EF Core
-
-### Repository pattern
-
-- Create repositories through `RepositoryFactory`
-- Dispose repository factories with `using`
-- Base classes are `RepositoryBase` and `RepositoryBase<TQueryable, TEntity>`
-- Typical access pattern:
-
-```csharp
-using (var dbFactory = RepositoryFactory.CreateInstance())
-{
-    var sessionRepository = dbFactory.GetRepository<SessionRepository>();
-}
-```
-
-### Entity Framework Core
-
-- `F1ServerDbContext` lives in `F1Server.Db`
-- Migrations are split by provider:
-  - `F1Server.Db.MsSqlMigrations`
-  - `F1Server.Db.MySqlMigrations`
-  - `F1Server.Db.PostgreSqlMigrations`
-- Keep provider-specific migration histories in sync when schema changes require it
-
-### Naming Convention
-
-- The **first** migration is always named `InitialCreate`
-- All subsequent migrations are named `Update` followed by an incrementing number: `Update1`, `Update2`, `Update3`, etc.
-- **File names** are clean without timestamps: `InitialCreate.cs`, `Update1.cs`, etc.
-- The `[Migration]` attribute **must keep the auto-generated timestamp** prefix (e.g. `[Migration("20260406161452_InitialCreate")]`) — EF Core tooling requires the `yyyyMMddHHmmss_Name` format internally
-- Each migration consists of:
-  - `{Name}.cs`
-  - `{Name}.Designer.cs`
-  - `F1ServerDbContextModelSnapshot.cs`
-
-### Migration command
-
-Run migrations against the matching provider project and use `F1Server` as the startup project, for example:
-
-```bash
-dotnet ef migrations add Update14 --project F1Server.Db.MsSqlMigrations --startup-project F1Server
-```
-
-When creating a new migration:
-
-1. Determine the next number by checking existing `Update*.cs` files in the `Migrations` folder
-2. Run: `dotnet ef migrations add UpdateN --project F1Server.Db.<Provider>Migrations --startup-project F1Server`
-3. Rename the generated files to remove the timestamp prefix (e.g. `20260406161452_Update1.cs` → `Update1.cs`)
-4. **Do NOT** change the `[Migration]` attribute or class name — keep them as generated
-5. Verify both `.cs` and `.Designer.cs` files exist and are consistent
-
----
-
-## Web API and hosting
-
-- API controllers live in `F1Server.WebApi\Controllers`
-- Use `[ApiController]` and `[Route("api/[controller]")]`
-- Keep controller actions async where I/O is involved
-- SignalR hubs live in `F1Server.WebApi\Hubs`
-- Web hosting configuration lives in `F1Server.WebApi\WebHosting.cs`
-- Keep Swagger, CORS, authentication, SignalR, and cache wiring consistent with existing setup
-- The application uses `HybridCache` and `IMemoryCache`; reuse existing cache patterns instead of inventing new ones
-
-### Authentication
-
-- No authentication or authorization is currently implemented; every controller action and the `/live`
-  SignalR hub are anonymously reachable
-- Do not describe cookie or OAuth (Google/Facebook/Microsoft) authentication as configured — it is not
-- Mutating endpoints must use the appropriate HTTP verb (`HttpPost`/`HttpPut`/`HttpDelete`) instead of
-  `HttpGet`, so they cannot be triggered by a simple link or cross-site request
-
----
-
-## Observability
-
-- Observability code lives in `F1Server.Observability`
-- Reuse existing metrics and tracing abstractions such as `AppMetrics`
-- Prefer extending existing counters, gauges, and histograms over introducing duplicate instruments
-- Keep OpenTelemetry configuration aligned with existing endpoint and target settings
-
----
-
-## Frontend conventions
-
-- Frontend code lives in `F1ServerApp`
-- Angular uses TypeScript 6.x and Angular 22 packages
-- The app already mixes modern Angular bootstrap APIs with existing module-based structure; follow the surrounding pattern in the files you touch
-- Keep file names in kebab-case
-- Keep component and service class names in PascalCase
-- Avoid `any`; prefer explicit types and shared interfaces from the app's data models
-- Reuse the existing SignalR service for live updates
-- Keep API contracts aligned with backend `Data` and `ViewData` models
-
----
+<!-- stack:begin code-style -->
+File-scoped namespaces; one top-level type per file; `using` outside namespace (System first); Allman
+braces, always required; 4-space indent; `var` preferred; language keywords over BCL types; LINQ method
+syntax only; `== false` instead of `!`; `is null` / `is not null`; no primary constructors; constructor
+injection with `_camelCase` readonly fields; `#region` blocks grouped by member kind (an interface's
+region named after the interface, its description not ending in "implementation"); XML docs on all
+members (English, no `<remarks>`); `.ConfigureAwait(false)` in library/service code.
+<!-- stack:end code-style -->
+<!-- project:begin code-style -->
+<!-- project:end code-style -->
 
 ## Testing
 
-- Test project: `F1Server.Tests`
-- Test framework: MSTest
-- Assertions: MSTest `Assert` APIs only
-- Do not introduce FluentAssertions
-- Coverage tooling: `coverlet.collector`
-- Test initialization uses `[AssemblyInitialize]` in `TestInitializer`
+<!-- stack:begin testing -->
+**Unit tests are mandatory for newly written code.** MSTest with its own `Assert` / `CollectionAssert` (no
+FluentAssertions); test doubles as `docs/UNIT_TESTS.md` (*Test doubles*) prescribes —
+real objects and hand-written fakes/stubs unless the project names a mocking library. Classes
+`{TypeUnderTest}Tests` (`{TypeUnderTest}{Concern}Tests` when split, `docs/UNIT_TESTS.md`), methods `{Class}{Scenario}{ExpectedResult}` in PascalCase **without underscores**;
+a test for a squad acceptance criterion carries its id as `[TestCategory("AC3")]` (`docs/UNIT_TESTS.md`,
+*Criterion ids*); always pass an assert message. Timing through an injected `TimeProvider`, never the real clock (the narrow
+exceptions, such as a time bound tested as the ratio of two durations, never an absolute one, are in
+`docs/UNIT_TESTS.md`).
+<!-- stack:end testing -->
+Full conventions, including the project's test doubles and the checklist to run before committing a new
+test, are in [`UNIT_TESTS.md`](/docs/UNIT_TESTS.md).
 
-### Naming
+## Related skills
 
-- Test class: `{Feature}Tests`
-- Test method: `{Class}{Scenario}{ExpectedResult}` — PascalCase, concatenated, no underscores;
-  the `RH4103` analyzer rejects underscores in member names
+Project-specific workflow skills live under `.claude/skills/` and run in Claude Code:
 
-Example:
+- `create-pr` — verify (format, build, tests, analyzer and coverage gates), review the change locally,
+  then open a PR following [`.github/pull_request_template.md`](/.github/pull_request_template.md).
+- `squad-issue` — fix a bug reported in a GitHub issue with the squad pipeline of
+  [`.squad/routing.md`](/.squad/routing.md): the Lead plans and picks a tier, the Devil's Advocate and Security
+  join where routing calls for them, the Tester writes failing tests first, the Dev implements until the
+  *Coverage gate* passes, the Code Officer clears analyzer diagnostics, the Reviewer reviews the diff, and once
+  the PR is approved by checklist a PR referencing the issue opens.
+- `squad-spec` — the same squad pipeline for a new feature, spec first: the Lead writes `spec.md` (scenarios,
+  edge cases, the acceptance criteria) and the Devil's Advocate challenges it before `plan.md` and `tasks.md`
+  are written against it, in a working folder under `specs/`; also for an issue the user calls a feature or that is
+  labelled `feature`/`enhancement` (`.squad/routing.md`, *Bug or feature*).
+- `decision-consolidate` — fold, split and delete unreleased decision records, lift the behavior they state into
+  the area documents and fix links and index; released records stay untouched.
+- `review-pr` — review an open pull request against this project's stack, analyzer, security and
+  unit-test conventions, and post the findings with an explicit verdict.
 
-```csharp
-[TestMethod]
-public void PacketHeaderCheckGameVersionReturns2025()
-```
+Every review — before the push in `create-pr` and the squad skills, on an open pull request in `review-pr` —
+runs the read-only subagent `.claude/agents/squad-reviewer.md`, which holds the checklist, the severity model
+and the round semantics. The squad's members (`.squad/team.md`) run as subagents under
+`.claude/agents/squad-*.md`; a hook denies them Git and GitHub writes, so only the orchestrating session
+commits, pushes and posts. The pipeline, its limits and escalations are in [`.squad/routing.md`](/.squad/routing.md),
+the project's guarantees, security areas and integration surface in [`.squad/project.md`](/.squad/project.md).
+Working records stay under `specs/` on the work branch. A product PR never changes the squad or these
+instructions (`.squad/stack.md`, `.squad/project.md`, `.squad/tools/squad_settings.py` with the files a tool
+writes from it, and the project blocks of this file excepted); squad lessons become `squad` or `squad-upstream`
+issues in this repository (`.squad/orchestration.md`, *Squad lessons*). The user acts as Product Manager and is
+asked only in the cases `.squad/routing.md` lists (*Escalation to the Product Manager*), a feature's spec approval
+among them.
 
-### Usings in F1Server.Tests
+Why something was built the way it was is recorded by the Lead as one decision record per decision in
+[`docs/decisions/`](/docs/decisions/README.md) (unreleased records are edited in place, released ones are
+append-only and superseded), not in `ARCHITECTURE.md`. What holds today —
+formats, limits, error behavior, guarantees — is written once in the area document of the change in
+[`docs/areas/`](/docs/areas/README.md), which the same pull request updates. Read the relevant records and area
+documents before changing code they cover, and do not contradict an accepted record without changing it
+(unreleased) or superseding it (released).
 
-- The project has `<ImplicitUsings>enable</ImplicitUsings>` plus the MSTest SDK's own global
-  usings, so `System`, `System.Collections.Generic`, `System.IO`, `System.Linq`, `System.Net.Http`,
-  `System.Threading`, `System.Threading.Tasks`, and `Microsoft.VisualStudio.TestTools.UnitTesting`
-  are already available everywhere in this project
-- Do not add explicit `using` directives for those namespaces in new test files; only add `using`
-  for namespaces that are not implicitly global (e.g. `F1Server.Db.Entity`)
+Two rules these skills enforce that are easy to get wrong:
 
-### Assertions
+- **A pull request documents the change, not how it was produced.** The internal review loop — its
+  pass count, its findings, the commits that resolved them — never appears in the PR title, body or
+  commit messages.
+- **A finding posted as a review comment gets worked in that pull request**, blocking or not, now — never
+  deferred to "the next change that touches this code". If it really should not be fixed here, reply with the
+  reason or open a linked issue now — then resolve the thread.
 
-- Always provide assert messages
-- For async exception checks, use `Assert.ThrowsExactlyAsync<T>(...)` (MSTest 4.x;
-  `ThrowsExceptionAsync` no longer exists — only `Throws`, `ThrowsAsync`, `ThrowsExactly`,
-  `ThrowsExactlyAsync` are available)
-- Prefer the specific MSTest `Assert`/`CollectionAssert` method over `Assert.IsTrue`/`Assert.IsFalse`
-  wrapping a boolean expression, e.g. `Assert.Contains(expected, collection, message)` instead of
-  `Assert.IsTrue(collection.Contains(expected), message)` — SonarQube flags the latter
+## Pull requests, contributing and architecture
 
----
-
-## Common change patterns
-
-### Adding or changing backend behavior
-
-1. Update core/data/entity types where needed
-2. Update repositories for persistence changes
-3. Update services or processors for business logic
-4. Update Web API controllers or hubs only for transport concerns
-5. Extend observability if the change affects important runtime behavior
-6. Update MSTest coverage
-
-### Adding or changing frontend behavior
-
-1. Update or add typed models in the Angular app
-2. Reuse existing services for HTTP or SignalR communication
-3. Keep UI state and transformation logic close to the feature component
-4. Keep backend and frontend contract names synchronized
-
----
-
-## What to avoid
-
-- Do not apply guidance from unrelated projects such as SeriesOverwatch
-- Do not switch the test stack away from MSTest
-- Do not document the project as `.NET 9`, `xUnit`, or Angular standalone-only
-- Do not collapse multi-database support into a single provider assumption
-- Do not bypass repositories with ad-hoc database access in higher layers
+Follow [`CONTRIBUTING.md`](/docs/CONTRIBUTING.md) for branch/PR naming (`[area] Description`), the PR
+checklist in [`.github/pull_request_template.md`](/.github/pull_request_template.md), and the
+stability policy. Consult [`ARCHITECTURE.md`](/docs/ARCHITECTURE.md) before changing the behavior it
+describes — the guarantees listed in [`.squad/project.md`](/.squad/project.md) are deliberate, not
+incidental behavior.
