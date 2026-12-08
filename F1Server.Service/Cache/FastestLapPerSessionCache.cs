@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Globalization;
 
 using F1Server.Core.Observability;
 using F1Server.Data.ViewData;
@@ -215,10 +216,10 @@ public static class FastestLapPerSessionCache
             SetHumanFastestLap(fastestLapData, session, laps);
         }
 
-        fastestLapData.ReferenceLapTime = TimeSpan.FromMilliseconds(session.Track.LapReferenceTime).ToString(LapTimeLiteral);
-        fastestLapData.ReferenceSector1Time = TimeSpan.FromMilliseconds(session.Track.Sector1ReferenceTime).ToString(TimeLiteral);
-        fastestLapData.ReferenceSector2Time = TimeSpan.FromMilliseconds(session.Track.Sector2ReferenceTime).ToString(TimeLiteral);
-        fastestLapData.ReferenceSector3Time = TimeSpan.FromMilliseconds(session.Track.Sector3ReferenceTime).ToString(TimeLiteral);
+        fastestLapData.ReferenceLapTime = TimeSpan.FromMilliseconds(session.Track.LapReferenceTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.ReferenceSector1Time = TimeSpan.FromMilliseconds(session.Track.Sector1ReferenceTime).ToString(TimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.ReferenceSector2Time = TimeSpan.FromMilliseconds(session.Track.Sector2ReferenceTime).ToString(TimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.ReferenceSector3Time = TimeSpan.FromMilliseconds(session.Track.Sector3ReferenceTime).ToString(TimeLiteral, CultureInfo.InvariantCulture);
 
         return fastestLapData;
     }
@@ -266,11 +267,11 @@ public static class FastestLapPerSessionCache
 
         fastestLapData.FastestLapDriver = lapData.Participant.Driver.Name;
         fastestLapData.FastestLapDriverId = lapData.Participant.DriverId;
-        fastestLapData.FastestLap = TimeSpan.FromMilliseconds(lapData.LapTime).ToString(LapTimeLiteral);
+        fastestLapData.FastestLap = TimeSpan.FromMilliseconds(lapData.LapTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture);
         fastestLapData.IsFastestLapDriverHuman = lapData.Participant.IsHumanControlled;
-        fastestLapData.FastestLapSector1 = TimeSpan.FromMilliseconds(lapData.Sector1Time).ToString(TimeLiteral);
-        fastestLapData.FastestLapSector2 = TimeSpan.FromMilliseconds(lapData.Sector2Time).ToString(TimeLiteral);
-        fastestLapData.FastestLapSector3 = TimeSpan.FromMilliseconds(lapData.Sector3Time).ToString(TimeLiteral);
+        fastestLapData.FastestLapSector1 = TimeSpan.FromMilliseconds(lapData.Sector1Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.FastestLapSector2 = TimeSpan.FromMilliseconds(lapData.Sector2Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.FastestLapSector3 = TimeSpan.FromMilliseconds(lapData.Sector3Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
 
         fastestLapData.IsFastestLapSector1 = laps.Min(l => l.Sector1Time) == lapData.Sector1Time;
         fastestLapData.IsFastestLapSector2 = laps.Min(l => l.Sector2Time) == lapData.Sector2Time;
@@ -293,12 +294,12 @@ public static class FastestLapPerSessionCache
             return;
         }
 
-        fastestLapData.HumanPlayersFastestLap = TimeSpan.FromMilliseconds(fastestLapByHuman.LapTime).ToString(LapTimeLiteral);
-        fastestLapData.ReferenceDifferenceHumanLapTime = TimeSpan.FromMilliseconds(session.Track.LapReferenceTime - fastestLapByHuman.LapTime).ToString(TimeLiteral);
+        fastestLapData.HumanPlayersFastestLap = TimeSpan.FromMilliseconds(fastestLapByHuman.LapTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.ReferenceDifferenceHumanLapTime = TimeSpan.FromMilliseconds(session.Track.LapReferenceTime - fastestLapByHuman.LapTime).ToString(TimeLiteral, CultureInfo.InvariantCulture);
 
-        fastestLapData.ReferenceDifferenceHumanSector1Time = TimeSpan.FromMilliseconds(session.Track.Sector1ReferenceTime - fastestLapByHuman.Sector1Time).ToString(TimeLiteral);
-        fastestLapData.ReferenceDifferenceHumanSector2Time = TimeSpan.FromMilliseconds(session.Track.Sector2ReferenceTime - fastestLapByHuman.Sector2Time).ToString(TimeLiteral);
-        fastestLapData.ReferenceDifferenceHumanSector3Time = TimeSpan.FromMilliseconds(session.Track.Sector3ReferenceTime - fastestLapByHuman.Sector3Time).ToString(TimeLiteral);
+        fastestLapData.ReferenceDifferenceHumanSector1Time = TimeSpan.FromMilliseconds(session.Track.Sector1ReferenceTime - fastestLapByHuman.Sector1Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.ReferenceDifferenceHumanSector2Time = TimeSpan.FromMilliseconds(session.Track.Sector2ReferenceTime - fastestLapByHuman.Sector2Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.ReferenceDifferenceHumanSector3Time = TimeSpan.FromMilliseconds(session.Track.Sector3ReferenceTime - fastestLapByHuman.Sector3Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -387,7 +388,7 @@ public static class FastestLapPerSessionCache
         // Fastest sector 3
         GetFastestSector3(fastestLapData, laps, ref theoreticalLapTime);
 
-        fastestLapData.TheoreticalFastestLap = TimeSpan.FromMilliseconds(theoreticalLapTime).ToString(LapTimeLiteral);
+        fastestLapData.TheoreticalFastestLap = TimeSpan.FromMilliseconds(theoreticalLapTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -404,7 +405,7 @@ public static class FastestLapPerSessionCache
         {
             fastestLapData.FastestSector1Driver = lapData.Participant.Driver.Name;
             fastestLapData.FastestSector1DriverId = lapData.Participant.DriverId;
-            fastestLapData.FastestSector1 = TimeSpan.FromMilliseconds(lapData.Sector1Time).ToString(TimeLiteral);
+            fastestLapData.FastestSector1 = TimeSpan.FromMilliseconds(lapData.Sector1Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
             fastestLapData.IsFastestSector1DriverHuman = lapData.Participant.IsHumanControlled;
 
             theoreticalLapTime = lapData.Sector1Time;
@@ -415,7 +416,7 @@ public static class FastestLapPerSessionCache
                 {
                     var humanFastestSector1 = laps.Where(l => l.Participant.DbIsHumanControlled == 1).Min(s => s.Sector1Time);
 
-                    fastestLapData.FastestHumanSector1 = TimeSpan.FromMilliseconds(humanFastestSector1).ToString(TimeLiteral);
+                    fastestLapData.FastestHumanSector1 = TimeSpan.FromMilliseconds(humanFastestSector1).ToString(TimeLiteral, CultureInfo.InvariantCulture);
                 }
             }
             else
@@ -439,7 +440,7 @@ public static class FastestLapPerSessionCache
         {
             fastestLapData.FastestSector2Driver = lapData.Participant.Driver.Name;
             fastestLapData.FastestSector2DriverId = lapData.Participant.DriverId;
-            fastestLapData.FastestSector2 = TimeSpan.FromMilliseconds(lapData.Sector2Time).ToString(TimeLiteral);
+            fastestLapData.FastestSector2 = TimeSpan.FromMilliseconds(lapData.Sector2Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
             fastestLapData.IsFastestSector2DriverHuman = lapData.Participant.IsHumanControlled;
 
             theoreticalLapTime += lapData.Sector2Time;
@@ -450,7 +451,7 @@ public static class FastestLapPerSessionCache
                 {
                     var humanFastestSector2 = laps.Where(l => l.Participant.DbIsHumanControlled == 1).Min(s => s.Sector2Time);
 
-                    fastestLapData.FastestHumanSector2 = TimeSpan.FromMilliseconds(humanFastestSector2).ToString(TimeLiteral);
+                    fastestLapData.FastestHumanSector2 = TimeSpan.FromMilliseconds(humanFastestSector2).ToString(TimeLiteral, CultureInfo.InvariantCulture);
                 }
             }
             else
@@ -474,7 +475,7 @@ public static class FastestLapPerSessionCache
         {
             fastestLapData.FastestSector3Driver = lapData.Participant.Driver.Name;
             fastestLapData.FastestSector3DriverId = lapData.Participant.DriverId;
-            fastestLapData.FastestSector3 = TimeSpan.FromMilliseconds(lapData.Sector3Time).ToString(TimeLiteral);
+            fastestLapData.FastestSector3 = TimeSpan.FromMilliseconds(lapData.Sector3Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
             fastestLapData.IsFastestSector3DriverHuman = lapData.Participant.IsHumanControlled;
 
             theoreticalLapTime += lapData.Sector3Time;
@@ -485,7 +486,7 @@ public static class FastestLapPerSessionCache
                 {
                     var humanFastestSector3 = laps.Where(l => l.Participant.DbIsHumanControlled == 1).Min(s => s.Sector3Time);
 
-                    fastestLapData.FastestHumanSector3 = TimeSpan.FromMilliseconds(humanFastestSector3).ToString(TimeLiteral);
+                    fastestLapData.FastestHumanSector3 = TimeSpan.FromMilliseconds(humanFastestSector3).ToString(TimeLiteral, CultureInfo.InvariantCulture);
                 }
             }
             else

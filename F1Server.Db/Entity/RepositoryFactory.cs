@@ -69,7 +69,7 @@ public sealed class RepositoryFactory : IDisposable
     /// <summary>
     /// Gets the application's service provider, which is used to resolve dependencies and access registered services
     /// </summary>
-    public static IServiceProvider ServiceProvider { get; private set; }
+    public static IServiceProvider? ServiceProvider { get; private set; }
 
     /// <summary>
     /// Number of factory instances created since application start

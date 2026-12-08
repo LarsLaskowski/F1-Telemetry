@@ -72,7 +72,7 @@ public class ParticipantRuntimeData : IDisposable
     /// <summary>
     /// Name of team
     /// </summary>
-    public string TeamName { get; set; }
+    public string TeamName { get; set; } = string.Empty;
 
     /// <summary>
     /// Database id of team
@@ -82,7 +82,7 @@ public class ParticipantRuntimeData : IDisposable
     /// <summary>
     /// Name of driver
     /// </summary>
-    public string DriverName { get; set; }
+    public string DriverName { get; set; } = string.Empty;
 
     /// <summary>
     /// Database id of driver
@@ -92,7 +92,7 @@ public class ParticipantRuntimeData : IDisposable
     /// <summary>
     /// Nationality
     /// </summary>
-    public string Nationality { get; set; }
+    public string Nationality { get; set; } = string.Empty;
 
     /// <summary>
     /// Current lap number

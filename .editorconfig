@@ -182,8 +182,7 @@ dotnet_diagnostic.CA1821.severity = warning
 dotnet_diagnostic.CA1873.severity = warning
 dotnet_diagnostic.CA2002.severity = warning
 # ConfigureAwait(false) on every await of production code, the house style for library and service code (#338)
-# pending: #715 (DOTNET_RULES_PENDING)
-dotnet_diagnostic.CA2007.severity = suggestion
+dotnet_diagnostic.CA2007.severity = warning
 dotnet_diagnostic.CA2100.severity = warning
 dotnet_diagnostic.CA2101.severity = warning
 dotnet_diagnostic.CA2200.severity = warning
@@ -807,7 +806,6 @@ dotnet_diagnostic.BL0016.severity = none
 
 # Diagnostics: CA
 # test code: MSTest runs without a synchronization context, so ConfigureAwait(false) changes nothing there; production code keeps CA2007 (#338)
-# pending: #715 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA2007.severity = none
 
 # Diagnostics: S
