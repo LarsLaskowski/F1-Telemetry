@@ -1,0 +1,2 @@
+# C# files are checked out with CRLF, the line ending of every .NET repository of the template (.editorconfig)
+*.cs text eol=crlf
