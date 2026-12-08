@@ -63,15 +63,12 @@ real collaborators wherever possible.
 The hand-written fakes and stubs the tests reuse (no mocking library, see *Test stack*), one line each: the double,
 where it lives and what it stands in for; how it behaves is read in its code.
 
-- `RecordingHubContext` — `F1Server.Tests/WebApi/Controllers/`; stands in for `IHubContext<LiveSessionHub>` and
-  records every message sent to the SignalR clients.
-- `RecordingTelemetryWriter` — `F1Server.Tests/Processors/`; stands in for `ITelemetryWriter` and counts the written
-  telemetry data.
-- `ThrowingJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` that fails, for the error handling of the
-  database writer.
-- In-memory database — `TestInitializer` sets `F1SERVER_DATABASE_TYPE=99`, so `RepositoryFactory` uses the EF Core
-  in-memory provider (*Testing against the database*).
-- Recorded packets — `F1Server.Tests/SampleData/*.packet`, real game packets read by the packet converter tests.
+- `RecordingHubContext` — `F1Server.Tests/WebApi/Controllers/`; an `IHubContext<LiveSessionHub>` recording every
+  message sent.
+- `RecordingTelemetryWriter` — `F1Server.Tests/Processors/`; an `ITelemetryWriter` counting the written data.
+- `ThrowingJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` that fails.
+- In-memory database — `TestInitializer` (`F1SERVER_DATABASE_TYPE=99`, *Testing against the database*).
+- Recorded game packets — `F1Server.Tests/SampleData/*.packet`.
 
 ## Where tests live
 
