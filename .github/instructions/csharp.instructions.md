@@ -548,7 +548,8 @@ The rules and their severities come from the shared rule baseline of the Squad-S
 `DOTNET_RULES_PENDING` of `.squad/tools/squad_settings.py` with the issue that brings the code up to it; it is
 reported at `suggestion` until then, and the *Analyzer gate* (`.squad/stack.md`) still requires it in every changed
 file. The only project-owned sections come after the blocks: `[**/Migrations/*.cs]` (generated EF Core code) and
-`[**/Seed/*.cs]` (seed data) are exempt from the Reihitsu size and complexity limits, and `[GlobalSuppressions.cs]`
+`[**/Seed/*.cs]` (seed data) are exempt from the Reihitsu size and complexity limits, the migrations also from S1192, CA1861, IDE0300 and S8747
+(generated code that already ran against production databases), and `[GlobalSuppressions.cs]`
 switches off IDE0076, because the shared file's targets resolve only in the assembly that owns them.
 
 `GlobalSuppressions.cs` additionally suppresses a set of SonarQube rules for one namespace or member each; every entry

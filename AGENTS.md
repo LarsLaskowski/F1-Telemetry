@@ -123,6 +123,8 @@ Architectural expectations:
 - Preserve multi-database support when changing persistence code; never collapse it into a single provider
   assumption.
 - Preserve observability hooks when changing important workflows.
+- Changes to repository queries (EF Core navigation assumptions), the `/live` SignalR hub and the caches get
+  particular review attention.
 
 Common change patterns:
 

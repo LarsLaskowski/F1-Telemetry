@@ -379,14 +379,13 @@ The driver tracker shows every car of the live session on the learned outline:
 ## CI/CD & releases
 
 - **CI (`.github/workflows/ci.yml`)** runs on every push to `main` and on every pull
-  request, as three independent jobs:
+  request, as four independent jobs:
   - `build-test` restores, builds and tests only the backend entry points
     (`F1Server/F1Server.csproj`, `F1Server.Tests/F1Server.Tests.csproj`) rather than
-    the whole `.slnx` — a solution-wide restore fails on the Linux runner because it
-    also pulls in the Windows-only `F1ReplayClient` WPF client and the Angular
-    `.esproj`. This is the same restricted project set the Dockerfile and CodeQL
-    build, and the one documented for local builds in
-    [`CONTRIBUTING.md`](CONTRIBUTING.md). This is the job that gates the PR.
+    the whole `.slnx`, the same restricted project set the Dockerfile and CodeQL
+    build; local builds use the solution-wide commands of
+    [`.squad/stack.md`](../.squad/stack.md), which restore and compile
+    `F1ReplayClient` on Linux too (`EnableWindowsTargeting`). This is the job that gates the PR.
   - `sonar-analyze` repeats the same restricted restore/build/test cycle — the
     SonarQube scanner instruments the MSBuild compilation itself, so analysis output
     only exists for a build run between its `begin` and `end` steps in the same
@@ -403,10 +402,13 @@ The driver tracker shows every car of the live session on the learned outline:
     across a Node.js version matrix (`24`, `26`) and runs the frontend tests with
     `npm test -- --watch=false` (Vitest in jsdom). The demo workflow uses the same
     npm install flags; the frontend Docker image build uses plain `npm ci`.
+  - `decision-records` runs `.squad/tools/decision-check.py --require-history
+    --tags-fetched` on the full history, so a decision record that a release tag
+    contains can only change its status.
 - **CodeQL (`.github/workflows/codeql.yml`)** runs a C#-only security analysis on
   push to `main`, on every pull request, and on a weekly schedule (Mondays,
   04:00 UTC), building the same restricted `F1Server/F1Server.csproj` project set as
-  CI for the same Linux-runner reason.
+  CI.
 - **Release (`.github/workflows/release.yml`)** triggers only on pushing a tag
   matching `v*.*.*`. It rebuilds and retests the backend — intentionally without any
   SonarQube step, so a release can never fail or be blocked by SonarQube status;
