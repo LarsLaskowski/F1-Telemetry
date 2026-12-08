@@ -239,7 +239,7 @@ class implementing it. Required:
 
 > Follow the existing inheritance chain (`I…Base` → `I…2019` → … → `I…2025`). Each new member needs
 > XML docs (including private fields), Allman braces, `#region`s, and `== false`/`is null` idioms
-> per `CLAUDE.md`.
+> per `AGENTS.md`.
 
 ### 3.4 Parsers — `F1Server.Core/Packets/PacketToObject/*`
 For each processed packet, add a `2026 => new X(PacketHeader, new XData2026())` arm to the
@@ -293,7 +293,7 @@ For each processed packet, add a `2026 => new X(PacketHeader, new XData2026())` 
 - Update seed methods `SeedTracks` (Madrid id 42), `SeedTeams`, `SeedDrivers` with the 2026 blocks
   (§2). Keep entity `Id`s sequential after current maxima; keep `*GameId = 2026<gameId>`.
 
-**Migrations** — one `UpdateN` per provider, generated and renamed per `CLAUDE.md`:
+**Migrations** — one `UpdateN` per provider, generated and renamed per `AGENTS.md`:
 ```
 dotnet ef migrations add UpdateN --project F1Server.Db.MsSqlMigrations     --startup-project F1Server
 dotnet ef migrations add UpdateN --project F1Server.Db.MySqlMigrations     --startup-project F1Server

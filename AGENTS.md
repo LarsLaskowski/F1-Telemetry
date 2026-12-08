@@ -16,8 +16,21 @@ one.
 ## What this project is
 
 <!-- project:begin overview -->
-{{TODO: Two or three sentences: what the software does, how it runs (service, CLI, web app, container), who
-uses it. See [`ARCHITECTURE.md`](/docs/ARCHITECTURE.md) for how it fits together.}}
+F1-Telemetry is a multi-project .NET and Angular solution for receiving, processing, storing, and visualizing
+telemetry data from EA F1 games. The .NET service (`F1Server`) listens for the game's UDP telemetry (and recorded
+packets from the replay client), stores sessions in Microsoft SQL Server, MySQL/MariaDB or PostgreSQL and serves a
+REST API and a SignalR hub; the Angular web app (`F1ServerApp`) shows live and historical data. Both ship as Docker
+images for self-hosted deployments. See [`ARCHITECTURE.md`](/docs/ARCHITECTURE.md) for how it fits together.
+
+- Backend: .NET 11 (`net11.0`); frontend: Angular 22, TypeScript 6.x; solution file format `.slnx`.
+- Databases: Microsoft SQL Server, MySQL/MariaDB, PostgreSQL. Observability: OpenTelemetry metrics, tracing and
+  structured logging. Delivery: Docker images built by GitHub Actions on a `vX.Y.Z` tag.
+- [`ARCHITECTURE.md`](/docs/ARCHITECTURE.md) is binding: read it before proposing structural changes (packet
+  pipeline, multi-database access, hosting, observability, frontend bootstrap), and keep it up to date when a change
+  alters the architecture it describes. [`dependency-decisions.md`](/docs/dependency-decisions.md) records why
+  particular NuGet packages and versions are used.
+- Do not document the project as `.NET 9`, `xUnit`, or Angular standalone-only, and do not apply guidance from
+  unrelated projects such as SeriesOverwatch.
 <!-- project:end overview -->
 
 ## Golden rules
@@ -84,7 +97,39 @@ All commands, with what each one checks, are listed in [`.squad/stack.md`](/.squ
 ## Architecture
 
 <!-- project:begin architecture -->
-{{TODO: The main projects/packages/modules, one line each.}}
+| Project | Purpose |
+|---|---|
+| `F1Server` | Main host and startup application |
+| `F1Server.Core` | Core logic, packet contracts, enums, exceptions |
+| `F1Server.Data` | DTOs, view data, shared data models |
+| `F1Server.Db` | `F1ServerDbContext`, repositories, entity tables |
+| `F1Server.Db.*Migrations` | Provider-specific EF Core migrations (MsSql, MySql, PostgreSql) |
+| `F1Server.Service` | Business logic and packet processing |
+| `F1Server.Telemetry` | Telemetry logging and telemetry-specific runtime work |
+| `F1Server.WebApi` | Controllers, hubs, caching, authentication, hosting |
+| `F1Server.Observability` | Metrics, tracing, logging configuration |
+| `F1Server.Shared` | Shared helpers for the desktop tools (session file detection and file utilities); referenced only by `F1ReplayClient` and `F1SessionFolderRename`, not by the server projects |
+| `F1Server.Tests` | MSTest-based automated tests |
+| `F1ServerApp` | Angular frontend |
+| `F1ReplayClient` | Replay client (WPF) |
+| `F1PacketTester`, `F1SessionFolderRename` | Supporting tools/utilities |
+
+Architectural expectations:
+
+- Keep controllers thin; move business logic into services or processors.
+- Keep database access inside repositories; do not bypass them with ad-hoc database access in higher layers. Reuse
+  the `RepositoryFactory` and `RepositoryBase` patterns.
+- Follow the existing packet processing flow: analyzers/factories select specialized processors.
+- Preserve multi-database support when changing persistence code; never collapse it into a single provider
+  assumption.
+- Preserve observability hooks when changing important workflows.
+
+Common change patterns:
+
+- **Backend:** update core/data/entity types → repositories → services/processors → Web API controllers/hubs
+  (transport only) → observability → MSTest coverage.
+- **Frontend:** update/add typed models → reuse the existing HTTP/SignalR services → keep UI state and transformation
+  logic close to the feature component → keep contract names synchronized with the backend `Data`/`ViewData` models.
 <!-- project:end architecture -->
 
 ## Project configuration
@@ -105,6 +150,56 @@ All commands, with what each one checks, are listed in [`.squad/stack.md`](/.squ
 - **Solution format** is `.slnx` (XML-based) at the repository root.
 <!-- stack:end configuration -->
 <!-- project:begin configuration -->
+- `LangVersion` `latest`; assembly metadata and the placeholder version `0.0.0` are set in `Directory.Build.props`.
+  The real version is injected from the `vX.Y.Z` git tag by the release workflow, so never bump versions in the
+  repository (see [`ARCHITECTURE.md`](/docs/ARCHITECTURE.md#cicd--releases)).
+- `GlobalSuppressions.cs` is linked into every project and holds only SonarQube suppressions scoped to a namespace or
+  member, each with its own justification; its `.editorconfig` section switches off IDE0076 for it, since an entry
+  resolves only in the assembly that contains its target. Generated EF Core migrations get their exemptions from the
+  `[**/Migrations/*.cs]` section after the template's blocks, the seed data from `[**/Seed/*.cs]`.
+- The analyzers run during every build. Prefer `reihitsu-format` (*Format* in `/.squad/stack.md`) over
+  hand-formatting for layout findings (chain alignment `RH5201`, initializer formatting `RH5301`/`RH5410`, spacing);
+  it does not fix naming rules such as `RH4103`, which need a manual rename.
+
+Data access and EF Core:
+
+- Create repositories through `RepositoryFactory` and dispose factories with `using`; the base classes are
+  `RepositoryBase` and `RepositoryBase<TQueryable, TEntity>`:
+
+  ```csharp
+  using (var dbFactory = RepositoryFactory.CreateInstance())
+  {
+      var sessionRepository = dbFactory.GetRepository<SessionRepository>();
+  }
+  ```
+
+- `F1ServerDbContext` lives in `F1Server.Db`. Migrations are split by provider (`F1Server.Db.MsSqlMigrations`,
+  `F1Server.Db.MySqlMigrations`, `F1Server.Db.PostgreSqlMigrations`); a schema change gets a migration in all three,
+  so the provider histories stay in sync.
+- The first migration is `InitialCreate`, the following ones `Update1`, `Update2`, … Each consists of `{Name}.cs`,
+  `{Name}.Designer.cs` and the updated `F1ServerDbContextModelSnapshot.cs`. File names carry no timestamp
+  (`Update1.cs`), but the `[Migration]` attribute keeps the generated `yyyyMMddHHmmss_Name` id, which EF Core needs.
+- To add one: take the next number from the existing `Update*.cs` files, run
+  `dotnet ef migrations add UpdateN --project F1Server.Db.<Provider>Migrations --startup-project F1Server`, rename the
+  generated files to drop the timestamp prefix without changing the `[Migration]` attribute or the class name, and
+  check that `.cs` and `.Designer.cs` are consistent.
+
+Web API and hosting:
+
+- Controllers live in `F1Server.WebApi/Controllers` with `[ApiController]` and `[Route("api/[controller]")]`; actions
+  are async where I/O is involved. SignalR hubs live in `F1Server.WebApi/Hubs`, the hosting configuration in
+  `F1Server.WebApi/WebHosting.cs`. Keep Swagger, CORS, SignalR and cache wiring consistent with the existing setup;
+  reuse the existing `HybridCache` and `IMemoryCache` patterns.
+- No authentication or authorization is implemented: every controller action and the `/live` SignalR hub are
+  anonymously reachable. Do not describe cookie or OAuth (Google/Facebook/Microsoft) authentication as configured.
+- Mutating actions use the matching HTTP verb (`HttpPost`/`HttpPut`/`HttpDelete`), never `HttpGet`, so a
+  state-changing call cannot be triggered by a plain link, an `<img>` tag or a cross-site request.
+- CORS never combines a wildcard/any-origin policy with `AllowCredentials()` unless real credentialed cross-origin
+  requests are introduced.
+
+Observability: the code lives in `F1Server.Observability`; reuse its abstractions such as `AppMetrics`, extend the
+existing counters, gauges and histograms instead of adding duplicate instruments, and keep the OpenTelemetry
+configuration aligned with the existing endpoint and target settings.
 <!-- project:end configuration -->
 
 ## Code style
@@ -118,6 +213,51 @@ region named after the interface, its description not ending in "implementation"
 members (English, no `<remarks>`); `.ConfigureAwait(false)` in library/service code.
 <!-- stack:end code-style -->
 <!-- project:begin code-style -->
+Beyond the stack's rules:
+
+- Naming: PascalCase for classes, methods, properties, constants and enums (type and values, `PacketTypes.CarTelemetry`);
+  `I` + PascalCase for interfaces; `_camelCase` for private fields; camelCase for parameters and locals. Type
+  suffixes: `*Controller`, `*Repository`, `*ViewData` / `*Data`, `*Exception`, `*Tests`, `*Factory`.
+- The main type name matches the file name; classes, interfaces, enums, structs and delegates each in their own file,
+  no helper types beside the primary type. `using` directives are grouped with blank lines: System, then the
+  project's own namespaces, then third-party (Microsoft, etc.).
+- No `this.`; explicit `using (...) { }` blocks instead of simplified `using`; collection expressions `[]`; string
+  interpolation; `ReadOnlySpan<byte>` for byte processing; every `switch` `case` block enclosed in braces.
+- Regions: `#endregion` is annotated with the region's name (`#endregion // Fields`); typical order `Constants` →
+  `Fields` → `Constructors` → `Properties` → `Static methods` → `Methods` → `Controller methods` → `IDisposable` →
+  interface implementations, static methods before instance methods within one visibility.
+- One or two parameters stay on one line; with more than two, the first stays on the line and the rest align under
+  it. In a method chain the first call stays on the receiver's line and every following dot aligns under the dot of
+  that first call (`RH5201`):
+
+  ```csharp
+  var updatedNames = query.Where(n => n.Id == 1)
+                          .Select(n => n.Name)
+                          .ToList();
+  ```
+
+- Object initializers with more than one member put one member per line with the braces on their own lines (`RH5301`);
+  array and collection initializers have no trailing comma (`RH5410`).
+- `string.IsNullOrEmpty(...)` / `string.IsNullOrWhiteSpace(...)` for string checks; null propagation
+  (`_logger?.LogError(...)`) and coalescing (`x ??= y;`).
+- Keep async I/O async end-to-end. Use `ILogger<T>` with structured logging, never console output. Avoid broad catches
+  and silent fallbacks unless a surrounding pattern requires them.
+- Constructors and methods are never expression-bodied; properties, accessors, lambdas and operators may be when
+  single-line.
+- XML documentation also on private fields and enum values; every parameter has a `<param>` and every method with a
+  return type (including `Task`, `Task<T>`, `ValueTask`) a `<returns>`; `/// <inheritdoc/>` for interface
+  implementations. The C# details for GitHub Copilot are in
+  [`.github/instructions/csharp.instructions.md`](/.github/instructions/csharp.instructions.md).
+
+Frontend (`F1ServerApp`): the app mixes modern Angular bootstrap APIs with a module-based structure, so follow the
+surrounding pattern in the files you touch. File names in kebab-case, component and service classes in PascalCase;
+avoid `any` in favor of explicit types and shared interfaces; reuse the existing SignalR service for live updates.
+
+Commits and pull requests: never mention Claude, Codex, Copilot, Anthropic, OpenAI or any other AI assistance in a
+commit message, PR title or PR description — no `Co-Authored-By` trailer, no "Generated with …" footer, no session
+link —, even when a tool adds one by default: check the stored PR body after creating it and remove such a line. A PR
+description follows the sections of `.github/pull_request_template.md` and adds no "Validation" or "Testing" section
+that lists build or test commands; CI runs them as checks.
 <!-- project:end code-style -->
 
 ## Testing

@@ -266,7 +266,7 @@ var logger = serviceProvider.GetRequiredService<ILogger<MyClass>>();
 ### Expression-bodied Members
 
 - **Constructors**: Never expression-bodied (`false:error`)
-- **Methods**: Never expression-bodied (`false:silent`)
+- **Methods**: Never expression-bodied
 - **Properties, Accessors, Indexers, Lambdas, Operators**: Expression-bodied when single-line (`when_on_single_line`)
 - **Get-only properties** should stay single-line when expression-bodied
 
@@ -492,7 +492,7 @@ public enum TracingTarget
 ## IDisposable Pattern
 
 ```csharp
-#region IDisposable implementation
+#region IDisposable
 
 /// <summary>
 /// Releases the resources used by the current instance of the class
@@ -503,7 +503,7 @@ public void Dispose()
     _resource = null;
 }
 
-#endregion // IDisposable implementation
+#endregion // IDisposable
 ```
 
 For more complex resources: Flush → Shutdown → Dispose → set to null.
@@ -537,33 +537,19 @@ public class MyController : ControllerBase
 
 ---
 
-## Suppressed Rules (Analyzer)
+## Analyzer Rules
 
-`Reihitsu.Analyzer` is the analyzer that runs during every build. StyleCop is **not** referenced
-by the solution, so no `SA####` rule is active and none needs to be suppressed.
+`Reihitsu.Analyzer`, `SonarAnalyzer.CSharp` and the .NET analyzers run during every build. StyleCop is **not**
+referenced by the solution, so no `SA####` rule is active and none needs to be suppressed.
 
-The following rules are intentionally disabled in `.editorconfig`:
+The rules and their severities come from the shared rule baseline of the Squad-Spec-Repository-Template: the
+`squad:dotnet-rules` and `squad:sonar-rules` blocks of `.editorconfig`, written by `.squad/tools/dotnet-rules.py` and
+`.squad/tools/sonar-rules.py`. Never set a rule outside these blocks. A rule the code does not meet yet is listed in
+`DOTNET_RULES_PENDING` of `.squad/tools/squad_settings.py` with the issue that brings the code up to it; it is
+reported at `suggestion` until then, and the *Analyzer gate* (`.squad/stack.md`) still requires it in every changed
+file. The only project-owned sections come after the blocks: `[**/Migrations/*.cs]` (generated EF Core code) and
+`[**/Seed/*.cs]` (seed data) are exempt from the Reihitsu size and complexity limits, and `[GlobalSuppressions.cs]`
+switches off IDE0076, because the shared file's targets resolve only in the assembly that owns them.
 
-| Rule | Severity | Description |
-|---|---|---|
-| CS8618 | none | Non-nullable field warning disabled |
-| IDE0290 | none | No primary constructors |
-| IDE0076 | none | Suppression targets in the shared `GlobalSuppressions.cs` are inert outside their owning assembly |
-| CA1822 | silent | Methods do not need to be static when possible |
-| CA2254 | silent | Logger template warning disabled |
-| RH0396 | none | Reihitsu rule disabled project-wide |
-| RH0428 | none | Reihitsu rule disabled project-wide |
-| RH2008 | none | Method line limit (Reihitsu 1.5.0), disabled until the existing oversized methods are refactored; permanently disabled for `**/Migrations/*.cs` and `**/Seed/*.cs` |
-| RH2009 | none | Method cognitive complexity limit (Reihitsu 1.5.0), disabled until the existing complex methods are refactored; permanently disabled for `**/Migrations/*.cs` and `**/Seed/*.cs` |
-| RH2102 | none | Reihitsu rule disabled project-wide |
-| RH2111 | none | Type line limit (Reihitsu 1.5.0), disabled until the existing oversized types are refactored; permanently disabled for `**/Migrations/*.cs` and `**/Seed/*.cs` |
-| RH4119 | none | Reihitsu rule disabled project-wide |
-| RH4124 | none | Reihitsu rule disabled project-wide |
-| RH7004 | none | Reihitsu rule disabled project-wide |
-| RH8027 | none | Reihitsu rule disabled project-wide |
-| RH8306 | none | Reihitsu rule disabled project-wide |
-
-Every other `RH####` rule is active, and a clean build must show 0 warnings from all of them.
-
-`GlobalSuppressions.cs` additionally suppresses a set of SonarQube rules; each entry there
-carries its own justification.
+`GlobalSuppressions.cs` additionally suppresses a set of SonarQube rules for one namespace or member each; every entry
+there carries its own justification. An assembly-wide suppression without a target is not allowed.
