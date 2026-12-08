@@ -57,6 +57,8 @@ RECORD_MAX_OPTIONS = 8  # the options under *Options considered* of an unrelease
 # Stale-figure check (.squad/tools/figure-check.py): values it does not search in the documentation (prose uses them
 # for list items, steps and counts), and source files whose values it does not read (lock files, generated files).
 FIGURE_TRIVIAL = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "100"]
-FIGURE_EXCLUDES = ["packages.lock.json", "*.svg"]
+FIGURE_EXCLUDES = ["packages.lock.json", "package-lock.json", "*.svg", "*/Migrations/*.cs", "*.packet",
+                   "F1Server.Db/Entity/Seed/*.cs"]
 # Names with a number whose number is no figure (a product or game name such as "Anno 117").
-FIGURE_NAMES = []
+FIGURE_NAMES = ["F1 2019", "F1 2020", "F1 2021", "F1 2022", "F1 2023", "F1 2024", "F1 2025", "F1 2026",
+                "F1 22", "F1 23", "F1 24", "F1 25"]

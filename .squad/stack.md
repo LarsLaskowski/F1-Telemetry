@@ -6,16 +6,21 @@ profile and owned by this repository: keep it true when the build changes.
 
 ## Toolchain
 
-- .NET SDK of `global.json` (seeded as the newest SDK of the major, `10.0.404`; `rollForward` `latestFeature`: the
-  newest installed feature band of that major, never the next major), target framework `{{TODO: e.g. net10.0}}`
-  (set once in `Directory.Build.props`), solution `{{TODO: Solution}}.slnx`. Several majors may be installed side by side (a machine, CI); the repository is
+- .NET SDK: `global.json` pins no SDK version (only `allowPrerelease` `false`), so the newest installed stable SDK
+  builds; CI installs `11.0.x`. Target framework `net11.0` (set once in `Directory.Build.props`; `F1ReplayClient`
+  names the platform, `net11.0-windows7.0`), solution `F1Server.slnx`. Several majors may be installed side by side (a machine, CI); the repository is
   built for one: every project's target framework, `global.json` and every .NET image name the same major, which
   `dotnet_major.py` checks in the *Analyzer gate*, and a new project gets it from the SDK `global.json` selects.
   Dependabot keeps the SDK, the packages and the images a `FROM` line names itself current within that major (an image
   named through a build argument, `FROM ${BASE_SDK}`, it does not read: those stay current by a floating tag or by
   digests refreshed by hand, as this file names for each Dockerfile); the move to the next one (target
   frameworks, `global.json`, the Microsoft.Extensions, ASP.NET Core and EF Core packages, the images) is one change
-  of its own.
+  of its own. Both Dockerfiles name their base images through build arguments (`FROM ${BASE_SDK}`, `ARG
+  BASE_SDK="mcr.microsoft.com/dotnet/sdk:11.0-alpine"`, `aspnet:11.0-alpine`, `node:26-alpine`, `nginx:1-alpine`):
+  they stay current by those floating tags, and the release workflow pins the runtime image of each release by its
+  digest (`BASE_*_DIGEST`, `docs/ARCHITECTURE.md`, *CI/CD & releases*).
+- Frontend `F1ServerApp`: Angular 22, TypeScript 6.x, Node.js (CI: 24 and 26); its own commands are under *Frontend*
+  below, outside the squad's .NET gates.
 - Formatter: `reihitsu-format`, restored from the tool manifest `.config/dotnet-tools.json` (`dotnet tool restore`,
   pinned there next to `dotnet-sonarscanner` so Dependabot raises them with the analyzer), at the same version as the
   **Reihitsu.Analyzer** pinned in `Directory.Packages.props`; otherwise the formatter can revert
@@ -34,26 +39,42 @@ profile and owned by this repository: keep it true when the build changes.
 
 ## Layout
 
-- Production code: `src/` (`{{TODO: one line per project}}`).
-- Tests: `tests/{{TODO: Project}}.Tests/`, one test class per type under test in `{TypeUnderTest}Tests.cs`,
-  placed flat in the test project.
+- Production code: one folder per project at the repository root, no `src/` (the project list is in `AGENTS.md`,
+  *Architecture*): `F1Server`, `F1Server.Core`, `F1Server.Data`, `F1Server.Db`, `F1Server.Db.MsSqlMigrations`,
+  `F1Server.Db.MySqlMigrations`, `F1Server.Db.PostgreSqlMigrations`, `F1Server.Observability`, `F1Server.Service`,
+  `F1Server.Shared`, `F1Server.Telemetry`, `F1Server.WebApi`, the desktop tools `F1ReplayClient` (WPF),
+  `F1PacketTester` and `F1SessionFolderRename`, and the Angular app `F1ServerApp` (`F1ServerApp.esproj`).
+- Tests: `F1Server.Tests/`, one test class per type under test in `{TypeUnderTest}Tests.cs`, in folders per area and
+  one folder per game year for the packet tests (`F1Server.Tests/F1-2025/`); recorded packets in
+  `F1Server.Tests/SampleData/` (`docs/UNIT_TESTS.md`, *Where tests live*).
 
 ## Commands
 
 | Name | Command |
 | ---- | ------- |
-| *Restore* | `dotnet restore {{TODO: Solution}}.slnx` |
+| *Restore* | `dotnet restore F1Server.slnx` |
 | *Format* (in the squad: by the member that changed the files, `.squad/team.md`) | `dotnet tool run reihitsu-format --force ./` |
 | *Format check* | `dotnet tool run reihitsu-format --check ./` |
-| *Build* | `dotnet build {{TODO: Solution}}.slnx -c Release --no-restore` |
-| *Test* | `dotnet test {{TODO: Solution}}.slnx -c Release --no-build` |
-| *Single test* | `dotnet test {{TODO: TestProject}}.csproj --filter "FullyQualifiedName~ClassName.MethodName"` |
-| *Test (project)* | `dotnet test tests/<Project>.Tests -c Release --no-build` (the test project of the changed code; a `patch` that changes only test code, `.squad/routing.md` *Gates of a patch* — it writes no coverage report, so a `patch` that changes production code runs *Test with coverage* instead) |
-| *Test with coverage* | `rm -rf TestResults && dotnet test {{TODO: Solution}}.slnx -c Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults` (clears earlier runs: the coverage gate merges every report it finds) |
+| *Build* | `dotnet build F1Server.slnx -c Release --no-restore` |
+| *Test* | `dotnet test F1Server.slnx -c Release --no-build` |
+| *Single test* | `dotnet test F1Server.Tests/F1Server.Tests.csproj -c Release --filter "FullyQualifiedName~ClassName.MethodName"` |
+| *Test (project)* | `dotnet test F1Server.Tests -c Release --no-build` (the test project of the changed code; a `patch` that changes only test code, `.squad/routing.md` *Gates of a patch* — it writes no coverage report, so a `patch` that changes production code runs *Test with coverage* instead) |
+| *Test with coverage* | `rm -rf TestResults && dotnet test F1Server.slnx -c Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults` (clears earlier runs: the coverage gate merges every report it finds) |
 | *Coverage gate* | `python3 .squad/tools/coverage-check.py` |
 | *Analyzer gate* | `python3 .squad/tools/analyzer-check.py` |
 | *Sonar gate* | `python3 .squad/tools/sonar-check.py pr <number>` (step 11, on the draft pull request once its CI has finished; see *Sonar gate* below) |
-| *Image build check* | `docker build -f {{TODO: Dockerfile}} .` where Docker runs; otherwise the restore-order reproduction under *Image build check* below (`.squad/routing.md`, *Criteria verified only in CI*) |
+| *Image build check* | `docker build -f Dockerfile .` (the web app: `docker build -f F1ServerApp/Dockerfile F1ServerApp`) where Docker runs; otherwise the restore-order reproduction under *Image build check* below (`.squad/routing.md`, *Criteria verified only in CI*) |
+
+### Frontend
+
+The Angular app `F1ServerApp` has its own commands, run from `F1ServerApp/` and outside the .NET gates above; CI runs
+them in the *Build Angular app* job (`.github/workflows/ci.yml`):
+
+| Name | Command |
+| ---- | ------- |
+| *Frontend restore* | `npm ci --force --ignore-scripts` (`--force` tolerates the Angular 22 peer ranges) |
+| *Frontend build* | `npm run build` |
+| *Frontend test* | `npm test -- --watch=false` (Vitest in jsdom, no browser) |
 
 ## Analyzer gate
 
@@ -130,12 +151,14 @@ that copies files by name copies them into the build stage, and a `.dockerignore
 
 ```bash
 scratch="$(mktemp -d)"
-git ls-files -z -- '*.slnx' '*.sln' '*.csproj' '*.props' '*.targets' 'nuget.config' 'global.json' \
+git ls-files -z -- Directory.Build.props Directory.Packages.props nuget.config 'F1Server/*.csproj' \
+  'F1Server.Core/*.csproj' 'F1Server.Db/*.csproj' 'F1Server.Db.*Migrations/*.csproj' 'F1Server.Telemetry/*.csproj' \
+  'F1Server.Observability/*.csproj' 'F1Server.Data/*.csproj' 'F1Server.Service/*.csproj' 'F1Server.WebApi/*.csproj' \
   | xargs -0 -I{} cp --parents {} "$scratch"
-(cd "$scratch" && dotnet restore {{TODO: Solution}}.slnx)
+(cd "$scratch" && dotnet restore F1Server/F1Server.csproj --configfile ./nuget.config)
 git ls-files -z | xargs -0 -I{} cp --parents {} "$scratch"
-(cd "$scratch" && dotnet publish {{TODO: src/App/App.csproj}} -c Release --no-restore -o ./publish)
-ls "$scratch"/publish/{{TODO: wwwroot/_framework, or another output the image needs}}
+(cd "$scratch" && dotnet publish F1Server/F1Server.csproj -c Release --no-restore -o ./publish)
+ls "$scratch"/publish/F1Server.dll
 ```
 
 In a repository checked out with CRLF line endings, a copy of the block taken from this file runs only with the
@@ -147,8 +170,9 @@ PR is open.
 ## Coverage exclusions
 
 Two places compute coverage and must agree (`.squad/routing.md`, *Code a unit test cannot cover*): the
-*Coverage gate* reads `COVERAGE_PATHSPECS` and `COVERAGE_EXCLUDES` in `.squad/tools/squad_settings.py` (by
-default `src/*.cs` and `src/*.razor`, so own browser scripts do not count locally), and SonarQube Cloud reads
+*Coverage gate* reads `COVERAGE_PATHSPECS` and `COVERAGE_EXCLUDES` in `.squad/tools/squad_settings.py` (the
+server projects, `F1Server.Shared` and `F1PacketTester`, which the test project references; the migrations and the
+startup wiring left out, as in SonarQube; the frontend has its own Vitest run), and SonarQube Cloud reads
 `sonar.coverage.exclusions`, passed as `/d:sonar.coverage.exclusions=…` in the *Begin SonarQube analysis*
 step of `.github/workflows/ci.yml`. A file no unit test can cover (`wwwroot/js/**`, a generated file) is added
 to that argument with a decision record — never to `sonar.exclusions`, which would drop it from the analysis
