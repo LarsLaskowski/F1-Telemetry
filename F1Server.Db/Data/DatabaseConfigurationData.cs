@@ -8,34 +8,34 @@ namespace F1Server.Db.Data;
 /// <summary>
 /// Data class with options configuring the database connection and schema
 /// </summary>
-internal class DatabaseConfigurationData
+internal sealed class DatabaseConfigurationData
 {
     #region Properties
 
     /// <summary>
     /// Gets or sets the <see cref="DbContextOptionsBuilder"/> used to configure the database context
     /// </summary>
-    public DbContextOptionsBuilder OptionsBuilder { get; set; }
+    public required DbContextOptionsBuilder OptionsBuilder { get; set; }
 
     /// <summary>
     /// Gets or sets the name of the database to connect to
     /// </summary>
-    public string Database { get; set; }
+    public required string Database { get; set; }
 
     /// <summary>
     /// Gets or sets the hostname or IP address of the database server
     /// </summary>
-    public string Server { get; set; }
+    public required string Server { get; set; }
 
     /// <summary>
     /// Gets or sets the username used to authenticate with the database server
     /// </summary>
-    public string User { get; set; }
+    public required string User { get; set; }
 
     /// <summary>
     /// Gets or sets the password used to authenticate with the database server
     /// </summary>
-    public string Password { get; set; }
+    public required string Password { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether to trust the server's SSL certificate without validation
@@ -50,7 +50,7 @@ internal class DatabaseConfigurationData
     /// <summary>
     /// Gets or sets the metrics collector used for collecting and reporting database-related metrics
     /// </summary>
-    public IAppMetrics? AppMetrics { get; set; } = null;
+    public IAppMetrics? AppMetrics { get; set; }
 
     #endregion // Properties
 }

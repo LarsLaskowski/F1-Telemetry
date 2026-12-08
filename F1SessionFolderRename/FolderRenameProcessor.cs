@@ -9,7 +9,7 @@ namespace F1SessionFolderRename;
 /// <summary>
 /// The class that processes the folder renaming
 /// </summary>
-internal partial class FolderRenameProcessor
+internal sealed partial class FolderRenameProcessor
 {
     #region Constructors
 

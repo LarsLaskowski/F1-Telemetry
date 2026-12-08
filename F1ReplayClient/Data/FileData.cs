@@ -5,7 +5,7 @@ namespace F1ReplayClient.Data;
 /// <summary>
 /// Data for one file
 /// </summary>
-internal class FileData
+internal sealed class FileData
 {
     #region Properties
 

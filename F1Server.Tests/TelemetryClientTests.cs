@@ -178,7 +178,7 @@ public class TelemetryClientTests
 
         using (var stream = new MemoryStream(payload))
         {
-            var packetLength = await TelemetryClient.ReadReplayPacketLengthAsync(stream, lengthPrefix, TestContext.CancellationToken);
+            var packetLength = await TelemetryClient.ReadReplayPacketLengthAsync(stream, lengthPrefix, TestContext.CancellationToken).ConfigureAwait(false);
 
             Assert.AreEqual(1347, packetLength, "The reader must return the length encoded in the prefix!");
         }
@@ -193,9 +193,9 @@ public class TelemetryClientTests
     {
         var lengthPrefix = new byte[sizeof(int)];
 
-        using (var stream = new MemoryStream(Array.Empty<byte>()))
+        using (var stream = new MemoryStream([]))
         {
-            var packetLength = await TelemetryClient.ReadReplayPacketLengthAsync(stream, lengthPrefix, TestContext.CancellationToken);
+            var packetLength = await TelemetryClient.ReadReplayPacketLengthAsync(stream, lengthPrefix, TestContext.CancellationToken).ConfigureAwait(false);
 
             Assert.AreEqual(0, packetLength, "A closed connection must be reported as a zero length!");
         }
@@ -217,7 +217,7 @@ public class TelemetryClientTests
 
         using (var stream = new MemoryStream(partialPrefix))
         {
-            var packetLength = await TelemetryClient.ReadReplayPacketLengthAsync(stream, lengthPrefix, TestContext.CancellationToken);
+            var packetLength = await TelemetryClient.ReadReplayPacketLengthAsync(stream, lengthPrefix, TestContext.CancellationToken).ConfigureAwait(false);
 
             Assert.AreEqual(0, packetLength, "A connection closed inside the prefix must be reported as a zero length!");
         }
@@ -236,7 +236,7 @@ public class TelemetryClientTests
 
         using (var stream = new MemoryStream(frame))
         {
-            var packetLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken);
+            var packetLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken).ConfigureAwait(false);
 
             Assert.AreEqual(3, packetLength, "The reader must return the announced payload length!");
             Assert.AreSequenceEqual(new byte[] { 11, 22, 33 }, recvBuf.Take(packetLength), "The reader must return the payload bytes of the frame!");
@@ -256,17 +256,17 @@ public class TelemetryClientTests
 
         using (var stream = new MemoryStream(frames))
         {
-            var firstLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken);
+            var firstLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken).ConfigureAwait(false);
 
             Assert.AreEqual(2, firstLength, "The first frame must announce two payload bytes!");
             Assert.AreSequenceEqual(new byte[] { 1, 2 }, recvBuf.Take(firstLength), "The first payload must be returned unchanged!");
 
-            var secondLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken);
+            var secondLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken).ConfigureAwait(false);
 
             Assert.AreEqual(3, secondLength, "The second frame must announce three payload bytes!");
             Assert.AreSequenceEqual(new byte[] { 3, 4, 5 }, recvBuf.Take(secondLength), "The second payload must be returned unchanged!");
 
-            var thirdLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken);
+            var thirdLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken).ConfigureAwait(false);
 
             Assert.AreEqual(0, thirdLength, "The end of the stream must be reported as a zero length!");
         }
@@ -287,7 +287,7 @@ public class TelemetryClientTests
 
         using (var stream = new MemoryStream(frame))
         {
-            var packetLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken);
+            var packetLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken).ConfigureAwait(false);
 
             Assert.AreEqual(0, packetLength, "A negative announced length must be treated as a framing error!");
         }
@@ -308,7 +308,7 @@ public class TelemetryClientTests
 
         using (var stream = new MemoryStream(frame))
         {
-            var packetLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken);
+            var packetLength = await TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken).ConfigureAwait(false);
 
             Assert.AreEqual(0, packetLength, "An announced length above the buffer size must be treated as a framing error!");
         }
@@ -328,7 +328,7 @@ public class TelemetryClientTests
         // Expose the frame without its last payload byte so the payload read hits the end of the stream
         using (var stream = new MemoryStream(frame, 0, frame.Length - 1))
         {
-            await Assert.ThrowsExactlyAsync<EndOfStreamException>(() => TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken), "A truncated payload must surface as an end of stream!");
+            await Assert.ThrowsExactlyAsync<EndOfStreamException>(() => TelemetryClient.ReadReplayPacketAsync(stream, lengthPrefix, recvBuf, TestContext.CancellationToken), "A truncated payload must surface as an end of stream!").ConfigureAwait(false);
         }
     }
 
@@ -407,7 +407,7 @@ public class TelemetryClientTests
 
                 while (applicationData.Statistics.TotalPacketsProcessed < 1 && stopwatch.ElapsedMilliseconds < 5000)
                 {
-                    await Task.Delay(1, TestContext.CancellationToken);
+                    await Task.Delay(1, TestContext.CancellationToken).ConfigureAwait(false);
                 }
 
                 stopwatch.Stop();
@@ -462,7 +462,7 @@ public class TelemetryClientTests
 
                 while (applicationData.Statistics.TotalPacketsLogged < 1 && stopwatch.ElapsedMilliseconds < 5000)
                 {
-                    await Task.Delay(1, TestContext.CancellationToken);
+                    await Task.Delay(1, TestContext.CancellationToken).ConfigureAwait(false);
                 }
 
                 stopwatch.Stop();
@@ -500,32 +500,32 @@ public class TelemetryClientTests
 
                 using (var firstConnection = new TcpClient())
                 {
-                    await firstConnection.ConnectAsync(IPAddress.Loopback, ReplayTestPort + 1, TestContext.CancellationToken);
+                    await firstConnection.ConnectAsync(IPAddress.Loopback, ReplayTestPort + 1, TestContext.CancellationToken).ConfigureAwait(false);
 
                     using (var stream = firstConnection.GetStream())
                     {
-                        await stream.WriteAsync(CreateReplayFrame([1, 2, 3, 4]), TestContext.CancellationToken);
+                        await stream.WriteAsync(CreateReplayFrame([1, 2, 3, 4]), TestContext.CancellationToken).ConfigureAwait(false);
 
                         // Announce more payload bytes than are sent so closing the connection triggers the unclean disconnect path
-                        await stream.WriteAsync(CreateReplayFrame(new byte[32]).AsMemory(0, 12), TestContext.CancellationToken);
+                        await stream.WriteAsync(CreateReplayFrame(new byte[32]).AsMemory(0, 12), TestContext.CancellationToken).ConfigureAwait(false);
                     }
                 }
 
-                await WaitForReceivedPacketsAsync(applicationData, 1, TestContext.CancellationToken);
+                await WaitForReceivedPacketsAsync(applicationData, 1, TestContext.CancellationToken).ConfigureAwait(false);
 
                 Assert.AreEqual(1, applicationData.Statistics.PacketsReceivedTotal, "The framed packet of the first connection must be counted!");
 
                 using (var secondConnection = new TcpClient())
                 {
-                    await secondConnection.ConnectAsync(IPAddress.Loopback, ReplayTestPort + 1, TestContext.CancellationToken);
+                    await secondConnection.ConnectAsync(IPAddress.Loopback, ReplayTestPort + 1, TestContext.CancellationToken).ConfigureAwait(false);
 
                     using (var stream = secondConnection.GetStream())
                     {
-                        await stream.WriteAsync(CreateReplayFrame([5, 6, 7, 8]), TestContext.CancellationToken);
+                        await stream.WriteAsync(CreateReplayFrame([5, 6, 7, 8]), TestContext.CancellationToken).ConfigureAwait(false);
                     }
                 }
 
-                await WaitForReceivedPacketsAsync(applicationData, 2, TestContext.CancellationToken);
+                await WaitForReceivedPacketsAsync(applicationData, 2, TestContext.CancellationToken).ConfigureAwait(false);
 
                 Assert.AreEqual(2, applicationData.Statistics.PacketsReceivedTotal, "The listener must accept a new connection after an unclean disconnect!");
             }
@@ -606,7 +606,7 @@ public class TelemetryClientTests
 
         while (applicationData.Statistics.PacketsReceivedTotal < expectedPackets && DateTime.UtcNow < timeout)
         {
-            await Task.Delay(25, cancellationToken);
+            await Task.Delay(25, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -625,7 +625,7 @@ public class TelemetryClientTests
         using var listener = new ActivityListener
                              {
                                  ShouldListenTo = source => source.Name == AppActivity.SrvSource.Name,
-                                 Sample = (ref ActivityCreationOptions<ActivityContext> options) => ActivitySamplingResult.AllData,
+                                 Sample = (ref options) => ActivitySamplingResult.AllData,
                                  ActivityStopped = activity => recordedActivity = activity
                              };
 

@@ -11,7 +11,7 @@ namespace F1Server.Db.Entity;
 /// <summary>
 /// Intercepts the creation of <see cref="DbCommand"/> instances during database operations
 /// </summary>
-internal class CommandInterceptor : DbCommandInterceptor
+internal sealed class CommandInterceptor : DbCommandInterceptor
 {
     #region Const fields
 

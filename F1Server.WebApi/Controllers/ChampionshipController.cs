@@ -75,7 +75,7 @@ public class ChampionshipController : ControllerBase
 
         _logger?.LoadingChampionships();
 
-        var championships = await _championshipService.GetChampionshipsAsync().ConfigureAwait(false);
+        var championships = await ChampionshipService.GetChampionshipsAsync().ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -122,7 +122,7 @@ public class ChampionshipController : ControllerBase
 
         _logger?.CheckingActiveChampionship(sessionId);
 
-        var activeChampionship = await _championshipService.GetActiveChampionshipIdAsync(sessionId).ConfigureAwait(false);
+        var activeChampionship = await ChampionshipService.GetActiveChampionshipIdAsync(sessionId).ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -145,7 +145,7 @@ public class ChampionshipController : ControllerBase
 
         _logger?.CheckingSessionActiveInChampionship(sessionId, championshipId);
 
-        var sessionIsActive = await _championshipService.IsSessionInChampionshipActiveAsync(championshipId, sessionId).ConfigureAwait(false);
+        var sessionIsActive = await ChampionshipService.IsSessionInChampionshipActiveAsync(championshipId, sessionId).ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -172,7 +172,7 @@ public class ChampionshipController : ControllerBase
 
         _logger?.AddingSessionToChampionship(sessionId);
 
-        var sessionResult = await _championshipService.AddSessionToChampionshipAsync(sessionId).ConfigureAwait(false);
+        var sessionResult = await ChampionshipService.AddSessionToChampionshipAsync(sessionId).ConfigureAwait(false);
 
         if (sessionResult != ChampionshipSessionResult.InvalidSession)
         {

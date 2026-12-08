@@ -1,0 +1,9 @@
+{
+  "repository": "LarsLaskowski/Squad-Spec-Repository-Template",
+  "tag": "v2026.12.2",
+  "commit": "8be5387fb7eee3ff3d485e0b5381839d3fac0eb6",
+  "profile": "dotnet",
+  "profiles": [
+    "dotnet"
+  ]
+}

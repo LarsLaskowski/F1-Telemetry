@@ -1,5 +1,6 @@
 # Architecture
 
+<!-- project:begin architecture -->
 This document describes how F1-Telemetry is put together and, where the reasoning
 is recoverable from the code, comments or existing docs, *why* it looks the way it
 does. It complements [`README.md`](../README.md) (setup and configuration),
@@ -8,8 +9,9 @@ does. It complements [`README.md`](../README.md) (setup and configuration),
 package choices) rather than repeating them.
 
 Where a design decision is not explained anywhere in the repository, this document
-says so explicitly instead of inventing a rationale. A few such gaps are listed in
-[Undocumented decisions](#undocumented-decisions) at the end.
+says so explicitly instead of inventing a rationale (see
+[Undocumented decisions](#undocumented-decisions) at the end). New decisions are
+recorded as decision records in [`decisions/`](decisions/README.md).
 
 ---
 
@@ -227,7 +229,7 @@ The driver tracker shows every car of the live session on the learned outline:
   supporting three databases from one codebase rather than an arbitrary
   organizational choice. Because of this, schema changes must be applied to all
   three provider projects to keep them in sync (see the migration workflow in
-  [`CLAUDE.md`](../CLAUDE.md)).
+  [`AGENTS.md`](../AGENTS.md)).
 
 ## Web API & real-time updates
 
@@ -255,7 +257,7 @@ The driver tracker shows every car of the live session on the learned outline:
   broadcast channel, not an RPC endpoint.
 - **No authentication or authorization is implemented.** Every controller action
   and the `/live` hub are anonymously reachable; this is a documented, deliberate
-  fact (see [`CLAUDE.md`](../CLAUDE.md)), not an oversight to silently work
+  fact (see [`AGENTS.md`](../AGENTS.md)), not an oversight to silently work
   around. Do not describe cookie- or OAuth-based authentication as configured —
   it isn't. Because of this, mutating endpoints must use the matching HTTP verb
   (`POST`/`PUT`/`DELETE`, never `GET`) so state-changing calls cannot be triggered
@@ -377,14 +379,13 @@ The driver tracker shows every car of the live session on the learned outline:
 ## CI/CD & releases
 
 - **CI (`.github/workflows/ci.yml`)** runs on every push to `main` and on every pull
-  request, as three independent jobs:
+  request, as four independent jobs:
   - `build-test` restores, builds and tests only the backend entry points
     (`F1Server/F1Server.csproj`, `F1Server.Tests/F1Server.Tests.csproj`) rather than
-    the whole `.slnx` — a solution-wide restore fails on the Linux runner because it
-    also pulls in the Windows-only `F1ReplayClient` WPF client and the Angular
-    `.esproj`. This is the same restricted project set the Dockerfile and CodeQL
-    build, and the one documented for local builds in
-    [`CONTRIBUTING.md`](CONTRIBUTING.md). This is the job that gates the PR.
+    the whole `.slnx`, the same restricted project set the Dockerfile and CodeQL
+    build; local builds use the solution-wide commands of
+    [`.squad/stack.md`](../.squad/stack.md), which restore and compile
+    `F1ReplayClient` on Linux too (`EnableWindowsTargeting`). This is the job that gates the PR.
   - `sonar-analyze` repeats the same restricted restore/build/test cycle — the
     SonarQube scanner instruments the MSBuild compilation itself, so analysis output
     only exists for a build run between its `begin` and `end` steps in the same
@@ -401,10 +402,13 @@ The driver tracker shows every car of the live session on the learned outline:
     across a Node.js version matrix (`24`, `26`) and runs the frontend tests with
     `npm test -- --watch=false` (Vitest in jsdom). The demo workflow uses the same
     npm install flags; the frontend Docker image build uses plain `npm ci`.
+  - `decision-records` runs `.squad/tools/decision-check.py --require-history
+    --tags-fetched` on the full history, so a decision record that a release tag
+    contains can only change its status.
 - **CodeQL (`.github/workflows/codeql.yml`)** runs a C#-only security analysis on
   push to `main`, on every pull request, and on a weekly schedule (Mondays,
   04:00 UTC), building the same restricted `F1Server/F1Server.csproj` project set as
-  CI for the same Linux-runner reason.
+  CI.
 - **Release (`.github/workflows/release.yml`)** triggers only on pushing a tag
   matching `v*.*.*`. It rebuilds and retests the backend — intentionally without any
   SonarQube step, so a release can never fail or be blocked by SonarQube status;
@@ -447,5 +451,22 @@ The driver tracker shows every car of the live session on the learned outline:
 
 ## Undocumented decisions
 
-If a future change introduces a decision without a stated
-reason, add it here instead of leaving the gap for the next person.
+A decision a change introduces is recorded as a decision record in
+[`decisions/`](decisions/README.md). A gap found in an older decision whose reason is
+not stated anywhere is listed here instead of being left for the next person.
+<!-- project:end architecture -->
+
+## Development process
+
+This repository is developed with Claude Code: `AGENTS.md` holds the rules every AI coding agent reads, the
+skills live under `.claude/skills/` and the squad roles under `.claude/agents/`. Every pull request is reviewed
+before it is opened by the read-only reviewer in `.claude/agents/squad-reviewer.md`. The squad skills
+(`squad-issue`, `squad-spec`) wrap that review in the bounded pipeline of [`.squad/routing.md`](../.squad/routing.md):
+a Lead plans, picks the tier that decides how much of the pipeline runs and owns every decision, tests come
+first, the gates run before the review, and every loop limit ends in a Lead decision — only one the Lead cannot
+make reaches the human. The stack's commands live in [`.squad/stack.md`](../.squad/stack.md), the project's
+guarantees and attack surface in [`.squad/project.md`](../.squad/project.md).
+
+The reasoning behind individual choices is recorded as decision records in [`docs/decisions/`](decisions/README.md),
+not here; this document describes how the system works and links a record where a guarantee or flow results
+from one.

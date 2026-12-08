@@ -54,7 +54,7 @@ public class ChampionshipService
     /// points awarded for those positions
     /// </summary>
     /// <returns>Championships ordered by their game version</returns>
-    public async Task<List<ChampionshipViewData>> GetChampionshipsAsync()
+    public static async Task<List<ChampionshipViewData>> GetChampionshipsAsync()
     {
         List<ChampionshipViewData> championships = [];
 
@@ -92,6 +92,170 @@ public class ChampionshipService
         }
 
         return championships;
+    }
+
+    /// <summary>
+    /// Determines the running championship the given session belongs to
+    /// </summary>
+    /// <param name="sessionId">Id of session</param>
+    /// <returns>Id of the running championship of the session, or 0 if the session is not part of one</returns>
+    public static async Task<long> GetActiveChampionshipIdAsync(long sessionId)
+    {
+        var activeChampionship = 0L;
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
+
+            var sessionData = sessionQuery == null
+                                  ? null
+                                  : await sessionQuery.FirstOrDefaultAsync(s => s.Id == sessionId)
+                                                      .ConfigureAwait(false);
+
+            if (sessionData != null && IsSessionTypeValid(sessionData.SessionType) && sessionData.FormulaType == Formula.F1Modern)
+            {
+                var championshipQuery = dbFactory.GetRepository<ChampionshipRepository>()?.GetQuery();
+
+                var championship = championshipQuery == null
+                                       ? null
+                                       : await championshipQuery.FirstOrDefaultAsync(c => c.GameVersionId == sessionData.GameVersionId
+                                                                                          && c.DbIsFinished == 0)
+                                                                .ConfigureAwait(false);
+
+                if (championship != null)
+                {
+                    var trackQuery = dbFactory.GetRepository<ChampionshipTrackRepository>()?.GetQuery();
+
+                    var track = trackQuery == null
+                                    ? null
+                                    : await trackQuery.FirstOrDefaultAsync(t => t.TrackId == sessionData.TrackId
+                                                                                && t.ChampionshipId == championship.Id)
+                                                      .ConfigureAwait(false);
+
+                    if (track != null)
+                    {
+                        activeChampionship = championship.Id;
+                    }
+                }
+            }
+        }
+
+        return activeChampionship;
+    }
+
+    /// <summary>
+    /// Is the given session assigned to the track of the given championship?
+    /// </summary>
+    /// <param name="championshipId">Id of championship</param>
+    /// <param name="sessionId">Id of session</param>
+    /// <returns>Session assigned to the championship track or not</returns>
+    public static async Task<bool> IsSessionInChampionshipActiveAsync(long championshipId, long sessionId)
+    {
+        var sessionIsActive = false;
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
+
+            var sessionData = sessionQuery == null
+                                  ? null
+                                  : await sessionQuery.Where(s => s.Id == sessionId)
+                                                      .Select(s => new SessionBaseData
+                                                                   {
+                                                                       SessionId = s.Id,
+                                                                       SessionType = s.SessionType,
+                                                                       GameVersionId = s.GameVersionId,
+                                                                       TrackId = s.TrackId,
+                                                                       FormulaType = s.FormulaType
+                                                                   })
+                                                      .FirstOrDefaultAsync()
+                                                      .ConfigureAwait(false);
+
+            if (sessionData != null)
+            {
+                var championshipTrackQuery = dbFactory.GetRepository<ChampionshipTrackRepository>()?.GetQuery();
+
+                var track = championshipTrackQuery == null
+                                ? null
+                                : await championshipTrackQuery.Where(t => t.ChampionshipId == championshipId
+                                                                          && t.TrackId == sessionData.TrackId)
+                                                              .Select(t => new
+                                                                           {
+                                                                               t.QualifyingSessionId,
+                                                                               t.SprintQualifyingSessionId,
+                                                                               t.RaceSessionId,
+                                                                               t.SprintSessionId
+                                                                           })
+                                                              .FirstOrDefaultAsync()
+                                                              .ConfigureAwait(false);
+
+                await AdjustSessionTypeAsync(sessionData, dbFactory).ConfigureAwait(false);
+
+                if (track != null)
+                {
+                    sessionIsActive = sessionData.SessionType switch
+                                      {
+                                          SessionType.OneShotQualifying or SessionType.ShortQualifying or SessionType.Qualifying3 => track.QualifyingSessionId == sessionId,
+                                          SessionType.OneShotSprintShootout or SessionType.ShortSprintShootout or SessionType.SprintShootout3 => track.SprintQualifyingSessionId == sessionId,
+                                          SessionType.Race or SessionType.Race2 => track.RaceSessionId == sessionId,
+                                          SessionType.Sprint => track.SprintSessionId == sessionId,
+                                          _ => false
+                                      };
+                }
+            }
+        }
+
+        return sessionIsActive;
+    }
+
+    /// <summary>
+    /// Adds a finished session to the track of the running championship of its game version
+    /// </summary>
+    /// <param name="sessionId">Id of the session that is added to the championship</param>
+    /// <returns>Result of the assignment</returns>
+    public static async Task<ChampionshipSessionResult> AddSessionToChampionshipAsync(long sessionId)
+    {
+        if (sessionId <= 0)
+        {
+            return ChampionshipSessionResult.InvalidSession;
+        }
+
+        var result = ChampionshipSessionResult.SessionNotFound;
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
+
+            var sessionData = sessionQuery == null
+                                  ? null
+                                  : await sessionQuery.Select(s => new SessionBaseData
+                                                                   {
+                                                                       SessionId = s.Id,
+                                                                       SessionType = s.SessionType,
+                                                                       TrackId = s.TrackId,
+                                                                       GameVersionId = s.GameVersionId,
+                                                                       FormulaType = s.FormulaType
+                                                                   })
+                                                      .FirstOrDefaultAsync(s => s.SessionId == sessionId)
+                                                      .ConfigureAwait(false);
+
+            if (sessionData != null)
+            {
+                var championshipQuery = dbFactory.GetRepository<ChampionshipRepository>()?.GetQuery();
+
+                var championship = championshipQuery == null
+                                       ? null
+                                       : await championshipQuery.FirstOrDefaultAsync(c => c.GameVersionId == sessionData.GameVersionId
+                                                                                          && c.DbIsFinished == 0)
+                                                                .ConfigureAwait(false);
+
+                await AdjustSessionTypeAsync(sessionData, dbFactory).ConfigureAwait(false);
+
+                result = await SaveSessionToChampionshipAsync(dbFactory, sessionData, championship).ConfigureAwait(false);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -143,179 +307,13 @@ public class ChampionshipService
 
             if (isCreated)
             {
-                await AddTracksToChampionshipAsync(championshipCreateData.Tracks, dbFactory, championship).ConfigureAwait(false);
+                await AddTracksToChampionshipAsync(championshipCreateData.Tracks, dbFactory, championship, _logger).ConfigureAwait(false);
 
                 result = ChampionshipCreateResult.Created;
             }
             else
             {
                 result = ChampionshipCreateResult.NotCreated;
-            }
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Determines the running championship the given session belongs to
-    /// </summary>
-    /// <param name="sessionId">Id of session</param>
-    /// <returns>Id of the running championship of the session, or 0 if the session is not part of one</returns>
-    public async Task<long> GetActiveChampionshipIdAsync(long sessionId)
-    {
-        var activeChampionship = 0L;
-
-        using (var dbFactory = RepositoryFactory.CreateInstance())
-        {
-            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
-
-            var sessionData = sessionQuery == null
-                                  ? null
-                                  : await sessionQuery.FirstOrDefaultAsync(s => s.Id == sessionId)
-                                                      .ConfigureAwait(false);
-
-            if (sessionData != null && IsSessionTypeValid(sessionData.SessionType) && sessionData.FormulaType == Formula.F1Modern)
-            {
-                var championshipQuery = dbFactory.GetRepository<ChampionshipRepository>()?.GetQuery();
-
-                var championship = championshipQuery == null
-                                       ? null
-                                       : await championshipQuery.FirstOrDefaultAsync(c => c.GameVersionId == sessionData.GameVersionId
-                                                                                          && c.DbIsFinished == 0)
-                                                                .ConfigureAwait(false);
-
-                if (championship != null)
-                {
-                    var trackQuery = dbFactory.GetRepository<ChampionshipTrackRepository>()?.GetQuery();
-
-                    var track = trackQuery == null
-                                    ? null
-                                    : await trackQuery.FirstOrDefaultAsync(t => t.TrackId == sessionData.TrackId
-                                                                                && t.ChampionshipId == championship.Id)
-                                                      .ConfigureAwait(false);
-
-                    if (track != null)
-                    {
-                        activeChampionship = championship.Id;
-                    }
-                }
-            }
-        }
-
-        return activeChampionship;
-    }
-
-    /// <summary>
-    /// Is the given session assigned to the track of the given championship?
-    /// </summary>
-    /// <param name="championshipId">Id of championship</param>
-    /// <param name="sessionId">Id of session</param>
-    /// <returns>Session assigned to the championship track or not</returns>
-    public async Task<bool> IsSessionInChampionshipActiveAsync(long championshipId, long sessionId)
-    {
-        var sessionIsActive = false;
-
-        using (var dbFactory = RepositoryFactory.CreateInstance())
-        {
-            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
-
-            var sessionData = sessionQuery == null
-                                  ? null
-                                  : await sessionQuery.Where(s => s.Id == sessionId)
-                                                      .Select(s => new SessionBaseData
-                                                                   {
-                                                                       SessionId = s.Id,
-                                                                       SessionType = s.SessionType,
-                                                                       GameVersionId = s.GameVersionId,
-                                                                       TrackId = s.TrackId,
-                                                                       FormulaType = s.FormulaType
-                                                                   })
-                                                      .FirstOrDefaultAsync()
-                                                      .ConfigureAwait(false);
-
-            if (sessionData != null)
-            {
-                var championshipTrackQuery = dbFactory.GetRepository<ChampionshipTrackRepository>()?.GetQuery();
-
-                var track = championshipTrackQuery == null
-                                ? null
-                                : await championshipTrackQuery.Where(t => t.ChampionshipId == championshipId
-                                                                          && t.TrackId == sessionData.TrackId)
-                                                              .Select(t => new
-                                                                           {
-                                                                               t.QualifyingSessionId,
-                                                                               t.SprintQualifyingSessionId,
-                                                                               t.RaceSessionId,
-                                                                               t.SprintSessionId
-                                                                           })
-                                                              .FirstOrDefaultAsync()
-                                                              .ConfigureAwait(false);
-
-                await AdjustSessionTypeAsync(sessionData, dbFactory).ConfigureAwait(false);
-
-                if (track != null)
-                {
-                    sessionIsActive = sessionData.SessionType switch
-                                      {
-                                          SessionType.OneShotQualifying or SessionType.ShortQualifying or SessionType.Qualifying3
-                    => track.QualifyingSessionId == sessionId,
-                                          SessionType.OneShotSprintShootout or SessionType.ShortSprintShootout or SessionType.SprintShootout3
-                    => track.SprintQualifyingSessionId == sessionId,
-                                          SessionType.Race or SessionType.Race2 => track.RaceSessionId == sessionId,
-                                          SessionType.Sprint => track.SprintSessionId == sessionId,
-                                          _ => false
-                                      };
-                }
-            }
-        }
-
-        return sessionIsActive;
-    }
-
-    /// <summary>
-    /// Adds a finished session to the track of the running championship of its game version
-    /// </summary>
-    /// <param name="sessionId">Id of the session that is added to the championship</param>
-    /// <returns>Result of the assignment</returns>
-    public async Task<ChampionshipSessionResult> AddSessionToChampionshipAsync(long sessionId)
-    {
-        if (sessionId <= 0)
-        {
-            return ChampionshipSessionResult.InvalidSession;
-        }
-
-        var result = ChampionshipSessionResult.SessionNotFound;
-
-        using (var dbFactory = RepositoryFactory.CreateInstance())
-        {
-            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
-
-            var sessionData = sessionQuery == null
-                                  ? null
-                                  : await sessionQuery.Select(s => new SessionBaseData
-                                                                   {
-                                                                       SessionId = s.Id,
-                                                                       SessionType = s.SessionType,
-                                                                       TrackId = s.TrackId,
-                                                                       GameVersionId = s.GameVersionId,
-                                                                       FormulaType = s.FormulaType
-                                                                   })
-                                                      .FirstOrDefaultAsync(s => s.SessionId == sessionId)
-                                                      .ConfigureAwait(false);
-
-            if (sessionData != null)
-            {
-                var championshipQuery = dbFactory.GetRepository<ChampionshipRepository>()?.GetQuery();
-
-                var championship = championshipQuery == null
-                                       ? null
-                                       : await championshipQuery.FirstOrDefaultAsync(c => c.GameVersionId == sessionData.GameVersionId
-                                                                                          && c.DbIsFinished == 0)
-                                                                .ConfigureAwait(false);
-
-                await AdjustSessionTypeAsync(sessionData, dbFactory).ConfigureAwait(false);
-
-                result = await SaveSessionToChampionshipAsync(dbFactory, sessionData, championship).ConfigureAwait(false);
             }
         }
 
@@ -332,7 +330,7 @@ public class ChampionshipService
     /// <param name="dbFactory">Database factory</param>
     /// <param name="dbChampionships">Championships whose tracks are loaded</param>
     /// <returns>Tracks per database id of the championship</returns>
-    private async Task<Dictionary<long, List<ChampionshipTrackEntity>>> LoadChampionshipTracksAsync(RepositoryFactory dbFactory, List<ChampionshipEntity> dbChampionships)
+    private static async Task<Dictionary<long, List<ChampionshipTrackEntity>>> LoadChampionshipTracksAsync(RepositoryFactory dbFactory, List<ChampionshipEntity> dbChampionships)
     {
         var championshipTracks = new Dictionary<long, List<ChampionshipTrackEntity>>();
 
@@ -373,7 +371,7 @@ public class ChampionshipService
     /// <param name="dbFactory">Database factory</param>
     /// <param name="championshipTracks">Tracks per database id of the championship</param>
     /// <returns>Finish position per database id of the session</returns>
-    private async Task<Dictionary<long, int>> LoadGridPositionsAsync(RepositoryFactory dbFactory, Dictionary<long, List<ChampionshipTrackEntity>> championshipTracks)
+    private static async Task<Dictionary<long, int>> LoadGridPositionsAsync(RepositoryFactory dbFactory, Dictionary<long, List<ChampionshipTrackEntity>> championshipTracks)
     {
         var gridPositions = new Dictionary<long, int>();
 
@@ -445,7 +443,7 @@ public class ChampionshipService
     /// </summary>
     /// <param name="championshipTracks">Tracks per database id of the championship</param>
     /// <returns>Database ids of the referenced sessions</returns>
-    private List<long> CollectSessionIds(Dictionary<long, List<ChampionshipTrackEntity>> championshipTracks)
+    private static List<long> CollectSessionIds(Dictionary<long, List<ChampionshipTrackEntity>> championshipTracks)
     {
         var sessionIds = new HashSet<long>();
 
@@ -457,7 +455,7 @@ public class ChampionshipService
             AddSessionId(sessionIds, track.RaceSessionId);
         }
 
-        return sessionIds.ToList();
+        return [.. sessionIds];
     }
 
     /// <summary>
@@ -465,7 +463,7 @@ public class ChampionshipService
     /// </summary>
     /// <param name="sessionIds">Set the database id is added to</param>
     /// <param name="sessionId">Database id of the session</param>
-    private void AddSessionId(HashSet<long> sessionIds, long? sessionId)
+    private static void AddSessionId(HashSet<long> sessionIds, long? sessionId)
     {
         if (sessionId > 0)
         {
@@ -479,9 +477,9 @@ public class ChampionshipService
     /// <param name="championshipData">Championship data</param>
     /// <param name="championshipTracks">Tracks per database id of the championship</param>
     /// <param name="gridPositions">Finish position per database id of the session</param>
-    private void LoadTracks(ChampionshipViewData championshipData,
-                            Dictionary<long, List<ChampionshipTrackEntity>> championshipTracks,
-                            Dictionary<long, int> gridPositions)
+    private static void LoadTracks(ChampionshipViewData championshipData,
+                                   Dictionary<long, List<ChampionshipTrackEntity>> championshipTracks,
+                                   Dictionary<long, int> gridPositions)
     {
         if (championshipTracks.TryGetValue(championshipData.ChampionshipId, out var tracks) == false
             || tracks.Count == 0)
@@ -514,8 +512,9 @@ public class ChampionshipService
     /// <param name="tracks">Tracks</param>
     /// <param name="dbFactory">Database factory</param>
     /// <param name="championship">Championship</param>
+    /// <param name="logger">Logger for the track numbers that are not known</param>
     /// <returns>Task</returns>
-    private async Task AddTracksToChampionshipAsync(List<long> tracks, RepositoryFactory dbFactory, ChampionshipEntity championship)
+    private static async Task AddTracksToChampionshipAsync(List<long> tracks, RepositoryFactory dbFactory, ChampionshipEntity championship, ILogger logger)
     {
         var trackQuery = dbFactory.GetRepository<TrackRepository>()?.GetQuery();
         var championshipTrackRepository = dbFactory.GetRepository<ChampionshipTrackRepository>();
@@ -541,7 +540,7 @@ public class ChampionshipService
             }
             else
             {
-                _logger?.UnknownTrackNumber(track);
+                logger.UnknownTrackNumber(track);
             }
         }
     }
@@ -551,7 +550,7 @@ public class ChampionshipService
     /// </summary>
     /// <param name="sessionType">Session type</param>
     /// <returns>Valid or not</returns>
-    private bool IsSessionTypeValid(SessionType sessionType)
+    private static bool IsSessionTypeValid(SessionType sessionType)
     {
         var isValid = sessionType switch
                       {
@@ -580,7 +579,7 @@ public class ChampionshipService
     /// not proceed
     /// </param>
     /// <returns>Result of the assignment</returns>
-    private async Task<ChampionshipSessionResult> SaveSessionToChampionshipAsync(RepositoryFactory dbFactory, SessionBaseData sessionData, ChampionshipEntity? championship)
+    private static async Task<ChampionshipSessionResult> SaveSessionToChampionshipAsync(RepositoryFactory dbFactory, SessionBaseData sessionData, ChampionshipEntity? championship)
     {
         var result = ChampionshipSessionResult.TrackNotInChampionship;
 
@@ -622,7 +621,7 @@ public class ChampionshipService
     /// <param name="session">The session data to be adjusted. This parameter cannot be null</param>
     /// <param name="dbFactory">The repository factory used to query session data. This parameter cannot be null</param>
     /// <returns>Task</returns>
-    private async Task AdjustSessionTypeAsync(SessionBaseData session, RepositoryFactory dbFactory)
+    private static async Task AdjustSessionTypeAsync(SessionBaseData session, RepositoryFactory dbFactory)
     {
         if (session.SessionType is SessionType.Race)
         {
@@ -652,7 +651,7 @@ public class ChampionshipService
     /// <see langword="true"/> if the session was successfully associated with the championship track; otherwise, <see
     /// langword="false"/> if the session type is unsupported
     /// </returns>
-    private bool SetChampionShipSession(SessionBaseData session, ChampionshipTrackEntity championshipTrack)
+    private static bool SetChampionShipSession(SessionBaseData session, ChampionshipTrackEntity championshipTrack)
     {
         var isSessionSet = true;
 
@@ -709,7 +708,7 @@ public class ChampionshipService
     /// The grid position of the human-controlled participant in the specified session. Returns 0 if no human-controlled
     /// participant is found or if <paramref name="sessionId"/> is null or less than 1
     /// </returns>
-    private int GetGridPosition(Dictionary<long, int> gridPositions, long? sessionId)
+    private static int GetGridPosition(Dictionary<long, int> gridPositions, long? sessionId)
     {
         return sessionId > 0 && gridPositions.TryGetValue(sessionId.Value, out var gridPosition)
                    ? gridPosition
@@ -723,7 +722,7 @@ public class ChampionshipService
     /// The track data containing race and sprint positions. The <see cref="ChampionshipTrackViewData.RacePoints"/> and
     /// <see cref="ChampionshipTrackViewData.SprintPoints"/> properties will be updated based on the positions
     /// </param>
-    private void CalculatePoints(ChampionshipTrackViewData trackData)
+    private static void CalculatePoints(ChampionshipTrackViewData trackData)
     {
         trackData.RacePoints = trackData.RacePosition switch
                                {

@@ -85,7 +85,7 @@ public class TimeTrialProcessorTests
         using var listener = new ActivityListener
                              {
                                  ShouldListenTo = source => source.Name == AppActivity.SrvSource.Name,
-                                 Sample = (ref ActivityCreationOptions<ActivityContext> options) => ActivitySamplingResult.AllData,
+                                 Sample = (ref options) => ActivitySamplingResult.AllData,
                                  ActivityStopped = activity =>
                                                    {
                                                        if (activity.OperationName == nameof(TimeTrialProcessor))

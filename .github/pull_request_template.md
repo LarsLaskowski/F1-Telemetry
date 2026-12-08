@@ -2,8 +2,6 @@
 Thanks for filing a pull request! Before you submit, please read the following:
 
 Search open/closed issues before submitting. Someone may have pushed the same thing before!
-
-Provide a summary of your changes in the title field above.
 -->
 
 # Pull Request
@@ -22,7 +20,7 @@ Is this a breaking change, chore, fix, feature, etc?
 * List and link relevant issues here, for example: Closes #123
 -->
 
-## 👩‍💻 Reviewer Notes
+## 💬 Reviewer Notes
 
 <!---
 Provide some notes for reviewers to help them provide targeted feedback and testing.
@@ -39,32 +37,21 @@ Please provide a summary of the tests affected by this work and any unique strat
 
 ## ✅ Checklist
 
-### General
-
 <!--- Review the list and put an x in the boxes that apply. -->
 
-- [ ] I have added tests for my changes.
+- [ ] I have added or updated [Unit Tests](../docs/UNIT_TESTS.md) for the change.
 - [ ] I have tested my changes.
-- [ ] I have updated the project documentation to reflect my changes.
-- [ ] I have read the [CONTRIBUTING](../docs/CONTRIBUTING.md) documentation and followed the project's [code style guidelines](instructions/csharp.instructions.md).
-
-### Backend-specific (.NET)
-
-<!--- Review the list and put an x in the boxes that apply. -->
-<!--- Remove this section if not applicable. -->
-
-- [ ] I have added or updated a repository, service, or processor in `F1Server.*`.
-- [ ] I have added or updated [Unit Tests](../docs/UNIT_TESTS.md) in `F1Server.Tests` for the change.
-- [ ] I have kept multi-database support in sync across `F1Server.Db.MsSqlMigrations`, `F1Server.Db.MySqlMigrations` and `F1Server.Db.PostgreSqlMigrations`.
-
-### Frontend-specific (Angular)
-
-<!--- Review the list and put an x in the boxes that apply. -->
-<!--- Remove this section if not applicable. -->
-
-- [ ] I have added a new Angular component or service in `F1ServerApp`.
-- [ ] I have modified an existing Angular component or service.
-- [ ] I have kept the frontend models/services in sync with the backend `Data`/`ViewData` contracts.
+- [ ] I have run *Format* and *Build* from [`.squad/stack.md`](../.squad/stack.md), and the *Analyzer gate* reports no diagnostic in a changed file.
+- [ ] The *Coverage gate* in `.squad/stack.md` passes (new or changed production code with the branch conditions its report records, line coverage overall).
+- [ ] I have updated the project documentation ([`README.md`](../README.md), [`ARCHITECTURE.md`](../docs/ARCHITECTURE.md)) and the [area document](../docs/areas/README.md) of every changed behavior to reflect my changes.
+- [ ] Each decision with lasting weight has its [decision record](../docs/decisions/README.md), committed with the change.
+- [ ] I have read the [CONTRIBUTING](../docs/CONTRIBUTING.md) documentation and followed the project's code style guidelines.
+- [ ] New dependencies, if any, were added the way *Dependencies* in `.squad/stack.md` prescribes.
+- [ ] The PR carries its release-notes label ([CONTRIBUTING](../docs/CONTRIBUTING.md)); a change that breaks existing users carries `breaking-change` and says so in the Description.
+<!-- project:begin checklist -->
+- [ ] Backend (.NET): I have kept multi-database support in sync across `F1Server.Db.MsSqlMigrations`, `F1Server.Db.MySqlMigrations` and `F1Server.Db.PostgreSqlMigrations`.
+- [ ] Frontend (Angular): I have kept the `F1ServerApp` models/services in sync with the backend `Data`/`ViewData` contracts.
+<!-- project:end checklist -->
 
 ## ⏭ Next Steps
 

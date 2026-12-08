@@ -51,9 +51,24 @@ neighboring test file in `F1Server.Tests` before inventing a new pattern.
 | EF Core | `Microsoft.EntityFrameworkCore.InMemory`, wired up through `RepositoryFactory` with `F1SERVER_DATABASE_TYPE=99` set in `TestInitializer` |
 | Code coverage | `coverlet.collector`, collected via `dotnet test --collect:"XPlat Code Coverage"` |
 
+The tests run one after another (`[assembly: DoNotParallelize]` in `TestInitializer.cs`), since they share static
+state such as the repository caches and the in-memory database.
+
 Do not introduce xUnit, NUnit, FluentAssertions, or a mocking library — the project
 standardizes on MSTest and MSTest's own `Assert`/`CollectionAssert` APIs, exercising
 real collaborators wherever possible.
+
+## Test doubles
+
+The hand-written fakes and stubs the tests reuse (no mocking library, see *Test stack*), one line each: the double,
+where it lives and what it stands in for; how it behaves is read in its code.
+
+- `RecordingHubContext` — `F1Server.Tests/WebApi/Controllers/`; an `IHubContext<LiveSessionHub>` recording every
+  message sent.
+- `RecordingTelemetryWriter` — `F1Server.Tests/Processors/`; an `ITelemetryWriter` counting the written data.
+- `ThrowingJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` that fails.
+- In-memory database — `TestInitializer` (`F1SERVER_DATABASE_TYPE=99`, *Testing against the database*).
+- Recorded game packets — `F1Server.Tests/SampleData/*.packet`.
 
 ## Where tests live
 
@@ -95,6 +110,13 @@ public void GetLapPositionsDataFirstCarPositionIsNotShiftedByLapStartIndex(int g
 
 Test class names follow `{TypeUnderTest}Tests` or `Packet{PacketType}{Year}Tests` for
 per-game-version packet coverage.
+
+## Criterion ids
+
+A test written for an acceptance criterion of a squad plan or spec carries the criterion's id as a test category,
+`[TestCategory("AC3")]` on the test method, so that `.squad/tools/plan-check.py --matrix` finds it by id after a
+rename or a split; a test that asserts several criteria carries each id. The method name follows *Naming your
+tests* unchanged.
 
 ## Arranging your tests
 
@@ -274,33 +296,42 @@ files; only add `using` for namespaces that are not implicitly global (e.g.
 
 ## Code coverage
 
-Code coverage is collected with `coverlet.collector`, already referenced by
-`F1Server.Tests` — no separate installation is needed to collect coverage during
-`dotnet test`.
+**Threshold: at least 80 % coverage on new or changed production code, and at least 80 % line coverage overall** —
+the same measure as SonarQube's "coverage on new code": covered lines and branch conditions together, so an
+untested arm of a `switch` or an `if` counts on a changed line. Both values are set in `.squad/tools/squad_settings.py`
+(`COVERAGE_THRESHOLD`, `COVERAGE_OVERALL_THRESHOLD`) and are only ever raised. Check it locally before a push with
+*Test with coverage* and the *Coverage gate* from [`.squad/stack.md`](../.squad/stack.md). The gate lists every
+changed production file with its covered/coverable changed lines, the covered branch conditions on them
+(`+ m/n conditions`), the uncovered line numbers and the lines with an uncovered condition (`conditions not
+covered`). Lines that genuinely cannot be covered by a unit test (for example host startup glue) need an explicit,
+recorded decision — they are not silently accepted.
 
-Run the full suite with coverage collection:
-
-```shell
-dotnet test F1Server.Tests/F1Server.Tests.csproj -c Release --no-build --logger trx --collect:"XPlat Code Coverage"
-```
-
-This produces a `coverage.cobertura.xml`/`coverage.opencover.xml` file under
-`F1Server.Tests/TestResults`. CI feeds the OpenCover format into SonarQube Cloud
-analysis (see `.github/workflows/ci.yml`).
+Code coverage is collected with `coverlet.collector`, already referenced by `F1Server.Tests`, so no separate
+installation is needed. The *Coverage gate* reads the Cobertura report; CI feeds the OpenCover format into the
+SonarQube Cloud analysis (see `.github/workflows/ci.yml`). Both leave out the same files: the EF Core migrations and
+the startup wiring (`F1Server/Program.cs`, `F1Server.WebApi/WebHosting.cs`,
+`F1Server.Observability/ObservabilityConfiguration.cs`; `COVERAGE_EXCLUDES` and `sonar.coverage.exclusions`).
 
 ## Checklist for new tests
 
+- [ ] New production code has accompanying unit tests — mandatory, not optional.
 - [ ] Test class named `{TypeUnderTest}Tests` (or `Packet{PacketType}{Year}Tests` for
       per-game-version packet coverage), inside `F1Server.Tests`.
 - [ ] Test method named `{TypeUnderTest}{Scenario}{ExpectedResult}` (PascalCase, no
-      underscores, `Async` suffix for async tests).
+      underscores, `Async` suffix for async tests); a test for a squad acceptance criterion
+      carries its id (*Criterion ids*).
 - [ ] `[TestClass]` / `[TestMethod]` (MSTest), `[DataRow]` instead of in-test branching
       for multiple inputs.
 - [ ] Arrange / Act / Assert, separated by blank lines, one act per test.
-- [ ] Every `Assert.*` call includes an explanatory message.
-- [ ] No mocking library introduced — real objects and the in-memory EF Core provider
-      via `RepositoryFactory` instead.
+- [ ] Every `Assert.*` call includes an explanatory message and uses the specific `Assert`
+      member; `TestContext.CancellationToken` is passed on to every call that accepts a token.
+- [ ] No mocking library introduced — real objects, the doubles under *Test doubles* and the
+      in-memory EF Core provider via `RepositoryFactory` instead.
 - [ ] Shared setup factored into a private/static helper method, not a constructor.
 - [ ] `#region` layout and XML docs follow
       [`.github/instructions/csharp.instructions.md`](../.github/instructions/csharp.instructions.md).
-- [ ] `reihitsu-format ./` run before committing.
+- [ ] The *Analyzer gate* reports no diagnostic in a changed test file (MSTest analyzer rules are
+      info-level and only visible there or in SonarQube Cloud).
+- [ ] At least 80 % coverage (lines and branch conditions) on new/changed production code and 80 % line
+      coverage overall (*Coverage gate*).
+- [ ] *Format* from [`.squad/stack.md`](../.squad/stack.md) run before committing.

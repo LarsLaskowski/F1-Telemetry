@@ -37,7 +37,7 @@ public sealed class F1ServerDbContext : DbContext
     /// <summary>
     /// Single stateless command interceptor instance shared by all context instances
     /// </summary>
-    private static readonly CommandInterceptor _commandInterceptor = new CommandInterceptor();
+    private static readonly CommandInterceptor _commandInterceptor = new();
 
     /// <summary>
     /// Indicates whether the database configuration has already been logged (0 = not yet, 1 = logged)
@@ -86,7 +86,7 @@ public sealed class F1ServerDbContext : DbContext
     /// <summary>
     /// Connection string
     /// </summary>
-    public static string ConnectionString { get; private set; }
+    public static string ConnectionString { get; private set; } = string.Empty;
 
     /// <summary>
     /// Access to application metrics for tracking performance and errors
@@ -499,52 +499,12 @@ public sealed class F1ServerDbContext : DbContext
         appMetrics?.DbErrorCount.Add(1, new KeyValuePair<string, object?>("ExceptionType", exception.GetType().Name));
     }
 
-    #endregion // Private methods
-
-    #region DbContext
-
-    /// <inheritdoc />
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    /// <summary>
+    /// Configures the one-to-many relationships between the entities and their delete behavior
+    /// </summary>
+    /// <param name="modelBuilder">Model builder of the context</param>
+    private static void ConfigureRelationships(ModelBuilder modelBuilder)
     {
-        if (optionsBuilder.IsConfigured == false)
-        {
-            ConfigureOptions(optionsBuilder, Logger, AppMetrics);
-        }
-
-        base.OnConfiguring(optionsBuilder);
-    }
-
-    /// <inheritdoc />
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
-        modelBuilder.Entity<GameVersionEntity>();
-        modelBuilder.Entity<TrackEntity>();
-        modelBuilder.Entity<SessionEntity>();
-        modelBuilder.Entity<ParticipantEntity>();
-        modelBuilder.Entity<TeamEntity>();
-        modelBuilder.Entity<LapEntity>();
-        modelBuilder.Entity<DriverEntity>();
-        modelBuilder.Entity<TeamEntity>();
-        modelBuilder.Entity<FinalClassificationEntity>();
-        modelBuilder.Entity<CarTelemetryEntity>();
-        modelBuilder.Entity<SessionAttributesEntity>();
-        modelBuilder.Entity<ChampionshipEntity>();
-        modelBuilder.Entity<ChampionshipTrackEntity>();
-        modelBuilder.Entity<ChampionshipPointsEntity>();
-        modelBuilder.Entity<TrackShapeEntity>();
-        modelBuilder.Entity<TrackShapePointEntity>();
-
-        modelBuilder.Entity<ParticipantEntity>().Navigation(p => p.Nationality).AutoInclude();
-        modelBuilder.Entity<ParticipantEntity>().Navigation(p => p.Team).AutoInclude();
-        modelBuilder.Entity<ParticipantEntity>().Navigation(p => p.Driver).AutoInclude();
-        modelBuilder.Entity<ChampionshipEntity>().Navigation(t => t.GameVersion).AutoInclude();
-        modelBuilder.Entity<ChampionshipEntity>().Navigation(t => t.Tracks).AutoInclude();
-        modelBuilder.Entity<ChampionshipEntity>().Navigation(t => t.Points).AutoInclude();
-        modelBuilder.Entity<ChampionshipTrackEntity>().Navigation(t => t.QualifyingSession).AutoInclude();
-        modelBuilder.Entity<ChampionshipTrackEntity>().Navigation(t => t.SprintQualifyingSession).AutoInclude();
-        modelBuilder.Entity<ChampionshipTrackEntity>().Navigation(t => t.SprintSession).AutoInclude();
-        modelBuilder.Entity<ChampionshipTrackEntity>().Navigation(t => t.RaceSession).AutoInclude();
-
         modelBuilder.Entity<SessionEntity>()
                     .HasMany(obj => obj.Participants)
                     .WithOne(obj => obj.Session)
@@ -593,6 +553,55 @@ public sealed class F1ServerDbContext : DbContext
                     .HasForeignKey(obj => obj.TrackShapeId)
                     .IsRequired()
                     .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    #endregion // Private methods
+
+    #region DbContext
+
+    /// <inheritdoc />
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        if (optionsBuilder.IsConfigured == false)
+        {
+            ConfigureOptions(optionsBuilder, Logger, AppMetrics);
+        }
+
+        base.OnConfiguring(optionsBuilder);
+    }
+
+    /// <inheritdoc />
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<GameVersionEntity>();
+        modelBuilder.Entity<TrackEntity>();
+        modelBuilder.Entity<SessionEntity>();
+        modelBuilder.Entity<ParticipantEntity>();
+        modelBuilder.Entity<TeamEntity>();
+        modelBuilder.Entity<LapEntity>();
+        modelBuilder.Entity<DriverEntity>();
+        modelBuilder.Entity<TeamEntity>();
+        modelBuilder.Entity<FinalClassificationEntity>();
+        modelBuilder.Entity<CarTelemetryEntity>();
+        modelBuilder.Entity<SessionAttributesEntity>();
+        modelBuilder.Entity<ChampionshipEntity>();
+        modelBuilder.Entity<ChampionshipTrackEntity>();
+        modelBuilder.Entity<ChampionshipPointsEntity>();
+        modelBuilder.Entity<TrackShapeEntity>();
+        modelBuilder.Entity<TrackShapePointEntity>();
+
+        modelBuilder.Entity<ParticipantEntity>().Navigation(p => p.Nationality).AutoInclude();
+        modelBuilder.Entity<ParticipantEntity>().Navigation(p => p.Team).AutoInclude();
+        modelBuilder.Entity<ParticipantEntity>().Navigation(p => p.Driver).AutoInclude();
+        modelBuilder.Entity<ChampionshipEntity>().Navigation(t => t.GameVersion).AutoInclude();
+        modelBuilder.Entity<ChampionshipEntity>().Navigation(t => t.Tracks).AutoInclude();
+        modelBuilder.Entity<ChampionshipEntity>().Navigation(t => t.Points).AutoInclude();
+        modelBuilder.Entity<ChampionshipTrackEntity>().Navigation(t => t.QualifyingSession).AutoInclude();
+        modelBuilder.Entity<ChampionshipTrackEntity>().Navigation(t => t.SprintQualifyingSession).AutoInclude();
+        modelBuilder.Entity<ChampionshipTrackEntity>().Navigation(t => t.SprintSession).AutoInclude();
+        modelBuilder.Entity<ChampionshipTrackEntity>().Navigation(t => t.RaceSession).AutoInclude();
+
+        ConfigureRelationships(modelBuilder);
 
         modelBuilder.ApplyConfiguration(new TrackSeedConfiguration());
         modelBuilder.ApplyConfiguration(new DriverSeedConfiguration());

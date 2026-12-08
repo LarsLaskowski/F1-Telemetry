@@ -1,6 +1,9 @@
 ﻿using F1Server.Db.Entity;
 using F1Server.Tests.Data;
 
+// The tests share static state (repository caches, the in-memory database), so they run one after another
+[assembly: DoNotParallelize]
+
 namespace F1Server.Tests;
 
 /// <summary>

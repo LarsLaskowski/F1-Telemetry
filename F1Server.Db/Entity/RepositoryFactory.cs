@@ -20,13 +20,13 @@ public sealed class RepositoryFactory : IDisposable
     /// <summary>
     /// Lazily created pool providing <see cref="F1ServerDbContext"/> instances to all factory instances
     /// </summary>
-    private static readonly Lazy<PooledDbContextFactory<F1ServerDbContext>> _contextPool = new Lazy<PooledDbContextFactory<F1ServerDbContext>>(CreateContextPool);
+    private static readonly Lazy<PooledDbContextFactory<F1ServerDbContext>> _contextPool = new(CreateContextPool);
 
     /// <summary>
     /// Compiled constructor delegates per repository type, built once per type instead of resolving the
     /// constructor via reflection on every <see cref="GetRepository{TRepository}"/> call
     /// </summary>
-    private static readonly ConcurrentDictionary<Type, Func<F1ServerDbContext, RepositoryBase>> _repositoryActivators = new ConcurrentDictionary<Type, Func<F1ServerDbContext, RepositoryBase>>();
+    private static readonly ConcurrentDictionary<Type, Func<F1ServerDbContext, RepositoryBase>> _repositoryActivators = new();
 
     /// <summary>
     /// Number of factory instances created since application start
@@ -69,7 +69,7 @@ public sealed class RepositoryFactory : IDisposable
     /// <summary>
     /// Gets the application's service provider, which is used to resolve dependencies and access registered services
     /// </summary>
-    public static IServiceProvider ServiceProvider { get; private set; }
+    public static IServiceProvider? ServiceProvider { get; private set; }
 
     /// <summary>
     /// Number of factory instances created since application start

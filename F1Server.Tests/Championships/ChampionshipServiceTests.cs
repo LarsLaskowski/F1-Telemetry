@@ -89,9 +89,7 @@ public class ChampionshipServiceTests
     [TestMethod]
     public async Task ChampionshipServiceAddSessionToChampionshipWithInvalidSessionReturnsInvalidSession()
     {
-        var service = CreateService();
-
-        var result = await service.AddSessionToChampionshipAsync(0).ConfigureAwait(false);
+        var result = await ChampionshipService.AddSessionToChampionshipAsync(0).ConfigureAwait(false);
 
         Assert.AreEqual(ChampionshipSessionResult.InvalidSession, result, "A session id of zero should be rejected!");
     }

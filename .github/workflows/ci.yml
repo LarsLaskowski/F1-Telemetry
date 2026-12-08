@@ -135,6 +135,9 @@ jobs:
       # files (host bootstrap, web host wiring, OpenTelemetry setup) from the
       # coverage metric; they are still analyzed for issues. They only wire
       # up the real runtime environment and are not meaningfully unit-testable.
+      # The squad's tools and hooks (.squad/**, .claude/**) are excluded from
+      # the coverage metric too: no test project measures them, and they are
+      # still analyzed for issues.
       # sonar.cpd.exclusions removes the EF Core seed data (pure master data,
       # one entity initializer per row) from duplication detection only; the
       # files are still analyzed for issues.
@@ -148,7 +151,7 @@ jobs:
             /d:sonar.exclusions="**/Migrations/**,F1ServerApp/**,**/*.packet,docs/**" \
             /d:sonar.test.exclusions="**/*.packet" \
             /d:sonar.global.exclusions="**/*.packet" \
-            /d:sonar.coverage.exclusions="F1Server/Program.cs,F1Server.WebApi/WebHosting.cs,F1Server.Observability/ObservabilityConfiguration.cs" \
+            /d:sonar.coverage.exclusions="F1Server/Program.cs,F1Server.WebApi/WebHosting.cs,F1Server.Observability/ObservabilityConfiguration.cs,.squad/**,.claude/**" \
             /d:sonar.cpd.exclusions="F1Server.Db/Entity/Seed/**" \
             /d:sonar.cs.opencover.reportsPaths="${{ runner.temp }}/TestResults/**/coverage.opencover.xml"
 
@@ -172,6 +175,22 @@ jobs:
         if: ${{ !cancelled() && env.SONAR_TOKEN != '' }}
         run: |
           ${{ runner.temp }}/scanner/dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+
+  decision-records:
+    name: Decision records
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # every commit and release tag: a record a v* tag contains is frozen
+
+      # A released record may only change its status (docs/decisions/README.md); without
+      # history the check fails instead of skipping.
+      - name: Decision-record gate
+        run: python3 .squad/tools/decision-check.py --require-history --tags-fetched
 
   build-frontend:
     name: Build Angular app (Node.js ${{ matrix.node-version }})

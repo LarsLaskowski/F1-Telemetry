@@ -412,3 +412,6 @@ FodyWeavers.xsd
 
 # Claude Code agent worktrees (local scratch state)
 /.claude/worktrees/
+
+# Restore output of the Angular .esproj on Linux and macOS, where MSBuild creates a folder literally named obj\Debug
+F1ServerApp/obj*/

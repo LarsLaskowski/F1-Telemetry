@@ -10,7 +10,7 @@ internal class FlushBarrierJob : IDatabaseWriterJob
     /// <summary>
     /// Completion source signaled when the barrier is reached by the consumer task
     /// </summary>
-    private readonly TaskCompletionSource _completionSource = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _completionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     #endregion // Fields
 

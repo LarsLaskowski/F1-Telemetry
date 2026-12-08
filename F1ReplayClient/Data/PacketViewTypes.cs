@@ -5,7 +5,7 @@ namespace F1ReplayClient.Data;
 /// <summary>
 /// Packet view types
 /// </summary>
-internal class PacketViewTypes : NotifyPropertyBase
+internal sealed class PacketViewTypes : NotifyPropertyBase
 {
     #region Properties
 

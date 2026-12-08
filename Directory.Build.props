@@ -1,4 +1,7 @@
 <Project>
+  <!-- One build structure in every .NET repository of the template (.squad/stack.md, Toolchain): the target framework
+       and these switches are set here once, never in a project file; dotnet_config.py checks it in the Analyzer gate.
+       The values of the target framework and the packages are the project's. -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>latest</LangVersion>
@@ -6,7 +9,9 @@
     <SuppressNETCoreSdkPreviewMessage>true</SuppressNETCoreSdkPreviewMessage>
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
   </PropertyGroup>
 
   <!--
@@ -23,12 +28,20 @@
     <Copyright>Copyright © e-networld.com 2021 - 2026</Copyright>
   </PropertyGroup>
   
-  <!-- Reihitsu code analysis in every project (dev-only) -->
+  <!-- The analyzers in every project, dev-only, so SonarQube Cloud's issues surface in the local build -->
   <ItemGroup>
     <PackageReference Include="Reihitsu.Analyzer">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- The rules the baseline switches off, also for generated code that .editorconfig misses, the rules reported
+       without a location (MSTEST0001), which .editorconfig never reaches, and the pending ones of those (written by
+       dotnet-rules.py) -->
+  <ItemGroup>
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory).squad/dotnet-rules.globalconfig" />
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory).squad/dotnet-rules-pending.globalconfig" />
   </ItemGroup>
 </Project>
