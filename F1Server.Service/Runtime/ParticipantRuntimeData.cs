@@ -42,12 +42,12 @@ public class ParticipantRuntimeData : IDisposable
     /// <summary>
     /// Is this object valid?
     /// </summary>
-    public bool IsValidObject { get; set; } = false;
+    public bool IsValidObject { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the driver is a human
     /// </summary>
-    public bool IsHumanDriver { get; set; } = false;
+    public bool IsHumanDriver { get; set; }
 
     /// <summary>
     /// Database id of current participant

@@ -11,7 +11,7 @@ namespace F1ReplayClient.Data;
 /// <summary>
 /// Data context class for MainWindow.xaml
 /// </summary>
-internal class ContextViewData : NotifyPropertyBase, IDataErrorInfo
+internal sealed class ContextViewData : NotifyPropertyBase, IDataErrorInfo
 {
     #region Constructors
 

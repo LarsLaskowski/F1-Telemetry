@@ -54,9 +54,7 @@
     </Project>
   </Folder>
   <Folder Name="/25 ReplayClient/">
-    <Project Path="F1ReplayClient/F1ReplayClient.csproj">
-      <Build Solution="Release|*" Project="false" />
-    </Project>
+    <Project Path="F1ReplayClient/F1ReplayClient.csproj" />
   </Folder>
   <Folder Name="/30 F1SessionFolderRename/">
     <Project Path="F1SessionFolderRename/F1SessionFolderRename.csproj" />

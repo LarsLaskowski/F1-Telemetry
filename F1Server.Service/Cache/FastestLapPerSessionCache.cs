@@ -49,7 +49,7 @@ public static class FastestLapPerSessionCache
     /// <summary>
     /// Is the cache already warmed up?
     /// </summary>
-    private static volatile bool _cacheInitialized = false;
+    private static volatile bool _cacheInitialized;
 
     #endregion // Fields
 

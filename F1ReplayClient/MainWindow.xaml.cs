@@ -56,7 +56,7 @@ public partial class MainWindow : Window, IDisposable
 
         var cmdArgs = Environment.GetCommandLineArgs();
 
-        var hostArg = Array.Find(cmdArgs, arg => arg.StartsWith("--host="));
+        var hostArg = Array.Find(cmdArgs, arg => arg.StartsWith("--host=", StringComparison.Ordinal));
 
         if (string.IsNullOrWhiteSpace(hostArg) == false)
         {
@@ -297,7 +297,7 @@ public partial class MainWindow : Window, IDisposable
                                           .OrderBy(f => f.FileInfo.Name)
                                           .ToList();
 
-            if (CurrentFolderFiles.Any())
+            if (CurrentFolderFiles.Count > 0)
             {
                 var gameVersion = 0;
 

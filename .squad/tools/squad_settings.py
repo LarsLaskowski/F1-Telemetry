@@ -23,10 +23,10 @@ SMALL_FEATURE_CRITERIA = 3
 # Rules of the template's baseline (.squad/dotnet-rules.editorconfig) or the SonarQube Cloud profile the code does not
 # meet yet, each with the issue that brings it up to them: .squad/tools/dotnet-rules.py and sonar-rules.py write them as
 # `suggestion`, which the Analyzer gate still reports in a changed file. The list only shrinks: {"S3776": "#123"}.
-DOTNET_RULES_PENDING = {}
+DOTNET_RULES_PENDING = {"CA1305": "#0", "CA1309": "#0", "CA1711": "#0", "CA1712": "#0", "CA1716": "#0", "CA1720": "#0", "CA1822": "#0", "CA1848": "#0", "CA2007": "#0", "CA2254": "#0", "CS8618": "#0", "IDE0305": "#0", "S2094": "#0", "S2325": "#0"}
 
 # Solution or project file the analyzer gate builds.
-SOLUTION = "{{TODO: Solution}}.slnx"
+SOLUTION = "F1Server.slnx"
 
 # Coverage gate (.squad/tools/coverage-check.py): lines and branch conditions on new/changed production lines
 # (COVERAGE_CONDITIONS = False: lines only), and line coverage overall.

@@ -5,7 +5,7 @@ namespace F1ReplayClient.Data;
 /// <summary>
 /// Collected timings of a running replay, used to show where the processing time of a packet is spent
 /// </summary>
-internal class ReplayTimingData
+internal sealed class ReplayTimingData
 {
     #region Properties
 

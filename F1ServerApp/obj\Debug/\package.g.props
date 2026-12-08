@@ -1,0 +1,44 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <PropertyGroup>
+    <PackageJsonName Condition="$(PackageJsonName) == ''">f1-server-app</PackageJsonName>
+    <PackageJsonVersion Condition="$(PackageJsonVersion) == ''">0.0.0</PackageJsonVersion>
+    <PackageJsonScriptsNg Condition="$(PackageJsonScriptsNg) == ''">ng</PackageJsonScriptsNg>
+    <PackageJsonScriptsStart Condition="$(PackageJsonScriptsStart) == ''">ng serve --port 4810 --host=127.0.0.1</PackageJsonScriptsStart>
+    <PackageJsonScriptsBuild Condition="$(PackageJsonScriptsBuild) == ''">ng build</PackageJsonScriptsBuild>
+    <PackageJsonScriptsBuildDemo Condition="$(PackageJsonScriptsBuildDemo) == ''">ng build --configuration demo</PackageJsonScriptsBuildDemo>
+    <PackageJsonScriptsStartDemo Condition="$(PackageJsonScriptsStartDemo) == ''">ng serve --configuration demo --port 4810 --host=127.0.0.1</PackageJsonScriptsStartDemo>
+    <PackageJsonScriptsDemoRecord Condition="$(PackageJsonScriptsDemoRecord) == ''">node demo/export-demo-data.mjs record</PackageJsonScriptsDemoRecord>
+    <PackageJsonScriptsDemoExport Condition="$(PackageJsonScriptsDemoExport) == ''">node demo/export-demo-data.mjs export</PackageJsonScriptsDemoExport>
+    <PackageJsonScriptsDemoVerify Condition="$(PackageJsonScriptsDemoVerify) == ''">node demo/export-demo-data.mjs verify</PackageJsonScriptsDemoVerify>
+    <PackageJsonScriptsWatch Condition="$(PackageJsonScriptsWatch) == ''">ng build --watch --configuration development</PackageJsonScriptsWatch>
+    <PackageJsonScriptsTest Condition="$(PackageJsonScriptsTest) == ''">ng test</PackageJsonScriptsTest>
+    <PackageJsonPrivate Condition="$(PackageJsonPrivate) == ''">true</PackageJsonPrivate>
+    <PackageJsonDependenciesAngularDevkitCore Condition="$(PackageJsonDependenciesAngularDevkitCore) == ''">^22.3.0</PackageJsonDependenciesAngularDevkitCore>
+    <PackageJsonDependenciesAngularCdk Condition="$(PackageJsonDependenciesAngularCdk) == ''">^22.3.0</PackageJsonDependenciesAngularCdk>
+    <PackageJsonDependenciesAngularCommon Condition="$(PackageJsonDependenciesAngularCommon) == ''">^22.3.0</PackageJsonDependenciesAngularCommon>
+    <PackageJsonDependenciesAngularCompiler Condition="$(PackageJsonDependenciesAngularCompiler) == ''">^22.3.0</PackageJsonDependenciesAngularCompiler>
+    <PackageJsonDependenciesAngularCore Condition="$(PackageJsonDependenciesAngularCore) == ''">^22.3.0</PackageJsonDependenciesAngularCore>
+    <PackageJsonDependenciesAngularForms Condition="$(PackageJsonDependenciesAngularForms) == ''">^22.3.0</PackageJsonDependenciesAngularForms>
+    <PackageJsonDependenciesAngularMaterial Condition="$(PackageJsonDependenciesAngularMaterial) == ''">^22.3.0</PackageJsonDependenciesAngularMaterial>
+    <PackageJsonDependenciesAngularPlatformBrowser Condition="$(PackageJsonDependenciesAngularPlatformBrowser) == ''">^22.3.0</PackageJsonDependenciesAngularPlatformBrowser>
+    <PackageJsonDependenciesAngularRouter Condition="$(PackageJsonDependenciesAngularRouter) == ''">^22.3.0</PackageJsonDependenciesAngularRouter>
+    <PackageJsonDependenciesMicrosoftSignalr Condition="$(PackageJsonDependenciesMicrosoftSignalr) == ''">^11.0.0</PackageJsonDependenciesMicrosoftSignalr>
+    <PackageJsonDependenciesBootstrap Condition="$(PackageJsonDependenciesBootstrap) == ''">^5.3.9</PackageJsonDependenciesBootstrap>
+    <PackageJsonDependenciesChartJs Condition="$(PackageJsonDependenciesChartJs) == ''">^4.6.2</PackageJsonDependenciesChartJs>
+    <PackageJsonDependenciesNg2Charts Condition="$(PackageJsonDependenciesNg2Charts) == ''">^11.0.0</PackageJsonDependenciesNg2Charts>
+    <PackageJsonDependenciesRxjs Condition="$(PackageJsonDependenciesRxjs) == ''">~7.8.2</PackageJsonDependenciesRxjs>
+    <PackageJsonDependenciesTslib Condition="$(PackageJsonDependenciesTslib) == ''">^2.9.1</PackageJsonDependenciesTslib>
+    <PackageJsonDependenciesZoneJs Condition="$(PackageJsonDependenciesZoneJs) == ''">^0.16.3</PackageJsonDependenciesZoneJs>
+    <PackageJsonDevdependenciesAngularBuild Condition="$(PackageJsonDevdependenciesAngularBuild) == ''">^22.3.0</PackageJsonDevdependenciesAngularBuild>
+    <PackageJsonDevdependenciesAngularCli Condition="$(PackageJsonDevdependenciesAngularCli) == ''">~22.3.0</PackageJsonDevdependenciesAngularCli>
+    <PackageJsonDevdependenciesAngularCompilerCli Condition="$(PackageJsonDevdependenciesAngularCompilerCli) == ''">^22.3.0</PackageJsonDevdependenciesAngularCompilerCli>
+    <PackageJsonDevdependenciesJsdom Condition="$(PackageJsonDevdependenciesJsdom) == ''">^31.0.1</PackageJsonDevdependenciesJsdom>
+    <PackageJsonDevdependenciesTypescript Condition="$(PackageJsonDevdependenciesTypescript) == ''">^6.0</PackageJsonDevdependenciesTypescript>
+    <PackageJsonDevdependenciesVitest Condition="$(PackageJsonDevdependenciesVitest) == ''">^5.1.2</PackageJsonDevdependenciesVitest>
+    <PackageJsonOverridesPiscina Condition="$(PackageJsonOverridesPiscina) == ''">^5.3.2</PackageJsonOverridesPiscina>
+    <PackageJsonOverridesEsbuild Condition="$(PackageJsonOverridesEsbuild) == ''">^0.28.1</PackageJsonOverridesEsbuild>
+    <PackageJsonOverridesBabelCore Condition="$(PackageJsonOverridesBabelCore) == ''">^7.29.7</PackageJsonOverridesBabelCore>
+    <PackageJsonOverridesVite Condition="$(PackageJsonOverridesVite) == ''">8.3.5</PackageJsonOverridesVite>
+  </PropertyGroup>
+</Project>

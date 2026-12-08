@@ -257,10 +257,8 @@ public class ChampionshipService
                 {
                     sessionIsActive = sessionData.SessionType switch
                                       {
-                                          SessionType.OneShotQualifying or SessionType.ShortQualifying or SessionType.Qualifying3
-                    => track.QualifyingSessionId == sessionId,
-                                          SessionType.OneShotSprintShootout or SessionType.ShortSprintShootout or SessionType.SprintShootout3
-                    => track.SprintQualifyingSessionId == sessionId,
+                                          SessionType.OneShotQualifying or SessionType.ShortQualifying or SessionType.Qualifying3 => track.QualifyingSessionId == sessionId,
+                                          SessionType.OneShotSprintShootout or SessionType.ShortSprintShootout or SessionType.SprintShootout3 => track.SprintQualifyingSessionId == sessionId,
                                           SessionType.Race or SessionType.Race2 => track.RaceSessionId == sessionId,
                                           SessionType.Sprint => track.SprintSessionId == sessionId,
                                           _ => false

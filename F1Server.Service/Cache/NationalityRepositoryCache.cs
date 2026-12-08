@@ -16,7 +16,7 @@ internal static class NationalityRepositoryCache
     private static readonly ConcurrentDictionary<int, NationalityEntity> _byGameId = new();
     private static readonly ConcurrentDictionary<long, NationalityEntity> _byId = new();
     private static readonly Lock _lock = new();
-    private static volatile bool _initialized = false;
+    private static volatile bool _initialized;
 
     #endregion // Fields
 

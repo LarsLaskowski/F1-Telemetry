@@ -8,7 +8,7 @@ namespace F1Server.Db.Data;
 /// <summary>
 /// Data class with options configuring the database connection and schema
 /// </summary>
-internal class DatabaseConfigurationData
+internal sealed class DatabaseConfigurationData
 {
     #region Properties
 
@@ -50,7 +50,7 @@ internal class DatabaseConfigurationData
     /// <summary>
     /// Gets or sets the metrics collector used for collecting and reporting database-related metrics
     /// </summary>
-    public IAppMetrics? AppMetrics { get; set; } = null;
+    public IAppMetrics? AppMetrics { get; set; }
 
     #endregion // Properties
 }

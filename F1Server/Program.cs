@@ -24,9 +24,9 @@ public static class Program
 {
     #region Fields
 
-    private static int _currentGameVersion = 0;
-    private static ulong _currentSessionId = 0;
-    private static bool _useLogging = false;
+    private static int _currentGameVersion;
+    private static ulong _currentSessionId;
+    private static bool _useLogging;
 
     #endregion // Fields
 

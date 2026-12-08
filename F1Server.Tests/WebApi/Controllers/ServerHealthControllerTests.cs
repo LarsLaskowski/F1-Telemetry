@@ -134,7 +134,7 @@ public class ServerHealthControllerTests
         using var listener = new ActivityListener
                              {
                                  ShouldListenTo = source => source.Name == AppActivity.SrvSource.Name,
-                                 Sample = (ref ActivityCreationOptions<ActivityContext> options) => ActivitySamplingResult.AllData
+                                 Sample = (ref options) => ActivitySamplingResult.AllData
                              };
 
         ActivitySource.AddActivityListener(listener);

@@ -193,7 +193,7 @@ public class TelemetryClientTests
     {
         var lengthPrefix = new byte[sizeof(int)];
 
-        using (var stream = new MemoryStream(Array.Empty<byte>()))
+        using (var stream = new MemoryStream([]))
         {
             var packetLength = await TelemetryClient.ReadReplayPacketLengthAsync(stream, lengthPrefix, TestContext.CancellationToken);
 
@@ -625,7 +625,7 @@ public class TelemetryClientTests
         using var listener = new ActivityListener
                              {
                                  ShouldListenTo = source => source.Name == AppActivity.SrvSource.Name,
-                                 Sample = (ref ActivityCreationOptions<ActivityContext> options) => ActivitySamplingResult.AllData,
+                                 Sample = (ref options) => ActivitySamplingResult.AllData,
                                  ActivityStopped = activity => recordedActivity = activity
                              };
 

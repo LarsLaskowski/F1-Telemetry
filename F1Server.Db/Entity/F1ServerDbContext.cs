@@ -37,7 +37,7 @@ public sealed class F1ServerDbContext : DbContext
     /// <summary>
     /// Single stateless command interceptor instance shared by all context instances
     /// </summary>
-    private static readonly CommandInterceptor _commandInterceptor = new CommandInterceptor();
+    private static readonly CommandInterceptor _commandInterceptor = new();
 
     /// <summary>
     /// Indicates whether the database configuration has already been logged (0 = not yet, 1 = logged)
