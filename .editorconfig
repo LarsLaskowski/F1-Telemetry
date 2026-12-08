@@ -182,7 +182,7 @@ dotnet_diagnostic.CA1821.severity = warning
 dotnet_diagnostic.CA1873.severity = warning
 dotnet_diagnostic.CA2002.severity = warning
 # ConfigureAwait(false) on every await of production code, the house style for library and service code (#338)
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #715 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA2007.severity = suggestion
 dotnet_diagnostic.CA2100.severity = warning
 dotnet_diagnostic.CA2101.severity = warning
@@ -211,7 +211,7 @@ dotnet_diagnostic.IDE0300.severity = error
 # collection expressions are the house style in every repository (#481)
 dotnet_diagnostic.IDE0301.severity = error
 # collection expressions are the house style in every repository (#481)
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #716 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.IDE0305.severity = suggestion
 # implicitly typed lambdas are the house style in every repository (#481)
 dotnet_diagnostic.IDE0350.severity = error
@@ -563,29 +563,29 @@ dotnet_diagnostic.S8949.severity = error
 dotnet_diagnostic.SYSLIB1092.severity = error
 
 # Pending rules the baseline does not set
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #713 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA1305.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #713 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA1309.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #714 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA1711.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #714 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA1712.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #714 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA1716.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #714 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA1720.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #710 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA1822.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #712 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA1848.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #712 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA2254.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #711 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CS8618.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #717 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.S2094.severity = suggestion
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #710 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.S2325.severity = suggestion
 # squad:dotnet-rules end
 
@@ -804,7 +804,7 @@ dotnet_diagnostic.BL0016.severity = none
 
 # Diagnostics: CA
 # test code: MSTest runs without a synchronization context, so ConfigureAwait(false) changes nothing there; production code keeps CA2007 (#338)
-# pending: #0 (DOTNET_RULES_PENDING)
+# pending: #715 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CA2007.severity = none
 
 # Diagnostics: S
