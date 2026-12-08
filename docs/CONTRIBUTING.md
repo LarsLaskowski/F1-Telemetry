@@ -5,23 +5,86 @@
 
 ### Machine setup
 
-{{TODO: Tools a contributor needs once: Git, the SDK/runtime of the stack (see `.squad/stack.md`, *Toolchain*),
-the formatter and linters, anything else.}}
+To begin you'll need Git and the .NET SDK. If you plan to touch the Angular frontend,
+you'll also need Node.js.
+
+The `F1-Telemetry` repository uses Git as its source control system. If you haven't
+already installed it, you can download it [here](https://git-scm.com/downloads) or,
+if you prefer a GUI-based approach, try [GitHub Desktop](https://desktop.github.com/).
+
+Once Git is installed, you'll also need the .NET SDK matching the version targeted by
+the solution (see [`.squad/stack.md`](../.squad/stack.md), *Toolchain*). Instructions
+and downloads for your preferred OS can be found [here](https://dotnet.microsoft.com/download).
+
+The service connects to a relational database at runtime (PostgreSQL, MariaDB/MySQL or
+Microsoft SQL Server) and applies EF Core migrations automatically on startup. A local
+instance of any one of these (native or via Docker) is enough for backend development;
+see [`README.md`](../README.md) for a `docker-compose` example.
+
+For frontend work, install a current Node.js LTS release matching the `F1ServerApp`
+Angular/TypeScript toolchain (Angular 22, TypeScript 6.x).
+
+The formatter `reihitsu-format` is pinned in the repository's tool manifest
+(`.config/dotnet-tools.json`) at the version of the Reihitsu analyzer. Restore it once
+per clone with:
+
+```shell
+dotnet tool restore
+```
+
+> [!IMPORTANT]
+> The above steps are a one-time setup for your machine and do not need to be repeated
+> after the initial configuration.
 
 ### Cloning the repository
 
+Now that your machine is set up, you can clone the `F1-Telemetry` repository. Open a
+terminal and run this command:
+
 ```shell
-git clone https://github.com/{{TODO: owner}}/{{TODO: repo}}.git
+git clone https://github.com/LarsLaskowski/F1-Telemetry.git
+```
+
+Cloning via SSH:
+
+```shell
+git clone git@github.com:LarsLaskowski/F1-Telemetry.git
 ```
 
 ### Building and running
 
-{{TODO: The *Restore*, *Build* and run commands from `.squad/stack.md`, plus the minimum configuration needed to
-see the application do useful work locally.}}
+Use the *Restore*, *Format*, *Build* and *Test* commands of
+[`.squad/stack.md`](../.squad/stack.md); they build the whole solution `F1Server.slnx`,
+including the WPF client `F1ReplayClient` (it sets `EnableWindowsTargeting`, so it
+compiles on Linux and macOS too). CI restores and builds only the backend entry points
+(`F1Server/F1Server.csproj`, `F1Server.Tests/F1Server.Tests.csproj`), the same project
+set the Dockerfile builds:
+
+```shell
+dotnet restore F1Server/F1Server.csproj
+dotnet restore F1Server.Tests/F1Server.Tests.csproj
+dotnet build F1Server/F1Server.csproj -c Release --no-restore
+dotnet build F1Server.Tests/F1Server.Tests.csproj -c Release --no-restore
+```
+
+To see the service do useful work, start `F1Server` against one of the databases above
+(configuration in [`README.md`](../README.md)) and point the game's UDP telemetry, or the
+`F1ReplayClient` with recorded packets, at it.
+
+### Building the frontend
+
+```shell
+cd F1ServerApp
+npm install
+npm start
+```
+
+`npm run build` and `npm test -- --watch=false` (Vitest in jsdom) are what CI runs for the
+frontend.
 
 ### Running tests
 
-{{TODO: The *Test* command from `.squad/stack.md`.}}
+Run the *Test* command (or *Test with coverage*) of [`.squad/stack.md`](../.squad/stack.md).
 
 For detailed rules on how unit tests are structured and named, see [`UNIT_TESTS.md`](UNIT_TESTS.md).
 **Unit tests are mandatory for newly written code** — see the checklist there before opening a pull
@@ -46,7 +109,8 @@ For PR naming use the following convention: `[area] Description` (no period at t
   the change entails is enough; there is room to elaborate in the description.
 
 <!-- project:begin areas -->
-Areas: `{{TODO: Area1}}`, `{{TODO: Area2}}`, `Tests`, `Docker`, `CI`, `Docs`.
+Areas: `Core`, `Data`, `Db`, `Service`, `Telemetry`, `WebApi`, `Observability`, `Frontend`, `ReplayClient`, `Tools`,
+`Tests`, `Docker`, `CI`, `Docs`.
 <!-- project:end areas -->
 
 When a PR is related to an issue, use the `Closes #issuenumber` syntax so the issue links to the
@@ -91,8 +155,14 @@ expected to arrive clean (see the process decisions in [`decisions/process.md`](
 <!-- project:begin releases -->
 ## Versioning and releases
 
-{{TODO: How a release is cut (e.g. a `v<major>.<minor>.<patch>` release with its tag, created manually on `main`)
-and what it publishes. Merging a PR by itself never publishes a release.}}
+A release is a `vX.Y.Z` tag on `main`, created manually by the maintainer; merging a PR by
+itself never publishes a release. The tag is the single source of truth for the version:
+nothing is bumped in the repository (`Directory.Build.props` and `F1ServerApp/package.json`
+keep the placeholder `0.0.0`). Pushing the tag runs `.github/workflows/release.yml`, which
+rebuilds and retests the backend, publishes the server image `networlddev/f1-telemetry` and
+the web app image `networlddev/f1-telemetry-app` (tagged with the version and `latest`) and
+creates the GitHub Release with generated notes; `.github/workflows/demo.yml` deploys the demo
+web app to GitHub Pages. Details in [`ARCHITECTURE.md`](ARCHITECTURE.md#cicd--releases).
 <!-- project:end releases -->
 
 <!-- project:begin stability -->
@@ -101,7 +171,9 @@ and what it publishes. Merging a PR by itself never publishes a release.}}
 An essential consideration in every pull request is its impact on the system. Avoid introducing
 unnecessary breaking changes, performance or functional regressions, or negative impacts on usability. In
 particular, preserve the guarantees listed in [`.squad/project.md`](../.squad/project.md) (*Guarantees*)
-and described in [`ARCHITECTURE.md`](ARCHITECTURE.md) unless a change explicitly intends to alter one.
+and described in [`ARCHITECTURE.md`](ARCHITECTURE.md) unless a change explicitly intends to alter one, and
+preserve multi-database support and the observability hooks when changing persistence code or important
+workflows.
 <!-- project:end stability -->
 
 ## Reporting security issues
@@ -112,6 +184,6 @@ Do not report security vulnerabilities through public GitHub issues. See
 ## License
 
 <!-- project:begin license -->
-By contributing to this project, you agree that your contributions will be licensed under the
-same license that covers the project (see `LICENSE` or `LICENSE.md` in the repository root).
+By contributing to this project, you agree that your contributions will be licensed
+under the same [MIT License](../LICENSE.md) that covers the project.
 <!-- project:end license -->

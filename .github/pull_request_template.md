@@ -49,6 +49,8 @@ Please provide a summary of the tests affected by this work and any unique strat
 - [ ] New dependencies, if any, were added the way *Dependencies* in `.squad/stack.md` prescribes.
 - [ ] The PR carries its release-notes label ([CONTRIBUTING](../docs/CONTRIBUTING.md)); a change that breaks existing users carries `breaking-change` and says so in the Description.
 <!-- project:begin checklist -->
+- [ ] Backend (.NET): I have kept multi-database support in sync across `F1Server.Db.MsSqlMigrations`, `F1Server.Db.MySqlMigrations` and `F1Server.Db.PostgreSqlMigrations`.
+- [ ] Frontend (Angular): I have kept the `F1ServerApp` models/services in sync with the backend `Data`/`ViewData` contracts.
 <!-- project:end checklist -->
 
 ## ⏭ Next Steps

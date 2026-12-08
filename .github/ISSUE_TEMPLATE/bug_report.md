@@ -20,18 +20,20 @@ A clear and concise description of what you expected to happen.
 
 <!-- project:begin environment -->
 **Environment**
- - Version / image tag: [e.g. `1.2.2` or `latest`]
- - Deployment method: [e.g. `docker run`, Docker Compose, binary, package]
- - Versions of systems it talks to: [e.g. server or API versions]
- - Host OS: [e.g. Debian 12]
+ - OS: [e.g. Windows, Linux]
+ - Component: [e.g. F1Server, F1ServerApp, F1ReplayClient]
+ - Database: [e.g. SQL Server, MySQL/MariaDB, PostgreSQL]
+ - Game: [e.g. F1 25]
+ - Version / image tag: [e.g. `1.2.2`, `latest` or a commit hash]
+ - Deployment method: [e.g. `docker run`, Docker Compose, from source]
 
 **Configuration**
- - Relevant non-default settings (redact secrets and private paths):
+ - Relevant non-default settings (redact secrets, connection strings and private paths):
 <!-- project:end environment -->
 
 **Logs**
 <!-- project:begin logs -->
-Paste the relevant log excerpt (redact tokens, passwords and other secrets).
+Paste the relevant log excerpt of `F1Server` (redact connection strings, passwords and other secrets).
 <!-- project:end logs -->
 
 ```
