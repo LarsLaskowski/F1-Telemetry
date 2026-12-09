@@ -75,4 +75,6 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0006](0006-raw-packet-logging-only-in-the-container.md) | Raw packet logging runs only in the container | Accepted | 2026-12-09 |
 | [0007](0007-packets-of-unsupported-game-versions-are-ignored.md) | Packets of unsupported game versions are ignored before session tracking | Accepted | 2026-12-09 |
 | [0008](0008-time-trial-processor-removed.md) | Time trial sessions stay unrecorded and the time trial processor is removed | Accepted | 2026-12-09 |
+| [0009](0009-sessions-on-unknown-tracks-are-not-recorded.md) | Sessions on unknown tracks are not recorded | Proposed | 2026-12-09 |
+| [0010](0010-held-back-packets-are-released-by-the-next-session.md) | Packets held back after a session end are released by the next session | Proposed | 2026-12-09 |
 <!-- project:end index -->
