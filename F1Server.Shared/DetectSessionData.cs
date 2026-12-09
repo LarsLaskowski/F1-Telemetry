@@ -135,11 +135,10 @@ public class DetectSessionData
     {
         return GameVersion switch
                {
-                   2018 => fileSize == 147,
                    2019 => fileSize == ConstData.F12019SessionSize + ConstData.F12019HeaderSize,
-                   2020 => fileSize == ConstData.F12020SessionSize + ConstData.F12019HeaderSize,
-                   2021 => fileSize == ConstData.F12021SessionSize + ConstData.F12019HeaderSize,
-                   2022 => fileSize == ConstData.F12022SessionSize + ConstData.F12019HeaderSize,
+                   2020 => fileSize == ConstData.F12020SessionSize + ConstData.F12020HeaderSize,
+                   2021 => fileSize == ConstData.F12021SessionSize + ConstData.F12021HeaderSize,
+                   2022 => fileSize == ConstData.F12022SessionSize + ConstData.F12022HeaderSize,
                    2023 => fileSize == ConstData.F12023SessionSize + ConstData.F12023HeaderSize,
                    2024 => fileSize == ConstData.F12024SessionSize + ConstData.F12024HeaderSize,
                    2025 => fileSize == ConstData.F12025SessionSize + ConstData.F12025HeaderSize,

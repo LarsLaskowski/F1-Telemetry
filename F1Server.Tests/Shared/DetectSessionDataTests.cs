@@ -110,5 +110,23 @@ public class DetectSessionDataTests
         }
     }
 
+    /// <summary>
+    /// Verifies that a Session packet of the size its game version's specification gives is detected
+    /// </summary>
+    /// <param name="gameVersion">Game version of the recording</param>
+    /// <param name="fileName">Session packet sample of that game version</param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow(2020, "F1-2020-Session.packet")]
+    [DataRow(2021, "F1-2021-Session.packet")]
+    [DataRow(2022, "F1-2022-Session.packet")]
+    [DataRow(2024, "F1-2024-ShanghaiSprint-Session.packet")]
+    public void DetectSessionSpecificationSizedSessionPacketIsDetected(int gameVersion, string fileName)
+    {
+        var detector = new DetectSessionData([Path.Combine("SampleData", fileName)], gameVersion);
+
+        Assert.IsTrue(detector.DetectSession() && detector.SessionData is not null, $"The F1 {gameVersion} Session packet should be detected!");
+    }
+
     #endregion // Methods
 }

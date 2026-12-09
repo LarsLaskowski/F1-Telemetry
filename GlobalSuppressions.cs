@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 
 [assembly: SuppressMessage("Minor Code Smell", "S1192:String literals should not be duplicated", Justification = "Entity mapping code repeats table and column names by design; extracting them into constants would separate the name from the mapping it belongs to", Scope = "namespace", Target = "~N:F1Server.Db.Entity")]
 [assembly: SuppressMessage("Minor Code Smell", "S1192:String literals should not be duplicated", Justification = "The observability check reports the same setting names in several branches; naming each one at the point where it is reported keeps the log messages readable", Scope = "member", Target = "~M:F1Server.Program.CheckObservability(System.IServiceProvider)")]
+[assembly: SuppressMessage("Naming", "CA1716:Identifiers should not match keywords", Justification = "The test namespace mirrors the production namespace F1Server.Shared of the types under test, so it is renamed or kept together with that namespace, which #714 decides", Scope = "namespace", Target = "~N:F1Server.Tests.Shared")]
 
 // S1244 is scoped to the two namespaces that compare raw packet floats on purpose. Telemetry
 // floats arrive as exact bit patterns from the game and are compared against the sentinel value
