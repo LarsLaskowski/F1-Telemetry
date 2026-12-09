@@ -234,3 +234,86 @@ longer stops it). No guarantee of `.squad/project.md` is touched; record 0001 (s
 - Issue: "InfluxDB export never starts against InfluxDB Cloud" — `ReadyAsync` is not supported by InfluxDB Cloud
   (InfluxDB.Client 5.1.0 docs), so `IsReady` would never become true there; check whether `PingAsync` should decide
   readiness, measured against Cloud.
+
+## Challenge notes
+
+Devil's Advocate, mode plan: challenge of /home/user/F1-Telemetry/specs/issue-724/plan.md for issue #724.
+
+I checked the plan's factual claims against the code and they hold:
+- **Root cause 1.** `new Uri(...)` is called on the raw value inside the exporter callbacks: ObservabilityConfiguration.cs:100, :143, :186 and WebHosting.cs:113, :146, :176. Nothing guards `CheckObservability` (Program.cs:59, :234-287).
+- **Root cause 2.** Both tracers and both meter providers subscribe to the same sources and meter: the service tracer at ObservabilityConfiguration.cs:91-92 and the web tracer at WebHosting.cs:90-91, the service meter at ObservabilityConfiguration.cs:133 and the web meter at WebHosting.cs:170. The service tracer already subscribes to `F1-Telemetry-WebAPI` (AppActivity.cs:17), so after the web tracer drops it, `AppActivity.ApiSource` spans are still exported. Both pairs are built under the same endpoint condition, so no signal is lost.
+- **Root cause 3.** Program.cs:249 accepts any integer for the target. `TracingTarget` only defines 0, 1 and 3 (F1Server.Observability/TracingTarget.cs).
+- **Root cause 4.** The `??` at WebHosting.cs:267 is dead code, and `_logger` is used only at WebHosting.cs:205.
+- **Fact 5 (refuted).** The database start-up failure does reach stderr: TelemetryClient.cs:342 sets `LastError`, and Program.cs:69-71 and :191-195 write it.
+- **Root cause 5.** The readiness check runs once (TelemetryWriter.cs:87, :111-133). `Dispose` cancels before it disposes (TelemetryWriter.cs:380-385), so the planned `Task.Delay(..., token)` loop ends cleanly.
+- **Need and scope.** No deployment file sets a scheme-less endpoint; only the Dockerfile:66 target default is set. The YAML configuration in docs/concepts is a concept only, with no code yet. So there is no sibling reader of `F1SERVER_OTLP_*` that the plan misses.
+
+None of my objections is major. Three are minor:
+
+1. **minor:** AC5 cannot catch the actual fix. WebHosting.cs is excluded from coverage, and no test would fail if `StartWebHosting` kept `applicationData.Logger ?? …`. An `ILogger` also does not expose its factory's providers. Why it matters: the AC5 test as written would pass even if the defect were left in.
+   - Instruction for the Tester: check the console provider through `webApplication.Services.GetServices<ILoggerProvider>()` containing a `ConsoleLoggerProvider`, plus `logger.IsEnabled(LogLevel.Error)`.
+   - Instruction for the Reviewer: confirm by reading that WebHosting.cs:267 now calls `CreateStartupLogger` and that the dead `applicationData.Logger ??` fallback is gone.
+2. **minor:** The readiness loop never stops while InfluxDB never answers ready. Facts 8 and 9 say `ReadyAsync` returns null or is unsupported on InfluxDB Cloud. Each 10 s attempt then also emits an error-status "TelemetryWriter" span (TelemetryWriter.cs:113, :130). When the web tracer runs, the InfluxDB client's HTTP request probably also emits a span through `AddHttpClientInstrumentation` (WebHosting.cs:107). Why it matters: the plan's "only until ready" bound reads as finite, but on Cloud it is not. Instruction for the Dev: write in docs/areas/observability.md (*InfluxDB export*) and README that the check repeats every 10 seconds until InfluxDB answers ready, indefinitely if it never does. Mention in the InfluxDB Cloud follow-up issue that it now polls every 10 s instead of once.
+3. **minor:** AC1 and AC2 do not say what happens when `F1SERVER_OTLP_TRACES_URL` is valid and the legacy `F1SERVER_OTLP_URL` is invalid. Program.cs:241-244 reads the legacy variable only when the traces variable is empty. Why it matters: without a rule, the Dev might validate the legacy variable anyway and print a misleading line. Instruction for the Dev and Tester: read and validate `F1SERVER_OTLP_URL` only when `F1SERVER_OTLP_TRACES_URL` is not set. When the traces variable is valid, an invalid legacy value writes no line; add a DataRow for this case to `ObservabilitySettingsReadValidEndpointReturnsUri`.
+
+## Security notes
+
+### Security plan review: issue #724 (mode `plan`)
+
+I reviewed `/home/user/F1-Telemetry/specs/issue-724/plan.md` against `.squad/project.md` (*Security areas*: Outbound calls, Logging of external data) and the current code. I found no blocking findings.
+
+**Tier and areas.** `standard` is correct. The endpoint check only keeps operator-set environment values from crashing the start. It creates or changes no security control: no authentication, no secret handling, no CORS, no file writes. The only area touched is Outbound calls (the OTLP exporters and the InfluxDB readiness request), and the plan lists it. Logging of external data is not touched:
+- The AC1 and AC3 lines are fixed text and never print the value.
+- The startup logger in `WebHosting` logs only two constant messages plus the exception (`WebHosting.cs:205`, `:308`, `:312`), so the *Logger arguments* concern does not apply.
+- The plan deliberately rejects a console logger for every component (it would write packet values to the console).
+
+**Measurement: the endpoint check rests on `Uri.TryCreate`.** I ran it once on .NET 11.0.101 with this check: `Uri.TryCreate(v, UriKind.Absolute, out u)` and scheme `http`/`https`.
+- File: `/tmp/claude-0/s/734038800517/scratchpad/uri/uri.cs`
+- Command: `cd /tmp/claude-0/s/734038800517/scratchpad/uri && dotnet run uri.cs`
+
+Output (excerpt):
+```
+[otel-collector:4317] tryCreate=True scheme=otel-collector accepted=False
+[localhost] tryCreate=False accepted=False
+[/otel] tryCreate=True scheme=file accepted=False toString=file:///otel
+[ftp://host:4317] tryCreate=True scheme=ftp accepted=False
+[http://] tryCreate=False accepted=False
+[not a url] tryCreate=False accepted=False
+[http://otel-collector:4317] accepted=True
+[https://collector.example:4317] accepted=True
+[HTTP://otel:4317] scheme=http accepted=True
+[ http://otel:4317 ] accepted=True host=otel
+[http:otel:4317] tryCreate=False      [http:/otel:4317] tryCreate=False
+[http:\\otel:4317] accepted=True host=otel
+[http://user:secret@otel:4317] accepted=True toString=http://user:secret@otel:4317/
+[http://otel:99999] tryCreate=False   [http://otel:-1] tryCreate=False
+[http://otel:4317\n] accepted=True host=otel
+[C:\otel] scheme=file accepted=False  [\\host\share] scheme=file accepted=False
+[file:///etc/passwd] scheme=file accepted=False
+[<BOM>http://otel:4317] tryCreate=False
+```
+
+What the measurement shows:
+- **AC1 and AC2 hold as written.** Every value the plan lists as invalid is rejected, and every value it lists as valid is accepted. The scheme check is what rejects `otel-collector:4317` (parsed as a custom scheme) and `/otel` (parsed as `file`). This confirms the plan's claim.
+- **Other forms the check accepts all still reach an http(s) host the operator named:** surrounding whitespace or a newline (trimmed), backslash separators, IPv6 literals and IDN hosts.
+- **No input that passes the check falls back to `file`, a UNC path or a custom scheme.** So the exporter cannot be pointed anywhere other than an http(s) host.
+- **The validation is not a guard against an attacker.** The values come from the operator's environment, so there is no bypass class to report.
+
+**Resource bound (Outbound).** The plan says: at most one readiness request per 10 s, one at a time, and none once InfluxDB answers ready. This holds:
+- The loop is sequential and the delay goes through the injected `TimeProvider`.
+- AC6's tests pin the interval (requested delays) and the call count.
+- `Dispose` cancels `_ctsWrite` before it disposes the client (`TelemetryWriter.cs:380-385`). A check still running hits the disposed client, the exception is caught, and the cancelled `Task.Delay` then ends the loop. So the retry does not outlive the writer.
+- Each loop pass keeps no derived state.
+
+**OTLP.** The exporters keep the same endpoints and protocol (gRPC). After the change, each data set has exactly one exporter instead of two (AC4), which reduces outbound traffic. Removing every `new Uri(string)` (`ObservabilityConfiguration.cs:100/143/186`, `WebHosting.cs:113/146/176`) leaves no other place where a malformed value is parsed.
+
+**Exceptions shown to users.** Web host start-up and cache exceptions now reach the console, never an HTTP response. This matches the precedent record 0001 accepted.
+
+#### Findings
+
+1. [NON-BLOCKING] Credentials embedded in an endpoint URL are printed at start-up (the existing behavior the plan keeps under *Security considerations*: "The startup report keeps printing valid endpoints as today").
+   - The measurement shows `http://user:secret@otel:4317` passes the check and `Uri.ToString()` keeps `user:secret`. Today the raw string is printed, so this change does not introduce the leak, but it now passes a validated `Uri`, where redacting would be easy.
+   - Smallest fix: print `uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped)` (drops user info and query) in the startup report. This is general hardening beyond this issue.
+   - Recommendation: issue
+
+Side note outside security, for the Lead: the plan's Approach says the `OperationCanceledException` from `Task.Delay` is "not caught … which ends it". AC6 says cancellation ends the loop "without an exception". The Dev needs one consistent reading: catch it at the loop boundary, or state that the returned task is cancelled.
