@@ -99,7 +99,9 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
   `{ "items": [...], "totalCount": n }`. `pageIndex` defaults to `0` and must be at least `0`; `pageSize` defaults to
   `15` and must be between `1` and `100`. A page beyond the end has no items. Each item has `sessionDbId`,
   `gameVersionId`, `gameVersion` (name), `trackId`, `track` (name), `formulaType`, `sessionType`, `cars`,
-  `aiDifficulty` and `weather` (at the start).
+  `aiDifficulty` and `weather` (at the start). The server keeps the list for up to 5 minutes, but reads it again from
+  the next request on after a session finished, was removed as invalid or was deleted (also after a delete that
+  failed halfway); a failed read is not kept either, so the next request reads again (see *Limits and errors*).
 - Session type `100` (sprint) never comes from the game: the server reports it for a race it recognises as the sprint
   race of a sprint weekend.
 - `GET api/Sessions/Session/{id}` returns one session, finished or not, with the fields of a list item.
@@ -175,10 +177,12 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
   - `GET api/FinalClassification/{sessionId}` returns `[]`;
   - every other endpoint of this area returns `500 Internal Server Error`.
 - A delete that does not match a session, or that fails, returns `200 OK` with `false`.
+- The kept session list is one entry of at most 16 MiB of JSON (about 80,000 sessions at about 200 bytes each);
+  a larger list is not kept, is logged as an error and is read on every request.
 
 ## Related decisions
 
-None recorded yet.
+- [0004: The session list is cached in HybridCache under a change counter](../decisions/0004-session-list-cache-keyed-by-a-change-counter.md)
 
 ## Not here
 

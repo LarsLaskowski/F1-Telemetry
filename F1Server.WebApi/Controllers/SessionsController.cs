@@ -4,6 +4,7 @@ using F1Server.Core.Observability;
 using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Service.Sessions;
+using F1Server.WebApi.Core;
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -19,9 +20,7 @@ public class SessionsController : ControllerBase
 {
     #region Constants
 
-#pragma warning disable S1144 // Skeleton: removed with the implementation
     private const string CacheKeySessions = "Sessions";
-#pragma warning restore S1144 // Skeleton: removed with the implementation
 
     private const int MaxPageSize = 100;
 
@@ -30,13 +29,9 @@ public class SessionsController : ControllerBase
     #region Fields
 
     private readonly ILogger<SessionsController> _logger;
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     private readonly HybridCache _cache;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
     private readonly SessionService _sessionService;
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     private readonly F1ServerApplicationData _appData;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -83,7 +78,7 @@ public class SessionsController : ControllerBase
 
             try
             {
-                sessions = await _sessionService.GetSessionsAsync().ConfigureAwait(false);
+                sessions = await LoadSessionListAsync().ConfigureAwait(false);
 
                 currentActivity?.SetStatus(ActivityStatusCode.Ok);
             }
@@ -327,4 +322,46 @@ public class SessionsController : ControllerBase
     }
 
     #endregion // Controller methods
+
+    #region Private methods
+
+    /// <summary>
+    /// Loads the session list from the cache. An entry loaded under an older session list version is loaded again and
+    /// replaces the entry, so the cache holds one entry. A failing load stores nothing
+    /// </summary>
+    /// <returns>Finished sessions ordered by the newest session</returns>
+    private async Task<List<SessionViewData>> LoadSessionListAsync()
+    {
+        var version = _appData.SessionListVersion;
+
+        var cacheData = await _cache.GetOrCreateAsync(CacheKeySessions, async _ => await CreateCacheDataAsync(version).ConfigureAwait(false))
+                                    .ConfigureAwait(false);
+
+        if (cacheData.Version < version)
+        {
+            cacheData = await CreateCacheDataAsync(version).ConfigureAwait(false);
+
+            await _cache.SetAsync(CacheKeySessions, cacheData).ConfigureAwait(false);
+        }
+
+        return cacheData.Sessions;
+    }
+
+    /// <summary>
+    /// Loads the sessions and tags them with the session list version they were loaded under
+    /// </summary>
+    /// <param name="version">Session list version read before loading</param>
+    /// <returns>Cache value</returns>
+    private async Task<SessionListCacheData> CreateCacheDataAsync(long version)
+    {
+        var sessions = await _sessionService.GetSessionsAsync().ConfigureAwait(false);
+
+        return new SessionListCacheData
+               {
+                   Version = version,
+                   Sessions = sessions
+               };
+    }
+
+    #endregion // Private methods
 }

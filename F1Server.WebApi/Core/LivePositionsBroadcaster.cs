@@ -8,7 +8,7 @@ namespace F1Server.WebApi.Core;
 /// <summary>
 /// Sends the latest snapshot of the live positions every 100 milliseconds to the clients subscribed to
 /// <see cref="LiveSessionHub.LivePositionsGroup"/>. The packet processing only replaces the snapshot, so a slow client
-/// never delays the processing and a snapshot is sent at most once
+/// never delays the processing and a snapshot is sent at most once. A cleared snapshot is sent once as <see langword="null"/>
 /// </summary>
 public sealed class LivePositionsBroadcaster : BackgroundService
 {
@@ -70,15 +70,16 @@ public sealed class LivePositionsBroadcaster : BackgroundService
     #region Methods
 
     /// <summary>
-    /// Sends the latest snapshot if it was not sent yet
+    /// Sends the latest snapshot if it was not sent yet, a snapshot cleared since the last send is sent as
+    /// <see langword="null"/> once
     /// </summary>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns><see langword="true"/> if a snapshot was sent</returns>
+    /// <returns><see langword="true"/> if a snapshot or the clearing of it was sent</returns>
     internal async Task<bool> BroadcastAsync(CancellationToken cancellationToken)
     {
         var snapshot = _appData.LivePositions;
 
-        if (snapshot is null || ReferenceEquals(snapshot, _lastSnapshot))
+        if (ReferenceEquals(snapshot, _lastSnapshot))
         {
             return false;
         }

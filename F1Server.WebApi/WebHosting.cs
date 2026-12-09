@@ -290,6 +290,8 @@ public class WebHosting : IWebHosting
             builder.Services.AddSignalR();
             builder.Services.AddHybridCache(options =>
                                             {
+                                                // A larger value is not cached and logged as error on every request; one entry, the session list, is bounded by it
+                                                options.MaximumPayloadBytes = 16 * 1024 * 1024;
                                                 options.DefaultEntryOptions = new HybridCacheEntryOptions
                                                                               {
                                                                                   Expiration = TimeSpan.FromMinutes(5),

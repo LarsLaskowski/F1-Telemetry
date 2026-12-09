@@ -45,7 +45,7 @@ export class SignalrService
   {
     this.hubConnection = this.createConnection(baseUrl);
 
-    this.hubConnection.on('livepositionsupdated', (livePositions: LivePositionsApiData) =>
+    this.hubConnection.on('livepositionsupdated', (livePositions: LivePositionsApiData | null) =>
     {
       if (this.livePositionsSubscribers > 0)
       {

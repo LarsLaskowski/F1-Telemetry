@@ -15,9 +15,7 @@ public sealed class F1ServerApplicationData
     /// <summary>
     /// Change counter of the session list, accessed only through <see cref="Interlocked"/>
     /// </summary>
-#pragma warning disable CS0649, IDE0044, IDE0032 // Skeleton: removed with the implementation
     private long _sessionListVersion;
-#pragma warning restore CS0649, IDE0044, IDE0032 // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -105,22 +103,20 @@ public sealed class F1ServerApplicationData
     /// <summary>
     /// Announces a change of the session list by incrementing <see cref="SessionListVersion"/>
     /// </summary>
-#pragma warning disable RH2003 // Skeleton: removed with the implementation
     public void InvalidateSessionList()
     {
-        throw new NotImplementedException();
+        Interlocked.Increment(ref _sessionListVersion);
     }
-#pragma warning restore RH2003 // Skeleton: removed with the implementation
 
     /// <summary>
     /// Clears the live session id, the live session data and the live positions
     /// </summary>
-#pragma warning disable RH2003 // Skeleton: removed with the implementation
     public void ClearLiveSession()
     {
-        throw new NotImplementedException();
+        LiveSessionId = 0;
+        LiveSessionData = null;
+        LivePositions = null;
     }
-#pragma warning restore RH2003 // Skeleton: removed with the implementation
 
     #endregion // Methods
 }

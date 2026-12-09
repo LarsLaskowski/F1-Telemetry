@@ -53,9 +53,11 @@ public class LiveSessionDataController : ControllerBase
 
         _logger?.LogInformation("Requesing live session data...");
 
-        if (_appData?.LiveSessionData != null)
+        var currentLiveSessionData = _appData?.LiveSessionData;
+
+        if (currentLiveSessionData != null)
         {
-            liveSessionData = CreateLiveSessionDataViewData(_appData.LiveSessionData);
+            liveSessionData = CreateLiveSessionDataViewData(currentLiveSessionData);
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);
         }

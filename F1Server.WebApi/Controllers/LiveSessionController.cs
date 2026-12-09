@@ -64,9 +64,11 @@ public class LiveSessionController : ControllerBase
                                            _hub.Clients.All.SendAsync("IsLiveSession", isLiveSession, liveSessionId)
                                                            .ContinueWith(LogBroadcastFailure, TaskContinuationOptions.OnlyOnFaulted);
 
-                                           if (_appData?.LiveSessionData != null)
+                                           var liveSessionData = _appData?.LiveSessionData;
+
+                                           if (liveSessionData != null)
                                            {
-                                               _hub.Clients.All.SendAsync("LiveSessionDataUpdated", _appData.LiveSessionData)
+                                               _hub.Clients.All.SendAsync("LiveSessionDataUpdated", liveSessionData)
                                                                .ContinueWith(LogBroadcastFailure, TaskContinuationOptions.OnlyOnFaulted);
                                            }
                                        });

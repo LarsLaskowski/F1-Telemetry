@@ -145,6 +145,9 @@ the rates, the hub group and the client behavior are described in
 - **Why the processing thread never waits:** it only replaces the snapshot
   reference in `F1ServerApplicationData.LivePositions`; sending is the
   broadcaster's job, so a slow client never delays packet processing.
+- **Why a clear is sent as `null`:** a client keeps the last snapshot otherwise, so
+  the cleared snapshot is sent once as `null`
+  ([decision 0005](decisions/0005-cleared-live-positions-are-sent-as-null.md)).
 - **Why a subscription group:** ten updates per second with 20+ cars are wasted
   bandwidth for pages without the tracker.
 - **Map orientation:** the SVG uses the world X/Z coordinates unchanged.
@@ -226,8 +229,8 @@ the rates, the hub group and the client behavior are described in
 - **`HybridCache`** is registered (with a 5-minute default expiration) because it
   combines a local L1 cache with an optional distributed L2 cache behind the same
   API, so a distributed cache could be added later without changing call sites.
-  No code uses it yet; the session list caches through `IMemoryCache`
-  ([#725](https://github.com/LarsLaskowski/F1-Telemetry/issues/725)).
+  The session list uses it as one entry that carries the change counter it was
+  loaded under ([decision 0004](decisions/0004-session-list-cache-keyed-by-a-change-counter.md)).
 - **Controllers stay thin** by design: business logic lives in services/processors,
   controllers only translate HTTP requests into service calls.
 - **`LiveSessionHub`** (`/live`) is a broadcast channel, not an RPC endpoint: its

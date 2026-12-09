@@ -22,9 +22,7 @@ public class SessionService
     /// <summary>
     /// Application data whose session list version a removal of a session increments
     /// </summary>
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     private readonly F1ServerApplicationData _appData;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -414,16 +412,24 @@ public class SessionService
 
             if (session != null)
             {
-                var isSessionContentRemoved = await RemoveSessionContentAsync(dbFactory, session.Id).ConfigureAwait(false);
+                try
+                {
+                    var isSessionContentRemoved = await RemoveSessionContentAsync(dbFactory, session.Id).ConfigureAwait(false);
 
-                var isSessionRemoved = sessionRepository != null
-                                       && await sessionRepository.RemoveAsync(s => s.Id == session.Id)
-                                                                 .ConfigureAwait(false);
+                    var isSessionRemoved = sessionRepository != null
+                                           && await sessionRepository.RemoveAsync(s => s.Id == session.Id)
+                                                                     .ConfigureAwait(false);
 
-                // No data of a removed session may stay in the cache
-                FastestLapPerSessionCache.RemoveSession(session.Id);
+                    // No data of a removed session may stay in the cache
+                    FastestLapPerSessionCache.RemoveSession(session.Id);
 
-                isDeleted = isSessionRemoved && isSessionContentRemoved;
+                    isDeleted = isSessionRemoved && isSessionContentRemoved;
+                }
+                finally
+                {
+                    // Even a failing removal can have removed parts of the session
+                    _appData.InvalidateSessionList();
+                }
             }
         }
 

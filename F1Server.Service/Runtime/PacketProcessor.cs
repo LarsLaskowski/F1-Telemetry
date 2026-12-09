@@ -425,11 +425,24 @@ internal class PacketProcessor : IDisposable
 
             if (sessionIsFinished && Session != null)
             {
-                Session.FinishSession();
+                FinishSession();
             }
         }
 
         return isProcessed;
+    }
+
+    /// <summary>
+    /// Finishes the current session and announces the change to the session list when it is listed as finished
+    /// </summary>
+    private void FinishSession()
+    {
+        Session!.FinishSession();
+
+        if (Session.IsFinished)
+        {
+            _appData?.InvalidateSessionList();
+        }
     }
 
     /// <summary>
@@ -701,6 +714,8 @@ internal class PacketProcessor : IDisposable
                         // No data of a removed session may stay in the cache
                         FastestLapPerSessionCache.RemoveSession(Session.SessionDbId);
 
+                        _appData?.InvalidateSessionList();
+
                         Session = null;
                     }
                 }
@@ -712,9 +727,8 @@ internal class PacketProcessor : IDisposable
 
             if (_appData != null)
             {
-                _appData.LiveSessionId = 0;
+                _appData.ClearLiveSession();
                 _appData.IsLiveSession = false;
-                _appData.LivePositions = null;
             }
         }
     }
@@ -743,10 +757,9 @@ internal class PacketProcessor : IDisposable
 
             if (_appData != null)
             {
+                _appData.ClearLiveSession();
                 _appData.IsLiveSession = true;
-                _appData.LiveSessionId = 0;
                 _appData.IsActiveSession = true;
-                _appData.LivePositions = null;
             }
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);

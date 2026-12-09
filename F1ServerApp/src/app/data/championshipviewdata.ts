@@ -73,6 +73,16 @@ export class ChampionshipViewData
       let countTracks = tracks.length;
       let tracksLoaded = 0;
 
+      const trackDone = () =>
+      {
+        ++tracksLoaded;
+
+        if (tracksLoaded == countTracks)
+        {
+          resolve();
+        }
+      };
+
       tracks.forEach((track) =>
       {
         if (this.httpClient != null)
@@ -103,14 +113,14 @@ export class ChampionshipViewData
             {
               console.info("Track " + track.championshipTrackId + " loaded!");
 
-              ++tracksLoaded;
-
-              if (tracksLoaded == countTracks)
-              {
-                resolve();
-              }
+              trackDone();
             },
-            error: (err) => { console.error(err); }
+            error: (err) =>
+            {
+              console.error(err);
+
+              trackDone();
+            }
           });
         }
         else

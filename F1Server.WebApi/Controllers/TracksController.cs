@@ -78,6 +78,11 @@ public class TracksController : ControllerBase
 
         _logger?.TrackLoaded(trackData != null);
 
+        if (trackData is null)
+        {
+            return NotFound();
+        }
+
         return Ok(trackData);
     }
 
