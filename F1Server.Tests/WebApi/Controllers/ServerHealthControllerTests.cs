@@ -2,6 +2,7 @@ using System.Diagnostics;
 
 using F1Server.Core.Observability;
 using F1Server.Data;
+using F1Server.Tests.Data;
 using F1Server.Tests.Processors;
 using F1Server.WebApi.Controllers;
 
@@ -39,6 +40,50 @@ public class ServerHealthControllerTests
     private static ServerHealthController CreateController(F1ServerApplicationData appData)
     {
         return new ServerHealthController(appData, NullLogger<ServerHealthController>.Instance);
+    }
+
+    /// <summary>
+    /// Changes the application data so the given scenario makes the server unhealthy
+    /// </summary>
+    /// <param name="appData">Application data</param>
+    /// <param name="scenario">Name of the unhealthy scenario</param>
+    private static void ConfigureScenario(F1ServerApplicationData appData, string scenario)
+    {
+        switch (scenario)
+        {
+            case "NotReceiving":
+                {
+                    appData.IsReceiving = false;
+                }
+                break;
+
+            case "NoWriter":
+                {
+                    appData.TelemetryWriter = null;
+                }
+                break;
+
+            case "WriterNotReady":
+                {
+                    appData.TelemetryWriter = new RecordingTelemetryWriter
+                                              {
+                                                  IsReady = false
+                                              };
+                }
+                break;
+
+            case "MetricsNotInitialized":
+                {
+                    appData.IsMetricsConfigured = true;
+                }
+                break;
+
+            default:
+                {
+                    appData.IsTracingConfigured = true;
+                }
+                break;
+        }
     }
 
     #endregion // Static methods
@@ -184,6 +229,87 @@ public class ServerHealthControllerTests
         var result = CreateController(appData).Get();
 
         Assert.IsInstanceOfType<OkResult>(result, "Configured tracing with an attached listener should report a healthy server!");
+    }
+
+    /// <summary>
+    /// Verifies that each unhealthy state writes its own log record
+    /// </summary>
+    /// <param name="scenario">Name of the unhealthy scenario</param>
+    /// <param name="expectedEvent">Name of the expected log event</param>
+    [TestMethod]
+    [DataRow("NotReceiving", "ServerNotReceiving")]
+    [DataRow("NoWriter", "TelemetryWriterNotAvailable")]
+    [DataRow("WriterNotReady", "TelemetryWriterNotReady")]
+    [DataRow("MetricsNotInitialized", "MetricsNotInitialized")]
+    [DataRow("NoListeners", "NoActivitySourceListeners")]
+    public void ServerHealthControllerGetUnhealthyStateWritesLogRecord(string scenario, string expectedEvent)
+    {
+        var appData = CreateReceivingAppData();
+        var logger = new TypedRecordingLogger<ServerHealthController>();
+
+        ConfigureScenario(appData, scenario);
+
+        var result = new ServerHealthController(appData, logger).Get();
+
+        Assert.IsInstanceOfType<BadRequestResult>(result, "An unhealthy state should report an unhealthy server!");
+        Assert.Contains(expectedEvent, logger.EventNames, "The unhealthy state should be logged!");
+    }
+
+    /// <summary>
+    /// Verifies that the health check works without a logger
+    /// </summary>
+    /// <param name="scenario">Name of the unhealthy scenario</param>
+    [TestMethod]
+    [DataRow("NotReceiving")]
+    [DataRow("NoWriter")]
+    [DataRow("WriterNotReady")]
+    [DataRow("MetricsNotInitialized")]
+    [DataRow("NoListeners")]
+    public void ServerHealthControllerGetWithoutLoggerReturnsBadRequest(string scenario)
+    {
+        var appData = CreateReceivingAppData();
+
+        ConfigureScenario(appData, scenario);
+
+        var result = new ServerHealthController(appData, null!).Get();
+
+        Assert.IsInstanceOfType<BadRequestResult>(result, "An unhealthy state without a logger should report an unhealthy server!");
+    }
+
+    /// <summary>
+    /// Verifies that a missing logger factory with configured logging is logged
+    /// </summary>
+    [TestMethod]
+    public void ServerHealthControllerGetConfiguredLoggingWithoutLoggerFactoryWritesLogRecord()
+    {
+        var appData = CreateReceivingAppData();
+        var logger = new TypedRecordingLogger<ServerHealthController>();
+
+        appData.IsLoggingConfigured = true;
+
+        var result = new ServerHealthController(appData, logger).Get();
+
+        Assert.IsInstanceOfType<BadRequestResult>(result, "Configured logging without a logger factory should report an unhealthy server!");
+        Assert.Contains("NoLoggerFactory", logger.EventNames, "The missing logger factory should be logged!");
+    }
+
+    /// <summary>
+    /// Verifies that a configured telemetry writer that is ready reports a healthy server
+    /// </summary>
+    [TestMethod]
+    public void ServerHealthControllerGetConfiguredReadyTelemetryWriterReturnsOk()
+    {
+        var appData = CreateReceivingAppData();
+
+        appData.TelemetryWriter = new RecordingTelemetryWriter
+                                  {
+                                      IsConfigured = true,
+                                      IsReady = true
+                                  };
+
+        var result = CreateController(appData).Get();
+
+        Assert.IsInstanceOfType<OkResult>(result, "A configured and ready telemetry writer should report a healthy server!");
     }
 
     #endregion // Methods
