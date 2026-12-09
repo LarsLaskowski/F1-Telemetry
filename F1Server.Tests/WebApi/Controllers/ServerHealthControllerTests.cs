@@ -49,11 +49,52 @@ public class ServerHealthControllerTests
     /// Verifies that a receiving server without configured observability features reports a healthy server
     /// </summary>
     [TestMethod]
+    [TestCategory("AC3")]
     public void ServerHealthControllerGetReceivingServerReturnsOk()
     {
         var result = CreateController(CreateReceivingAppData()).Get();
 
         Assert.IsInstanceOfType<OkResult>(result, "A receiving server with a ready telemetry writer should report a healthy server!");
+    }
+
+    /// <summary>
+    /// Verifies that a telemetry writer that is not configured does not make the server unhealthy
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void ServerHealthControllerGetUnconfiguredTelemetryWriterReturnsOk()
+    {
+        var appData = CreateReceivingAppData();
+
+        appData.TelemetryWriter = new RecordingTelemetryWriter
+                                  {
+                                      IsConfigured = false,
+                                      IsReady = false
+                                  };
+
+        var result = CreateController(appData).Get();
+
+        Assert.IsInstanceOfType<OkResult>(result, "A telemetry writer that is not configured should report a healthy server!");
+    }
+
+    /// <summary>
+    /// Verifies that a configured telemetry writer that is not ready reports an unhealthy server
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void ServerHealthControllerGetConfiguredTelemetryWriterNotReadyReturnsBadRequest()
+    {
+        var appData = CreateReceivingAppData();
+
+        appData.TelemetryWriter = new RecordingTelemetryWriter
+                                  {
+                                      IsConfigured = true,
+                                      IsReady = false
+                                  };
+
+        var result = CreateController(appData).Get();
+
+        Assert.IsInstanceOfType<BadRequestResult>(result, "A configured telemetry writer that is not ready should report an unhealthy server!");
     }
 
     /// <summary>
@@ -75,6 +116,7 @@ public class ServerHealthControllerTests
     /// Verifies that a missing telemetry writer reports an unhealthy server
     /// </summary>
     [TestMethod]
+    [TestCategory("AC4")]
     public void ServerHealthControllerGetWithoutTelemetryWriterReturnsBadRequest()
     {
         var appData = CreateReceivingAppData();
