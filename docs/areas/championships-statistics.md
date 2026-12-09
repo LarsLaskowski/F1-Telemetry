@@ -91,8 +91,8 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
   | `packetsReceivedTotal` | packets received over UDP and from the replay port since the start |
   | `packetsReceivedCurrentSession`, `packetsReceivedLastSession` | packets received for the current and the last session |
   | `packetsInQueue`, `packetsInProcessorQueue` | packets waiting to be processed, at the time of the last update |
-  | `totalPacketsProcessed`, `totalPacketProcessingTime`, `averagePacketProcessingTime` | processed packets and their processing time |
-  | `totalPacketsLogged`, `totalPacketLogTime`, `averagePacketLogTime` | packets written by the raw packet logging and the time it took |
+  | `totalPacketsProcessed`, `totalPacketProcessingTime`, `averagePacketProcessingTime` | processed packets, processing time |
+  | `totalPacketsLogged`, `totalPacketLogTime`, `averagePacketLogTime` | packets written by raw packet logging, its time |
   | `currentSessionMetrics`, `lastSessionMetrics` | counters per packet type of the current and the last session |
 
 - The per-session counters have one object per packet type — `motion`, `session`, `lapData`, `event`,
@@ -132,7 +132,8 @@ None recorded yet.
 - The sessions themselves, their final classification and how a session's type is reported:
   [Sessions](sessions.md).
 - The track list and `GET api/Tracks/Track/{id}`: [Track shapes](track-shapes.md).
-- How packets are received, which are accepted and when a new session starts: [Telemetry ingestion](telemetry-ingestion.md).
+- How packets are received, which are accepted and when a new session starts:
+  [Telemetry ingestion](telemetry-ingestion.md).
 - The OpenTelemetry metrics of the packet pipeline: [Observability](observability.md).
 - The pages that show championships and statistics: [Web app](web-app.md).
 - Routing, caching and the absence of authentication for all endpoints: [Web API](web-api.md).
