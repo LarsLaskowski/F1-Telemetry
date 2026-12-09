@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using F1Server.Core.Exceptions;
 using F1Server.Core.Interfaces;
 using F1Server.Data;
@@ -15,6 +17,8 @@ using Microsoft.Extensions.Logging;
 using MySqlConnector;
 
 using Npgsql;
+
+[assembly: InternalsVisibleToAttribute("F1Server.Tests")]
 
 namespace F1Server.Db.Entity;
 
@@ -134,6 +138,21 @@ public sealed class F1ServerDbContext : DbContext
 
         return optionsBuilder.Options;
     }
+
+    // Skeleton: removed with the implementation
+#pragma warning disable RH2003
+
+    /// <summary>
+    /// Splits a configured server address into host and port
+    /// </summary>
+    /// <param name="server">Configured server address, optionally with a port as <c>host:port</c></param>
+    /// <param name="defaultPort">Port used when the address carries none or a non-numeric one</param>
+    /// <returns>The host and the port</returns>
+    internal static (string Host, uint Port) SplitServerAddress(string server, uint defaultPort)
+    {
+        throw new NotImplementedException();
+    }
+#pragma warning restore RH2003
 
     #endregion // Static methods
 
