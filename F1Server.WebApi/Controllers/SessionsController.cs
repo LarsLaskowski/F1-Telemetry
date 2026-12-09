@@ -121,7 +121,7 @@ public class SessionsController : ControllerBase
 
         _logger?.CountingSessions();
 
-        var numSessions = await _sessionService.GetSessionsCountAsync().ConfigureAwait(false);
+        var numSessions = await SessionService.GetSessionsCountAsync().ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -146,7 +146,7 @@ public class SessionsController : ControllerBase
 
         try
         {
-            lastFinishedSession = await _sessionService.GetLastFinishedSessionAsync().ConfigureAwait(false);
+            lastFinishedSession = await SessionService.GetLastFinishedSessionAsync().ConfigureAwait(false);
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);
         }
@@ -183,7 +183,7 @@ public class SessionsController : ControllerBase
             return NotFound();
         }
 
-        var session = await _sessionService.GetSessionAsync(id.Value).ConfigureAwait(false);
+        var session = await SessionService.GetSessionAsync(id.Value).ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -209,7 +209,7 @@ public class SessionsController : ControllerBase
 
         try
         {
-            sessions = await _sessionService.GetSessionsOfTrackAsync(trackId).ConfigureAwait(false);
+            sessions = await SessionService.GetSessionsOfTrackAsync(trackId).ConfigureAwait(false);
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);
         }
@@ -239,7 +239,7 @@ public class SessionsController : ControllerBase
 
         _logger?.LoadingFastestLapOfSession(sessionId);
 
-        var fastestLapData = await _sessionService.GetFastestLapOfSessionAsync(sessionId).ConfigureAwait(false);
+        var fastestLapData = await SessionService.GetFastestLapOfSessionAsync(sessionId).ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -259,7 +259,7 @@ public class SessionsController : ControllerBase
 
         _logger?.LoadingFastestLapOfSession(sessionId);
 
-        var fastestLapsList = await _sessionService.GetFastestLapsOfSessionAsync(sessionId).ConfigureAwait(false);
+        var fastestLapsList = await SessionService.GetFastestLapsOfSessionAsync(sessionId).ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -283,7 +283,7 @@ public class SessionsController : ControllerBase
 
         try
         {
-            sessionTimeTable = await _sessionService.GetSessionTimeTableAsync(sessionId).ConfigureAwait(false);
+            sessionTimeTable = await SessionService.GetSessionTimeTableAsync(sessionId).ConfigureAwait(false);
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);
         }

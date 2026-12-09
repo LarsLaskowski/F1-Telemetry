@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
@@ -63,7 +65,7 @@ public class TracksControllerTests
         Assert.AreEqual(ControllerTestData.TrackNumber, testTrack.TrackNumber, "The track number should be returned!");
         Assert.IsTrue(testTrack.HasSession, "A track with sessions should be marked as used!");
         Assert.IsGreaterThan(0, testTrack.Sessions, "The sessions of the track should be counted!");
-        Assert.AreEqual(TimeSpan.FromMilliseconds(ControllerTestData.ReferenceLapTime).ToString(@"mm\:ss\.fff"),
+        Assert.AreEqual(TimeSpan.FromMilliseconds(ControllerTestData.ReferenceLapTime).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture),
                         testTrack.ReferenceLapTime,
                         "The formatted reference lap time of the track should be returned!");
     }
