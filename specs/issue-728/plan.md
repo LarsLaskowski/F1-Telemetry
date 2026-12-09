@@ -201,3 +201,31 @@ Proposed issues for the orchestrator:
   inserts fail.
 - **A session assigned to a championship cannot be deleted** — `ChampionshipTracks` references sessions with
   `NoAction`; `DeleteSessionAsync` then returns `false` on a relational database, undocumented.
+
+## Challenge notes
+
+Devil's Advocate, mode `plan`, issue #728. I checked `/home/user/F1-Telemetry/specs/issue-728/plan.md` against the issue, the code and decision records 0009 and 0010. The plan holds up.
+
+**What I checked and found correct:**
+- **Root causes.** All five match the code:
+  - The removal deletes only the session row (`F1Server.Service/Runtime/PacketProcessor.cs:713`).
+  - The foreign keys are `Restrict` (`F1Server.Db/Entity/F1ServerDbContext.cs:524-550`).
+  - The raw SQL uses unquoted names (`F1Server.Db/Entity/Repositories/CarTelemetryRepository.cs:40-41`), and the PostgreSQL migration creates `IsInvalidLapTime` as a quoted `int` column (`Update6.cs:22`).
+  - The Final Classification processor runs before `FinishSession()` (`PacketProcessor.cs:479-487`) and needs `IsFinished` (`FinalClassificationProcessor.cs:142`).
+  - Hold-back ends only on a Final Classification packet (`PacketProcessor.cs:200-203`).
+  - On an unknown track, `TrackId` stays 0 (`SessionProcessor.cs:67-77`).
+- **Sibling paths.** `CarTelemetryRepository.RemoveBySessionId` is the only raw SQL outside the migrations (searched for `ExecuteSqlRaw`, `FromSqlRaw` and SQL string literals). Both of its callers (`FinalClassificationProcessor.cs:78`, `SessionProcessor.cs:482`) are covered. The user's delete (`SessionService.RemoveLapDataAsync`) uses `RemoveRangeAsync`, not the raw SQL.
+- **AC1 removal order.** Telemetry, laps, final classifications, participants, session attributes, then the session. This covers every table that references these rows: `LapEntity` has a `SessionId` column but no foreign key to the session. `ChampionshipTracks` is correctly left as a follow-up.
+- **AC1 test input.** The unmodified `F1-2025-Participants.packet` has team ids `8,8,1,1,…` and no 41, so the first packet stores participants and the team-41 copy then marks the session invalid (`ParticipantsProcessor.cs:61-79`).
+- **AC4(b) and AC5 ordering.** Draining the held packets before the session-id bookkeeping keeps `_isNewSession` false, so `PreProcessEvents` does not set `Session = null` partway through the drain (`PacketProcessor.cs:558-571`). Clearing `_waitingForFirstSessionPacket` and `_isNewSession` in AC5 means the warning is logged once per session code.
+- **Plumbing.** Log `EventId` 12 is free (1–11 are used in `PacketProcessorLog.cs`). `F1Server.Db` already has `InternalsVisibleTo("F1Server.Tests")` (`F1ServerDbContext.cs:21`), so the `internal static` statement builder is testable. `/usr/lib/postgresql/16` exists for the manual check.
+- **Existing test.** `PacketProcessorSessionChangeTests.PacketProcessorProcessPacketFinishedSessionInvalidatesSessionList` processes no Participants packet, so the processor still stores nothing there and the "+1 version" assertion still holds.
+- **One alternative weighed.** `RemoveWhere` already does an `ExecuteDelete` on relational providers (`RepositoryBase{TQueryable,TEntity}.cs:639-641`), so it would be a simpler AC2 fix. The plan rejects it with a reason; delimiting the identifiers is also sound, so I raise no objection.
+
+**Objections (all minor):**
+
+1. **minor: the AC4(b) test would pass on a build that throws the held packets away.** `QueuedPackets == 0` plus "the new session is recorded" also holds for option 2, which decision record 0010 rejects. Instruction for the Tester: in `PacketProcessorProcessPacketNewSessionAfterSessionEndReleasesHeldBackPackets`, also assert that at least one held packet was evaluated against the finished session, through something visible in the database. For example, a held Session History packet changes the stored laps of the finished session's participants; this needs a Participants packet processed earlier. `Session` itself cannot be used because it is reset when the new session starts (`PacketProcessor.cs:569`). I have not checked a fixture for this, so it is stated as intent and not as an exact count.
+
+2. **minor: the plan does not give AC3's test inputs.** `FinalClassificationProcessor.Process` also requires `sessionRuntimeData.HasParticipants` (`FinalClassificationProcessor.cs:143`). The existing session-end test sends no Participants packet, so a copy of it would store no rows even after the fix. Instruction for the Tester: in `PacketProcessorProcessPacketFinalClassificationEndingSessionStoresClassification`, process the unmodified `F1-2025-Participants.packet` after the session packets and before `F1-2025-FinalClassification.packet`. Then assert that classification rows exist for the session, with no exact count.
+
+3. **minor: the AC2 tests should not create the providers' SQL helpers directly.** `SqlServerSqlGenerationHelper`, `NpgsqlSqlGenerationHelper` and the MySQL provider's helper are all in `*.Storage.Internal` namespaces. Using them directly raises EF1001, and with `TreatWarningsAsErrors` that breaks the test build. Instruction for the Tester: get each `ISqlGenerationHelper` through `GetService<ISqlGenerationHelper>()` on a plain `DbContext` set up with `UseSqlServer`, `UseNpgsql` or `UseMySql` and a dummy connection string, which opens no connection. For MySQL, pass a fixed server version (for example `new MySqlServerVersion(new Version(8, 0))`), never `ServerVersion.AutoDetect`, which connects to a server.
