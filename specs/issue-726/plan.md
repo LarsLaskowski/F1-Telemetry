@@ -48,9 +48,9 @@ Security areas touched: Parsing of external input (`F1Server.Service/TelemetryCl
 | AC2 | `PacketHeaderIsSupportedGameVersionMatchesHeaderSizes` (DataRows 0, 2018, 2019, 2026, 2027) | `F1Server.Tests/PacketHeaderTests.cs` |
 | AC2 | `PacketProcessorProcessPacketUnsupportedGameVersionRegistersNoGame` (DataRows 2018, 2027); `PacketProcessorProcessPacketUnsupportedGameVersionKeepsRecordedSession` (Car Damage header of 2027, other session id, between two packets of a started 2025 session) | `F1Server.Tests/Runtime/PacketProcessorGameVersionTests.cs` |
 | AC2 | `TelemetryClientEnqueueReplayPacketUnsupportedGameVersionKeepsStatisticsSession` | `F1Server.Tests/TelemetryClientTests.cs` |
-| AC3 | `TelemetryClientPacketLoggingEverySessionWritesOneSessionStartLine` (sessions A, B: each protocol file holds exactly one start line, before every `# Number:` line); `TelemetryClientPacketLoggingProtocolInMissingDirectoryWritesLines` (protocol name in a folder the packet path never creates) | `F1Server.Tests/TelemetryClientLoggingTests.cs` |
+| AC3 | `TelemetryClientPacketLoggingEverySessionWritesOneSessionStartLine` (sessions A then B, strictly one after the other: each protocol file holds exactly one start line, before every `# Number:` line); `TelemetryClientPacketLoggingProtocolInMissingDirectoryWritesLines` (protocol name in a folder the packet path never creates) | `F1Server.Tests/TelemetryClientLoggingTests.cs` |
 | AC4 | `TelemetryClientPacketLoggingPacketTypeTokenWritesPacketIntoTypeDirectory` (adapted: row `car-telemetry-2`, plus an unknown id row → `not-specified`) | `F1Server.Tests/TelemetryClientLoggingTests.cs` |
-| AC5 | `TelemetryClientEnqueueReceivedPacketWithoutSessionIdInheritsLastSessionId` (asserted synchronously after the call); `TelemetryClientPacketLoggingPacketWithoutSessionIdWritesIntoLastSession` | `F1Server.Tests/TelemetryClientLoggingTests.cs` |
+| AC5 | `TelemetryClientEnqueueReceivedPacketWithoutSessionIdInheritsLastSessionId` (asserted synchronously after the call); `TelemetryClientEnqueueReceivedPacketWithoutHeaderReachesProcessing` (a packet shorter than a header passes without exception and is processed); `TelemetryClientPacketLoggingPacketWithoutSessionIdWritesIntoLastSession` | `F1Server.Tests/TelemetryClientLoggingTests.cs` |
 | AC5 | `ReceivedPacketDataInheritSessionIdSetsSessionIdAndFlag`; `ReceivedPacketDataSetRawDataResetsInheritedSessionId` | `F1Server.Tests/ReceivedPacketDataTests.cs` |
 | AC6 | `ProcessorFactoryGetProcessorTimeTrialPacketReturnsNull` | `F1Server.Tests/Processors/ProcessorFactoryTests.cs` |
 
@@ -64,7 +64,7 @@ Security areas touched: Parsing of external input (`F1Server.Service/TelemetryCl
 
 **AC4.** `PacketTypes.CarTelemetry2 => "car-telemetry-2"` in `ReplaceFilePathTokens`.
 
-**AC5.** New `internal void EnqueueReceivedPacket(ReceivedPacketData packetData)`, used by `ReceiveCallback` and `EnqueueReplayPacket` instead of their `EnqueueLoggingPacket` + `_packetChannel.Writer.TryWrite` pairs. Under a new `Lock _enqueueLock` it resolves the id (supported header: id `0` → `PacketWithoutSessionId` logged, and `InheritSessionId(_lastReceivedSessionId)` when that is non-zero; id non-zero → `_lastReceivedSessionId` updated), then writes to the logging channel and the processing channel, so both see one order even with two producers. The lock holds no I/O; counters and metrics stay outside it. `ProcessSinglePacket` loses the fix-up and its `ref ulong lastSessionId` (and `ProcessCurrentPackets` its local); it marks the span `Error` "Packet without session id" when the id is `0` or `IsSessionIdInherited`. `ReceivedPacketData.InheritSessionId` sets the header id and the flag; `SetRawData` resets the flag.
+**AC5.** New `internal void EnqueueReceivedPacket(ReceivedPacketData packetData)`, used by `ReceiveCallback` and `EnqueueReplayPacket` instead of their `EnqueueLoggingPacket` + `_packetChannel.Writer.TryWrite` pairs. Under a new `Lock _enqueueLock` it resolves the id — a `null` header skips the resolution and is still enqueued in both channels; a supported header with id `0` gets `InheritSessionId(_lastReceivedSessionId)` when that is non-zero; a supported header with a non-zero id updates `_lastReceivedSessionId`; an unsupported header neither inherits nor updates — then writes to the logging channel and the processing channel, so both see one order even with two producers. The lock holds no I/O: `PacketWithoutSessionId` is logged after the lock is released, for every header with `UniqueSessionId == 0` whatever its version, so the warning and the error span below always go together; counters and metrics stay outside the lock. `ProcessSinglePacket` loses the fix-up and its `ref ulong lastSessionId` (and `ProcessCurrentPackets` its local); it marks the span `Error` "Packet without session id" when the id is `0` or `IsSessionIdInherited`. `ReceivedPacketData.InheritSessionId` sets the header id and the flag; `SetRawData` resets the flag.
 
 **AC6.** Delete `F1Server.Service/Processors/TimeTrialProcessor.cs` and its case in `ProcessorFactory.GetProcessor`. `PacketToTimeTrialData`, the data classes and the packet metrics stay. `LapDataProcessor`'s time trial lap rule stays (pure, tested; not reached while time trials are unrecorded).
 
@@ -115,7 +115,7 @@ Files no unit test can cover: none (`StartApplication`'s call is startup glue, b
 
 ## Areas
 
-- `docs/areas/telemetry-ingestion.md (+170 words)`: *Supported game versions and packets* — packets of another packet format take no part in session change detection and register no game version; Time Trial packets read but not evaluated. *Session change detection* — "previous packet of a supported game version"; id 0 without predecessor. *Raw packet logging* — the four console outcomes of AC1, type folder `car-telemetry-2` and `not-specified` for other ids, a `Session starts` line before the first line of every session change, unsupported versions logged under their version folder without session lines, id-0 packets before any session not logged. *Limits and errors* — a protocol line that cannot be written is logged as an error. *Related decisions* — 0006, 0007, 0008.
+- `docs/areas/telemetry-ingestion.md (+170 words)`: *Supported game versions and packets* — packets of another packet format take no part in session change detection and register no game version; Time Trial packets read but not evaluated. *Session change detection* — "previous packet of a supported game version"; id 0 without predecessor. *Raw packet logging* — the four console outcomes of AC1, type folder `car-telemetry-2` and `not-specified` for other ids, a `Session starts` line whenever the logged (version, session id) differs from the previous logged packet's — so interleaved sessions get one start line per switch back —, unsupported versions logged under their version folder without session lines, id-0 packets before any session not logged. *Limits and errors* — a protocol line that cannot be written is logged as an error. *Related decisions* — 0006, 0007, 0008.
 - `docs/areas/sessions.md (+5 words)`: game version entry only for a supported game version (2019–2026).
 - `docs/areas/championships-statistics.md (+6 words)`: a statistics session changes only on a packet of a supported game version.
 
@@ -148,61 +148,15 @@ Proposed issues for the orchestrator:
 - **"Session summary in the packet protocol can precede the last packet lines of its session"** — body: `WriteLastSessionStatistics` runs on the processing side when the statistics see a new session, while the logging worker may still be writing packets of the previous session, so the summary and `Session finished` line can appear before them. Write it from the logging worker or after the logging queue drained.
 - **"`--test` mode does not resolve packets with session id 0"** — body: `TelemetryClient.ReceiveDataFromFile` bypasses the id resolution (fact 14), so recorded id-0 packets are evaluated as session 0 instead of the previous session, unlike live packets.
 
-## Challenge notes
+## Challenge
 
-Devil's Advocate, plan mode, issue #726 (`/home/user/F1-Telemetry/specs/issue-726/plan.md`)
+Minor objections of the Devil's Advocate, all accepted:
 
-I checked every claim the plan relies on against the code and none of them is wrong:
-- **Logging setup:** `F1Server/Program.cs:362-395` has the placeholder path outside the container. In the container it prints "Activating" and sets `_useLogging` before checking the directory.
-- **Session id 0:** the fix-up and the 0-skip in the logging worker are at `F1Server.Service/TelemetryClient.cs:767-776` and `:873`. Both channels get the same header object (`ReceiveCallback` and `EnqueueReplayPacket`).
-- **Session starts line:** it is written only when `LastSessionId == 0` (`TelemetryClient.cs:727-734` together with `F1Server.Data/TelemetryStatistics.cs:133-157`). It opens the file with `FileMode.Append` and creates no directory (`:1105-1118`).
-- **Car Telemetry 2:** there is no case in `ReplaceFilePathTokens`. An unknown packet id can be produced, because `ReceivedPacketData.ParseHeaderFields` casts `byte + 1` to `PacketTypes`.
-- **Supported versions:** `HeaderSize` is non-zero exactly for 2019–2026 (`PacketHeader.cs:26-37`). `CheckGameVersion` adds a row for any version (`PacketProcessor.cs:635-696`).
-- **Time trials:** they are never recordable (`PacketToSessionData.cs:420`). `CheckNewSession` creates a `Session` only for a recordable session, and the processor runs only when there is a `Session` (`PacketProcessor.cs:475`, `:741-747`). So `TimeTrialProcessor` cannot be reached at runtime. The only references to it are the factory case and the tests the plan lists.
-- **Container directory:** the Dockerfile declares `VOLUME ["/var/f1-telemetry"]` (`Dockerfile:69`), so the directory exists in the container and the plan's AC1 behavior is right for the target host.
-- **Desktop tools:** none of them depends on the type-folder names (`F1ReplayClient`, `F1SessionFolderRename`, `F1PacketTester`).
+1. Which id-0 packets get the warning — accepted: *Approach* AC5 now logs `PacketWithoutSessionId` for every header with id `0`, whatever its version, matching AC5 and the error span; inheriting and updating the last id stay limited to supported versions.
+2. Packets without a header, and the lock — accepted: *Approach* AC5 skips the resolution for a `null` header and still enqueues it in both channels, and logs `PacketWithoutSessionId` after releasing `_enqueueLock`; AC5 gains `TelemetryClientEnqueueReceivedPacketWithoutHeaderReachesProcessing`.
+3. Interleaved sessions in AC3 — accepted: the *Areas* entry for `telemetry-ingestion.md` now states the rule as one start line per change of the logged (version, session id), and the AC3 test keeps A and B strictly sequential.
 
-The scope, the tier (standard) and the options chosen hold up. Three minor objections, each written as an instruction for the plan's *Challenge notes*:
+## Security review
 
-1. **minor — which id-0 packets get the warning.** AC5 says `PacketWithoutSessionId` is logged "for every id-0 packet". *Approach* AC5 logs it only inside the "supported header" branch, but `ProcessSinglePacket` marks the span `Error` for any packet with id 0. Instruction for the Dev: log `PacketWithoutSessionId` for every packet whose header has `UniqueSessionId == 0`, whatever its version, so the warning and the error span always go together. Inherit an id only for a supported version, and update `_lastReceivedSessionId` only from one. Why this is minor: the plan contradicts itself, and the Dev can settle it without changing the plan.
-
-2. **minor — packets without a header, and the lock.**
-   - Packets shorter than a header have `PacketHeader == null` (`ReceivedPacketData.AnalyzePacketHeader`), and both channels accept them today.
-   - Instruction for the Dev: in `EnqueueReceivedPacket`, skip the id resolution for a null header and still enqueue the packet in both channels.
-   - Call `Logger.PacketWithoutSessionId` after releasing `_enqueueLock`. The plan says the lock holds no I/O, and a logger sink is I/O.
-   - Instruction for the Tester: add one case where a header-less packet goes through `EnqueueReceivedPacket` without an exception and still reaches processing.
-   - Why this is minor: an edge case of the chosen design, not a different design.
-
-3. **minor — interleaved sessions in AC3.** With the start-line rule in AC3, a session's file can get more than one start line. A supported packet of another session arriving inside session A (A, B, A) writes a second `Session starts` line into A's protocol. The order is still deterministic, but the area document's wording "before the first line of every session change" could be read as one start line per session. Instruction for the Dev: say in `docs/areas/telemetry-ingestion.md` that a start line is written whenever the logged (version, session id) differs from the previous logged packet's, so interleaved sessions each get one start line per switch back. Instruction for the Tester: the AC3 test keeps sessions A and B strictly one after the other, so "exactly one start line per file" holds for its fixture. Why this is minor: documentation precision; the behavior matches AC3 as written.
-
-## Security notes
-
-I approve the plan. Its tier (`standard`) is right. I have one non-blocking finding: the plan touches the "Logging of external data" security area without listing it.
-
-Mode: plan. Work folder: `/home/user/F1-Telemetry/specs/issue-726`. I read `plan.md`, decision records 0006 to 0008, `.squad/project.md` (*Security areas*), the security row of *Tiers* in `.squad/routing.md`, `SECURITY.md`, and the code the plan cites: `F1Server.Service/TelemetryClient.cs`, `F1Server/Program.cs`, `F1Server.Core/Data/ReceivedPacketData.cs`, `F1Server.Core/Packets/Data/PacketHeader.cs` and `F1Server.Service/Runtime/PacketProcessor.cs`.
-
-### Tier check
-`standard` fits. No security control is created, changed or removed:
-- **AC2:** the `IsSupportedGameVersion` check keeps packets of unknown versions from being evaluated. That is input handling (the routing table's "a parser's validation"), not a guard on what an attacker may reach.
-- **AC1:** the logging root stays the constant `/var/f1-telemetry`. Outside the container the old placeholder path (`Program.cs:394`, a relative directory named `---path to directory---\...` under the working directory) is dropped, so no write path is configurable or added. That shrinks the write surface and does not change a confinement.
-- **AC5 and AC6:** the session-id inheritance and the removal of `TimeTrialProcessor` touch no control. AC6 removes code that was never reached.
-
-### Security areas
-- **Parsing of external input:** I checked every way a packet reaches the code AC2 guards:
-  - UDP goes through `ReceiveCallback`, and replay TCP goes through `EnqueueReplayPacket`. Both end in the new `EnqueueReceivedPacket`.
-  - `--test` mode (`ReceiveDataFromFile`, `TelemetryClient.cs:281`) calls `PacketProcessor.ProcessPacket` directly. The guard sits inside `ProcessPacket`, so this path is covered too.
-  - The only caller of `CheckGameVersion` is `PacketProcessor.cs:183`, and the only caller of `CheckChangeSession` is `TelemetryClient.cs:800`. Both are behind the guard.
-  - The version is a little-endian `ushort` that `ParseHeaderFields` reads directly. There is no case, encoding or alternate form that could slip past `HeaderSize > 0`.
-  - A packet whose header fails to parse (`PacketHeader` is `null`) must still be enqueued by `EnqueueReceivedPacket`. The existing test `TelemetryClientTests.cs:354-365`, which replays a 4-byte packet and asserts `PacketsInQueue == 1`, already pins this. A null dereference there would also end the replay accept loop, because `ReceiveReplayPackets` only catches `IOException` and `SocketException`. The Dev should therefore keep the null-conditional check.
-- **File writes:**
-  - Paths are built only from the constant root plus decimal-formatted `ushort` and `ulong` values (`ReplaceFilePathTokens`, `TelemetryClient.cs:503-515`) and a fixed folder name per packet type (the new `car-telemetry-2` is a literal). No traversal is possible.
-  - `OpenProtocolWriter` creates only the parent directory of such a path.
-  - The new start-line writes run in the logging worker's existing try/catch (`TelemetryClient.cs:887-905`). `WriteLastSessionStatistics` now catches its own I/O errors, which removes the unobserved-task failure.
-  - Anyone on the network can still create one folder per session id and per version, because unsupported versions are still logged raw. That predates this plan, logging is opt-in and container-only, and the plan adds nothing to it. It is not a finding here.
-- **Locking in AC5:** `_enqueueLock` adds no blocking I/O to the receive path. The one log call under it (`PacketWithoutSessionId`) went off at the same rate before, once per packet with session id 0, so it gives an attacker no amplification.
-- **Measurements:** I ran none. No security claim in the plan rests on measured or library behavior beyond documented BCL semantics (`Directory.CreateDirectory`, decimal formatting of unsigned integers).
-- **Resource bounds:** the plan claims none ("No limits"), which matches the change.
-
-### Findings
-
-[NON-BLOCKING] `specs/issue-726/plan.md`, line *Security areas touched*: the change touches "Logging of external data" (`.squad/project.md:40`) without listing it. The `PacketWithoutSessionId` warning moves from `ProcessSinglePacket` (`TelemetryClient.cs:795`) into `EnqueueReceivedPacket`, on the receive thread. It logs the packet type and session id taken from the packet. `WriteLastSessionStatistics` gets a new `ErrorWritingPacketToFile` call that logs an exception whose message contains a path built from packet values. The logged values are bounded (an enum and numbers), so I see no injection risk, but the record should name the area so the Reviewer checks the moved and added log calls with its *Logger arguments* check. Smallest fix: append to the line, verbatim, `; Logging of external data (`PacketWithoutSessionId` moved to `TelemetryClient.EnqueueReceivedPacket`, `ErrorWritingPacketToFile` added to `WriteLastSessionStatistics`)`. Recommendation: fix now
+- [NON-BLOCKING] "Logging of external data" not listed — resolved: the *Security areas touched* line names it with the moved `PacketWithoutSessionId` call and the added `ErrorWritingPacketToFile` call (the text Security supplied, checked against the header). The Reviewer applies the *Logger arguments* check to both calls.
+- The null-header path Security describes (`TelemetryClientTests.cs:354-365`, the replay accept loop) is held by Challenge item 2: `EnqueueReceivedPacket` uses the null-conditional check and enqueues such packets unchanged.
