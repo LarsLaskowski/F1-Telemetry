@@ -16,7 +16,7 @@ namespace F1Server.Observability;
 /// <summary>
 /// Represents the configuration settings for writing metrics, traces and logs
 /// </summary>
-public sealed partial class ObservabilityConfiguration : IDisposable
+public sealed class ObservabilityConfiguration : IDisposable
 {
     #region Fields
 
