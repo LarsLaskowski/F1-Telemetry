@@ -85,7 +85,6 @@ list), not the game's track number; `gameVersionId` is the database id of a game
 - `GET api/Tracks/Track/{trackId}/Shape` and `GET api/Tracks/Track/{trackId}/Shape/{gameVersionId}` answer
   `404 Not Found` when no shape exists for the track (and game version), including an unknown `trackId` or
   `gameVersionId`. A shape that is still being learned is not visible.
-- `GET api/Tracks/Track/{trackId}` answers `204 No Content` for an unknown `trackId`.
 - No shape is learned for games before F1 2021, for unknown track numbers, for a track length of 0 m or less, for
   sessions that are not recorded, and for a session that ends before the shape is complete.
 - When storing a shape fails, the server logs it and does not retry within the session; the shape is learned again

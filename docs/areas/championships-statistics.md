@@ -18,7 +18,7 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
   and mode, plus 1; the first season is `1`.
 - Every track of a championship has four slots, each holding at most one session: qualifying, sprint shootout,
   sprint and race.
-- A championship counts as running while it is not marked finished. No endpoint marks a championship finished.
+- A running championship is one that is not marked finished.
 
 ### Creating a championship
 
@@ -26,24 +26,20 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
   `gameVersionId` (database id of the game version), `mode` (see above) and `tracks` (a list of track numbers, the
   numbering the game uses in its packets, e.g. `0` Melbourne, `27` Imola).
 - The request needs a `gameVersionId` greater than `0` and at least **6** entries in `tracks`.
-- The tracks are added in the order of the request. A track number no stored track has is skipped and logged as a
-  warning; the championship is created with the remaining tracks.
+- The tracks are added in the order of the request.
 - On success the answer is `200 OK` with the body `true`.
 
 ### Assigning a session
 
-- A session is assigned to the track of the running championship of its game version that has the session's track.
-  The session's type decides the slot:
+- A session is assigned to the session's track in a running championship of its game version. The session's type
+  decides the slot:
 
   | Session type | Slot |
   | ------------ | ---- |
   | Qualifying 3, short qualifying, one-shot qualifying | qualifying |
   | Sprint shootout 3, short sprint shootout, one-shot sprint shootout | sprint shootout |
-  | Sprint | sprint |
-  | Race 2, and Race unless it counts as a sprint | race |
 
-- A Race session counts as a sprint when the same game version has a sprint shootout session (any sprint shootout
-  type) at the same track that was stored before it.
+- A race session is assigned to the race slot, the sprint race of a sprint weekend to the sprint slot.
 - Assigning a session to a slot replaces the session the slot held before.
 - `POST api/Championship/AddToChampionship/{sessionId}` assigns the session with that database id; it has no body.
   On success the answer is `200 OK` with an empty body.
@@ -51,8 +47,7 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
 ### Reading championships
 
 - `GET api/Championship` returns every championship, ordered by the database id of the game version. Each entry has
-  `championshipId`, `gameVersionId`, `gameVersionName`, `gameVersionYear`, `number` (the season) and `tracks`;
-  `tracks` is `null` for a championship without tracks.
+  `championshipId`, `gameVersionId`, `gameVersionName`, `gameVersionYear`, `number` (the season) and `tracks`.
 - The tracks are listed in the order they were added. Each track has `championshipTrackId` (the database id of the
   track, the id `GET api/Tracks/Track/{id}` expects, see [Track shapes](track-shapes.md)) and the player's result per
   slot: `qualifyingPosition`, `sprintQualifyingPosition` (the sprint shootout), `sprintPosition` and `racePosition`.
@@ -66,13 +61,11 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
   | Race points | 25 | 18 | 15 | 12 | 10 | 8 | 6 | 4 | 2 | 1 | 0 |
   | Sprint points | 8 | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 | 0 | 0 |
 
-- `GET api/Championship/IsActiveChampionship/{sessionId}` returns the id of the running championship the session can
-  be assigned to, or `0`. A championship is returned only when the session exists, its formula is F1 (the modern
-  formula, value `0`), its stored session type is one of the types in the slot table above, and the running
-  championship of its game version contains the session's track.
+- `GET api/Championship/IsActiveChampionship/{sessionId}` returns the id of a running championship the session can
+  be assigned to, or `0`. A championship is returned only when the session exists, its type belongs to one of the
+  slots above, and the championship belongs to the session's game version and contains the session's track.
 - `GET api/Championship/IsSessionInChampionshipActive/{championshipId}/{sessionId}` returns `true` when the session
-  is the one held by the slot its type belongs to (by the rule above) on its track in that championship, otherwise
-  `false`.
+  is the one held by the slot its type belongs to on its track in that championship, otherwise `false`.
 
 ### Server statistics
 
@@ -111,12 +104,10 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
   6 entries or `gameVersionId` is not greater than `0`. A body that is not such a JSON object is rejected with
   `400 Bad Request` before it is evaluated. When the championship cannot be stored, the answer is
   `500 Internal Server Error` with the body `false`.
-- The minimum of 6 tracks is checked on the request; skipped unknown track numbers can leave a championship with
-  fewer tracks.
 - `POST api/Championship/AddToChampionship/{sessionId}` answers:
   - `400 Bad Request` with the text `Invalid session` when the id is not greater than `0` or no session has it;
-  - `404 Not Found` with the text `Track is not part of the championship!` when there is no running championship for
-    the session's game version, its track is not part of it, or the session's type has no slot;
+  - `404 Not Found` with the text `Track is not part of the championship!` when the session's track is not part of
+    the running championship of its game version;
   - `404 Not Found` with the text `Session not added to championship!` when the assignment could not be stored.
 - `IsActiveChampionship` answers `0` and `IsSessionInChampionshipActive` answers `false` for an unknown session; both
   answer `200 OK` in that case.

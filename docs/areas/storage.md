@@ -28,8 +28,8 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
 
 ### Connection settings
 
-- The service stores data only when both `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME` are set and not blank. Without
-  them it still receives telemetry, but records nothing.
+- The service stores data only when both `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME` are set and not blank; without
+  them it stores nothing.
 
   | Variable | Meaning | Default |
   | -------- | ------- | ------- |
@@ -41,7 +41,7 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
 
 - Format of `F1SERVER_DB_HOST`:
   - MariaDB / MySQL: `host` or `host:port`. Without a port, or with a port that is not a number, port `3306` is used.
-  - PostgreSQL: `host:port`, for example `db:5432`. A port that is not a number is replaced by `5432`.
+  - PostgreSQL: `host:port`, for example `db:5432`.
   - Microsoft SQL Server: the value is used unchanged as the SQL Server data source, so it follows SQL Server's own
     syntax (`host`, `host,port`, `host\instance`).
 - Microsoft SQL Server is reached with SQL Server authentication (user and password), never with integrated Windows
@@ -58,7 +58,7 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
 - Whenever the service uses a database, it brings the schema to the latest version automatically at startup, before it
   loads its reference data or stores anything. No manual schema step is needed, neither for a new installation nor
   after an update.
-- The migration runs once per start of the service. A single migration statement may run for up to 5 minutes.
+- A single migration statement may run for up to 5 minutes.
 - The schema ships with the reference data the service needs to recognise what the game sends: tracks, drivers,
   teams and nationalities. Which of them the service extends at runtime is described in [Sessions](sessions.md).
 - Each provider has its own migration history, because the SQL dialects differ. Every schema change is made for all
@@ -66,29 +66,30 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
   differs between the providers (the MariaDB / MySQL history started earlier), so a migration name identifies a
   change only within one provider.
 
+### Timestamps
+
+- Every timestamp the service stores (for example the creation time of a session or the last use of a game version) is
+  in UTC.
+
 ### Reporting database errors
 
-- A write (insert, update or delete) never fails with an exception to its caller. It reports success or failure; a
-  failure is logged, its error text is kept as the last error of that unit of work, and it is counted in the
-  database error metric ([Observability](observability.md)). Starting the next write clears the last error.
+- A write (insert, update or delete) never fails with an exception to its caller; it reports success or failure.
+  A failure is logged and counted in the database error metric ([Observability](observability.md)); callers act only
+  on the reported success or failure, not on the error text.
 - Updating or deleting a record that does not exist is not an error: the write reports success and changes nothing.
-  "Nothing found" and "failed" are therefore always distinguishable for a write.
 - A read does not catch database errors: a failing query reaches its caller as an error. How a REST endpoint turns
   such an error into a response is stated per endpoint in the owning area (for session data in
   [Sessions](sessions.md)).
-- Every write is committed on its own. An operation that consists of several writes is not atomic: when a later write
-  fails, the earlier ones stay committed.
 - Whether the startup migration has completed is the database state the health endpoints report
   ([Web API](web-api.md)).
 
 ## Limits and errors
 
-- An `F1SERVER_DATABASE_TYPE` value other than `1`, `2`, `3` or `99` is not replaced by the default. The database
-  configuration fails with an error naming the value that was found, and every database access of that run fails.
-- `F1SERVER_DATABASE_TYPE=99` outside the automated tests fails the same way, with an error stating that the in-memory
-  database can only be used in unit tests.
-- When the database server cannot be reached while the connection is configured, the failure is logged (when logging
-  is configured) and counted in the database error metric.
+- An `F1SERVER_DATABASE_TYPE` value other than `1`, `2`, `3` or `99` is not replaced by the default: the database
+  configuration fails with an error naming the value that was found.
+- `F1SERVER_DATABASE_TYPE=99` outside the automated tests fails the database configuration with an error stating that
+  the in-memory database can only be used in unit tests.
+- A failure to reach the database server is counted in the database error metric.
 - When the startup migration fails, the database counts as not initialized: the reference data is not loaded and the
   health endpoints report the service as unhealthy.
 

@@ -39,11 +39,11 @@ both. Operators who run the images (with Docker Compose, `docker run` or behind 
 
 The web app image is configured with three environment variables, applied every time the container starts:
 
-| Variable | Default | Meaning |
-| -------- | ------- | ------- |
-| `F1SERVER_HOST` | empty | Host name or address of the service as seen from the web app container. Required. |
-| `F1SERVER_PORT` | `4811` | Port of the service's HTTP API as seen from the web app container: `80` when both containers share a Docker network, the published port when the service is reached through the Docker host. |
-| `F1SERVER_URL` | empty | Base URL under which the **browser** calls the service, without a trailing slash. |
+| Variable | Meaning |
+| -------- | ------- |
+| `F1SERVER_HOST` | Required. Host name or address of the service as seen from the web app container. |
+| `F1SERVER_PORT` | Port of the service's HTTP API as seen from the web app container: `80` when both containers share a Docker network, the published port when the service is reached through the Docker host. |
+| `F1SERVER_URL` | Optional, empty by default. Base URL under which the **browser** calls the service, without a trailing slash. |
 
 - With `F1SERVER_URL` empty (recommended), the browser calls `/api/...` and `/live` on the web app's own origin and
   the web app container forwards them to the service. Only the web app container then has to be reachable by
@@ -84,9 +84,8 @@ The web app image is configured with three environment variables, applied every 
 
 ### Time zone
 
-- The service image sets `TZ` empty. The service stores its timestamps in UTC, and the one time the API returns (the
-  last use of a game, see [Sessions](sessions.md)) is that UTC time as well, so `TZ` changes neither stored nor
-  returned data.
+- All timestamps of the service — stored, returned by the API, written to logs and files — are UTC. `TZ` does not
+  change them; the service image sets it empty.
 
 ## Limits and errors
 

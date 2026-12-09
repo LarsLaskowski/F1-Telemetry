@@ -2,18 +2,18 @@
 
 ## Scope
 
-What the service reports about itself: OpenTelemetry traces, metrics and logs sent to a collector over OTLP, when each
-of them is active, what they contain, and what the service writes to its console when no collector is configured.
-Operators running a collector and dashboards (for example Grafana on Prometheus, Tempo or Loki) rely on it; the health
-endpoint `api/serverhealth` checks that the configured signals are active.
+What the service reports about itself: OpenTelemetry traces, metrics and logs sent to a collector over OTLP, the
+export of the player's driving data to InfluxDB, when each of them is active, what they contain, and what the service
+writes to its console. Operators running a collector, InfluxDB and dashboards (for example Grafana on Prometheus,
+Tempo, Loki or InfluxDB) rely on it.
 
 ## Behavior
 
 ### Activation
 
-- Observability is switched on at startup only when `F1SERVER_OTLP_TARGET` is an integer **and** at least one endpoint
-  variable is set. Otherwise the service prints `Observability not available!` and runs without any signal; it needs
-  no collector to work.
+- OpenTelemetry is switched on at startup when `F1SERVER_OTLP_TARGET` is `1` or `3` **and** at least one endpoint
+  variable is set. Without an endpoint variable the service prints `Observability not available!` and runs without
+  any signal; it needs no collector to work.
 - The endpoint variables, one per signal:
 
   | Variable | Signal |
@@ -27,8 +27,7 @@ endpoint `api/serverhealth` checks that the configured signals are active.
 - `F1SERVER_OTLP_TARGET` selects where traces go: `3` sends them over OTLP to the traces endpoint, `1` writes them to
   the console instead. Metrics and logs are always sent over OTLP to their endpoint, whatever the target. The service
   Docker image sets `F1SERVER_OTLP_TARGET` to `3`, so there an endpoint variable is all that is needed.
-- At startup the service prints the target, the three endpoints and, for each signal, `successfully!` when it was set
-  up or `failed!` when not, which includes a signal without endpoint.
+- At startup the service prints the target and the three endpoints.
 - Settings are read once at startup; changing them needs a restart.
 
 ### Export
@@ -47,8 +46,9 @@ endpoint `api/serverhealth` checks that the configured signals are active.
   Every span is recorded (no sampling).
 - While the HTTP API runs (see [Web API](web-api.md)), every incoming HTTP request and every outgoing HTTP call is
   traced as well; requests whose path contains `swagger` or `_framework` (case-insensitive) are not traced.
-- `F1SERVER_TRACE_DB_COMMANDS` set to `true` (case-insensitive) adds one more span per SQL command, with the SQL text in
-  the attribute `db.command`. Any other value, or none, leaves it off.
+- `F1SERVER_TRACE_DB_COMMANDS` set to `true` (case-insensitive) adds, while traces are active, one more span per SQL
+  command in the source `F1-Telemetry`, lasting as long as the command and carrying the SQL text in the attribute
+  `db.command`. Any other value, or none, leaves it off; by default each command is already traced once (above).
 - Every received packet gets a `ProcessCurrentPacket` span with the attributes `f1.packet_id`, `f1.session_id` and
   `f1.packet_type`; the span is marked as an error when the packet had no session id or could not be processed.
 - Packet types the game sends several times per second — Car Telemetry, Motion, Motion Ex, Lap Data, Car Status,
@@ -83,11 +83,40 @@ endpoint `api/serverhealth` checks that the configured signals are active.
 
 ### Logs
 
+- Log export is opt-in through `F1SERVER_OTLP_LOGGING_URL`: without it the service sends no log records.
 - With the logs endpoint set, the service's log records (packet processing, database access, telemetry reception and
   the HTTP API) are sent over OTLP and written to the console as well. Records carry the formatted message, their
   scopes and their structured values; the minimum level is Information.
-- Without the logs endpoint, only the HTTP API writes log records, to the console; the log records of packet processing
-  and database access are not written anywhere.
+
+### InfluxDB export
+
+- The service writes the driving data of the human players to InfluxDB when all four variables are set; if one of
+  them is missing or empty, nothing is written and the service prints `Live telemetry not available!` at startup:
+
+  | Variable | Meaning |
+  | -------- | ------- |
+  | `F1SERVER_TELEMETRY_HOST` | URL of the InfluxDB server (for example `http://influxdb:8086`) |
+  | `F1SERVER_TELEMETRY_BUCKET` | bucket the points are written to |
+  | `F1SERVER_TELEMETRY_ORGANIZATION` | InfluxDB organization of the bucket |
+  | `F1SERVER_TELEMETRY_TOKEN` | API token with write access to the bucket |
+
+- The export is independent of OpenTelemetry and of `F1SERVER_OTLP_TARGET`. At startup the service prints the host,
+  bucket and organization; the token is only reported as available, never printed.
+- Points are written for every car driven by a human player of a session the service records, one point per packet:
+
+  | Measurement | Written for every | Tags | Fields |
+  | ----------- | ----------------- | ---- | ------ |
+  | `LapData` | Lap Data packet, until the session is finished | `lapNumber`, `session`, `type` | `carPosition`, `currentLapNumber`, `driverStatus`, `gridPosition`, `lapDistance`, `lapTime`, `lastLapTime`, `sector1Time`, `sector2Time`, `sector3Time` |
+  | `SessionData` | Lap Data packet, until the session is finished | `session`, `type` | `airTemperature`, `trackTemperature`, `fastestLapTime`, `fastestSector1`, `fastestSector2`, `fastestSector3`, `personalFastestLapTime`, `personalFastestSector1`, `personalFastestSector2`, `personalFastestSector3` |
+  | `CarTelemetry` | Car Telemetry packet | `lapNumber`, `session`, `type` | `speed`, `gear`, `engineRPM`, `engineTemperature`, `throttle`, `brake`, `brakeTemp*`, `tyreInnerTemp*`, `tyreSurfaceTemp*`, `tyrePressure*` |
+  | `CarStatus` | Car Status packet | `lapNumber`, `session`, `type` | `ersDeployed`, `ersHarvestedMGUH`, `ersHarvestedMGUK`, `fuelLevel`, `fuelRemainingLaps`, `tyreCompound` |
+
+- `session` is the game's session id, `type` the name of the session type (for example `Race`), `lapNumber` the car's
+  current lap. The fields marked `*` exist once per wheel with the suffixes `FrontLeft`, `FrontRight`, `RearLeft` and
+  `RearRight`. `driverStatus` and `tyreCompound` are strings (names), all other fields numbers.
+- Points carry no timestamp of their own; InfluxDB stamps them when they arrive, at millisecond precision. They are
+  sent in batches of up to 1000 points, a batch as soon as no more points are waiting.
+- A batch that cannot be written is dropped; the service keeps receiving and storing telemetry either way.
 
 ### Console output
 
@@ -102,9 +131,7 @@ endpoint `api/serverhealth` checks that the configured signals are active.
 
 ## Limits and errors
 
-- A non-integer `F1SERVER_OTLP_TARGET` switches observability off completely, whatever endpoints are set.
-- A signal whose endpoint is not set does not fail `api/serverhealth` (see [Web API](web-api.md)).
-- Export failures are not reported through the API or the console; the service carries on.
+- Export failures (OTLP or InfluxDB) are not reported through the API or the console; the service carries on.
 
 ## Related decisions
 

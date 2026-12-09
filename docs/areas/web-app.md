@@ -69,10 +69,8 @@ endpoints it calls are described in the domain areas.
   [Championships and statistics](championships-statistics.md)): *Add to championship* while it is not assigned,
   *Show championship* once it is. Adding assigns the session and switches the button; *Show championship* opens the
   Championships page with that championship selected.
-- Hovering a row shows its delete button. The delete dialog asks for the session code (a number greater than 0; the
-  *Delete* button stays disabled without one) and asks the server to delete the session with that code (see
-  [Sessions](sessions.md)). The dialog closes only when the server confirms the deletion; the list then reloads the
-  current page.
+- Hovering a row shows its delete button. Deleting a session asks for its session code (see
+  [Sessions](sessions.md)); after a deletion the list reloads the current page.
 
 ### Session classification
 
@@ -134,8 +132,7 @@ endpoints it calls are described in the domain areas.
   average processing and logging time per packet in milliseconds with three decimals (only when the count is not 0).
 - A *Current session* block shows the game version and, per packet type (all but motion, motion ex, lobby info, time
   trial and unknown), the received packets with their average processing time, plus the unsuccessfully processed
-  packets and the errors. A *Last session* block shows the same
-  for the last session once it has received packets.
+  packets and the errors. A *Last session* block shows the same for the last session once it has received packets.
 - The page shows `Waiting...` until the first answer. It requests the statistics again 250 ms after every answer,
   also after a failed request, without an error message.
 

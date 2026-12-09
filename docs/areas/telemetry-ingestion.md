@@ -12,13 +12,12 @@ shapes, live session) on the packets it hands on.
 
 ### Ports
 
-- The service receives game telemetry on UDP port `20777` and recorded packets on TCP port `20778`, always the
-  telemetry port plus one. Both ports are fixed and listen on all IPv4 interfaces.
+- The service receives game telemetry on UDP port `20777` and recorded packets on TCP port `20778`. Both ports are
+  fixed, cannot be configured and listen on all IPv4 interfaces.
 - Packets from both ports go into one shared queue and are processed one at a time in the order they arrived. A
   packet from the replay port is treated exactly like one from the game.
 - The game counts as connected from its first UDP packet on and as disconnected after 500 ms without any packet;
-  the console then shows `Listening for telemetry data...`. Packets on the replay port keep the connection alive but
-  do not establish it.
+  the console then shows `Listening for telemetry data...`.
 - While the game is connected or packets are still queued, the console prints packet statistics every 5 minutes
   (packets received in total, in the current and in the last session, average processing time, queue lengths).
 
@@ -61,7 +60,7 @@ specification `docs/F1 20XX Telemetry.md`):
 | 16 | Car Telemetry 2 | 2026 |
 
 - Car Setups (5), Lobby Info (9), Car Damage (10), Tyre Sets (12) and Motion Ex (13), Motion packets before F1 2021,
-  packets with any other id and packets of any other packet format are accepted without error and ignored.
+  packets with any other id and packets of any other packet format are not evaluated; no error is reported for them.
 - Event packets are used only for the session start (`SSTA`), session end (`SEND`) and flashback (`FLBK`) events.
   Car Telemetry 2 packets are read but not evaluated.
 - A read packet must be at least as long as the packet size the game's specification gives for its type and
@@ -74,10 +73,8 @@ specification `docs/F1 20XX Telemetry.md`):
 
 - Packets are evaluated only when a database is configured ([Storage](storage.md)). Without one, they are still
   received, checked and logged, but nothing is recorded.
-- With a database, every supported game version that appears in a packet header is registered as game `F1 <version>`,
-  together with the highest major and minor game version seen and the time it was last used.
-- Within a recorded session, the packets of all read types are evaluated. Packets that arrive while no session is
-  recorded serve only the session change detection below.
+- Packets are evaluated only within a recorded session; packets that arrive while no session is recorded serve only
+  the session change detection below.
 
 ### Session change detection
 
@@ -90,13 +87,16 @@ specification `docs/F1 20XX Telemetry.md`):
   recordable when the session type is Time Trial or unknown, the formula is Supercars or Esports, the session is a
   network (online) game, or the safety car status is formation lap. Until a recordable Session packet arrives, no
   packet of the session is evaluated; every further Session packet is checked again.
+- A recorded session in which a Participants packet names a car of the multiplayer team (team id `41`) is a network
+  game too: recording of it stops with that packet.
 - How a recorded session continues and when it counts as finished is described in [Sessions](sessions.md).
 
 ### Raw packet logging
 
-- When the service runs in its container image, `F1SERVER_RUN_TELEMETRY_LOGGING` is `true` (exactly, lower case;
-  the image default is `false`) and the directory `/var/f1-telemetry` exists at startup, every received packet —
-  from the game and from the replay port — is written to disk. The console reports `Activating telemetry logging`
+- Raw packet logging is available only when the service runs in its container image. There, when
+  `F1SERVER_RUN_TELEMETRY_LOGGING` is `true` (exactly, lower case; the image default is `false`) and the directory
+  `/var/f1-telemetry` exists at startup, every received packet — from the game and from the replay port — is
+  written to disk. The console reports `Activating telemetry logging`
   or `Logging is not enabled!` at startup.
 - Each packet is written unchanged, byte for byte, to its own file
   `/var/f1-telemetry/<version>/<session id>/<type folder>/packet-<session id>-<number>`: `<version>` is the packet
@@ -105,7 +105,7 @@ specification `docs/F1 20XX Telemetry.md`):
   this number restores the order in which the packets were received.
 - The type folders are `motion`, `session`, `lapdata`, `event`, `participants`, `car-setups`, `car-telemetry`,
   `car-status`, `finalclassification`, `lobby`, `car-damage`, `session-history`, `tyresets`, `motionex`,
-  `timetrial` and `lappositions`; packets of any other type go to `not-specified`.
+  `timetrial` and `lappositions`.
 - For every logged packet, one line is appended to `/var/f1-telemetry/<version>/<session id>/received-packets.log`:
   `Timestamp: <yyyy-MM-dd HH:mm:ss.fff> UTC # Number: <number, 10 digits> | Type: <packet type>| Length: <bytes>`,
   with the time the packet was received and the packet type name padded to 20 characters.
@@ -120,8 +120,8 @@ specification `docs/F1 20XX Telemetry.md`):
   every direct subfolder of `<folder>` (or `<folder>` itself, if it has none) is read in turn, and in it every file
   named `packet-*` at any depth, in the order of the file names. Each file is one packet, as written by the raw
   packet log.
-- In this mode, packets are evaluated as described above, except that they are not logged and a session id `0` is
-  kept; a file that cannot be read or evaluated is reported on the console and the next one follows.
+- In this mode, packets are evaluated as described above, except that they are not logged; a file that cannot be
+  read or evaluated is reported on the console and the next one follows.
 
 ## Limits and errors
 

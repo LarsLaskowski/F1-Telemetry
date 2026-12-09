@@ -16,11 +16,8 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
 - Sessions are recorded only when the service uses a database ([Storage](storage.md)).
 - A session is identified by the game's unique session id, called the **session code** here. The service gives every
   stored session its own database id; all endpoints address a session by that database id.
-- A session is not recorded when it is a time trial or of unknown type, when its formula is Supercars or Esports, or
-  when it is an online (network) game. While the game reports a formation lap, the session is not recorded yet;
-  recording starts with the first Session packet after it.
-- When a participant of a recorded session belongs to the game's multiplayer team (team id `41`), the session is marked
-  as a network game and its recording stops.
+- Which sessions are recordable, and when the recording of a session starts and stops, is decided by the rules in
+  [Telemetry ingestion](telemetry-ingestion.md); this area describes what is stored for a recorded session.
 - When a session whose session code is already stored is seen again, the stored session is reused: its laps and car
   telemetry are deleted and recorded anew, its participants are kept.
 - The first packet of a game version creates a game version entry named `F1 <year>` with the game's major and minor
@@ -64,7 +61,7 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
   that is not stored are discarded.
 - **Final classification:** one entry per participant with finish position, grid position, laps completed, best lap time
   (ms), total race time (s), number of penalties, penalty time, pit stops and result status. It is stored from the Final
-  Classification packet of a finished session; a repeated packet updates the entries.
+  Classification packet; a repeated packet updates the entries.
 - When the final classification is stored, all laps of the session with an implausible lap time, including every lap
   not completed by then, are deleted together with their telemetry.
 
@@ -74,19 +71,16 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
   it is being recorded. The finished flag is stored with the session.
 - After a session is finished, no participants, live lap data or car telemetry are recorded for it any more; the lap
   history and the final classification are still processed.
-- From F1 2021 on, the packets that arrive after a session has finished are held back until its Final Classification
-  packet arrives, and are processed after it.
-- A session that never receives either of them stays stored as unfinished. Unfinished sessions are
-  left out of the session list, the session count, the last finished session and the session counts per game; the
-  other endpoints return them like finished ones.
+- A session that never receives either of them stays stored as unfinished. Unfinished sessions are left out of the
+  session list, the session count, the last finished session and the session counts per game; the other endpoints
+  return them like finished ones.
 
 ### Deleting a session
 
 - A session is deleted only when both its database id and its session code are given and belong to the same session.
 - Deleting removes the session's car telemetry, laps, participants, final classification and session attributes, and
   the session itself. Learned track shapes are not deleted.
-- The result is `true` only when every part was removed. Deletion is not atomic ([Storage](storage.md)): when a part
-  fails, the parts removed before it stay removed.
+- The result is `true` when the session was deleted, `false` otherwise.
 
 ### Endpoints
 
@@ -103,17 +97,13 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
 
 - `GET api/Sessions?pageIndex=0&pageSize=15` returns one page of the finished sessions, newest first, as
   `{ "items": [...], "totalCount": n }`. `pageIndex` defaults to `0` and must be at least `0`; `pageSize` defaults to
-  `15` and must be between `1` and `100`. A page beyond the end has no items. The list is computed at most once every
-  5 minutes, so a session finished or deleted in between appears or disappears only after that.
-  Each item has `sessionDbId`, `gameVersionId`, `gameVersion` (name), `trackId`, `track` (name), `formulaType`,
-  `sessionType`, `cars`, `aiDifficulty` and `weather` (at the start).
-- In the session list, a race is shown with session type `100` (sprint) when a sprint shootout session of the same
-  track and game version was stored before it, or when it is the last race stored before a race 2 of the same track and
-  game version.
-- `GET api/Sessions/Session/{id}` returns one session with the fields of a list item. Its race is shown as sprint
-  (`100`) when a sprint shootout session of the same track and game version was stored before it.
-- `GET api/Sessions/SessionsOfTrack/{trackId}` returns all sessions of the track, finished or not, newest first, with
-  `sessionDbId`, `gameVersion`, `track`, `formulaType`, `sessionType`, `cars`, `aiDifficulty` and `weather`.
+  `15` and must be between `1` and `100`. A page beyond the end has no items. Each item has `sessionDbId`,
+  `gameVersionId`, `gameVersion` (name), `trackId`, `track` (name), `formulaType`, `sessionType`, `cars`,
+  `aiDifficulty` and `weather` (at the start).
+- Session type `100` (sprint) never comes from the game: the server reports it for a race it recognises as the sprint
+  race of a sprint weekend.
+- `GET api/Sessions/Session/{id}` returns one session, finished or not, with the fields of a list item.
+- `GET api/Sessions/SessionsOfTrack/{trackId}` returns all sessions of the track, finished or not, newest first.
 - `GET api/Sessions/SessionsCount` returns the number of finished sessions as a plain number.
 - `GET api/Sessions/LastFinishedSession` returns the database id of the newest finished session that is not a
   Supercars session as a plain number, `0` when there is none.
@@ -152,10 +142,9 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
   completed lap of the participant; `[]` when there are none.
 - `GET api/FastestLap/FastestLapDataOfSession/{sessionId}` returns a summary over the completed laps of the session
   whose lap time is not implausible: the fastest lap with its driver and sector times, the fastest time of each sector
-  with its driver, the theoretical best lap (sum of the fastest sectors), the fastest lap of a human player and the
-  the track's reference lap and sector times, and for every
-  driver-related value whether the driver is human. Lap times are text `mm:ss.fff`, sector times `ss.fff`. For an
-  unknown session only `sessionId` is set.
+  with its driver, the theoretical best lap (sum of the fastest sectors), the fastest lap of a human player, the track's
+  reference lap and sector times, and for every driver-related value whether the driver is human. Lap times are text
+  `mm:ss.fff`, sector times `ss.fff`. For an unknown session only `sessionId` is set.
 - `GET api/FastestLap/FastestLap/{trackId}` returns the fastest laps ever driven on the track, over all game versions
   and all stored sessions: for F1 (formula F1 modern and F1 2026, reported as `formulaType` `0`) and for F2 (F2 and
   F2 2021, reported as `2`) the fastest lap in practice, qualifying and race sessions each (`lapSessionType` `0`, `1`,
@@ -185,7 +174,7 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
   - `GET api/Sessions/LoadSessionTimeTable/{sessionId}` returns empty `drivers` and `timeTable`;
   - `GET api/FinalClassification/{sessionId}` returns `[]`;
   - every other endpoint of this area returns `500 Internal Server Error`.
-- A delete that does not match a session, or that fails in any part, returns `200 OK` with `false`.
+- A delete that does not match a session, or that fails, returns `200 OK` with `false`.
 
 ## Related decisions
 

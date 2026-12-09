@@ -88,8 +88,7 @@ contents. Developers rely on them to reprocess and inspect sessions without a ru
 ## Limits and errors
 
 - The replay client never sends a file larger than 4096 bytes, the largest packet the replay port accepts.
-- A packet that is being sent when the connection breaks is not sent again. After 5 failed connection attempts in a
-  row, the replay stops and the status line names the last error.
+- After 5 failed connection attempts in a row, the replay stops and the status line names the last error.
 - A file of a recording that cannot be read is skipped; its error is shown as the last error in the replay client
   and printed by the packet tester.
 - A target without a host or without a numeric port after the colon shows an error message when the replay is

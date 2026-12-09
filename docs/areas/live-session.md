@@ -75,7 +75,7 @@ described here as well.
   ground plane.
 - `driverStatus` is a number: `0` unknown, `1` in garage, `2` flying lap, `3` in lap, `4` out lap, `5` on track.
 - The current snapshot is cleared when a new session starts, when a session ends and when an invalid session is
-  removed. Clearing sends no message; the next snapshot is sent once the next recorded session produces one.
+  removed. The next snapshot is sent once the next recorded session produces one.
 
 ### Live view in the web app
 
@@ -99,7 +99,7 @@ described here as well.
 - An outline answered with `404 Not Found`, or one with fewer than 3 points, counts as not learned yet: the map says
   that the outline is learned during the first laps of the session. Any other error shows that the map could not be
   loaded. In both cases the outline is requested again with the first snapshot that arrives at least **30 seconds**
-  after the previous request.
+  after the previous request; there is no timer, so while no snapshot arrives the outline is not requested again.
 - The map draws the outline closed, with a start/finish line at its first point, using the world X and Z coordinates
   unchanged (Z is not inverted, which would mirror the track). Every car is a dot in its team color, labelled with
   its car number when it is known; a dot moves to its new position within 100 ms. The player's car is drawn above

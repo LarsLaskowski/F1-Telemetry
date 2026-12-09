@@ -3,7 +3,7 @@
 ## Scope
 
 The rules every HTTP endpoint and the SignalR hub of the service share: when the HTTP API runs and where it listens,
-routing, response formats, caching, cross-origin access, the missing authentication, the API description and the
+routing, response formats, HTTP caching, cross-origin access, the missing authentication, the API description and the
 health endpoints. The web app relies on it, and so does every other HTTP client of the service and the health checks of
 both Docker images.
 
@@ -41,11 +41,6 @@ both Docker images.
 
 ### Caching
 
-- The list of sessions behind `GET api/sessions` is cached in the service's memory for 5 minutes, counted from the
-  request that loaded it. Every page of the list is cut from the cached list, so `totalCount` and the pages stay
-  consistent with each other within those 5 minutes.
-- Neither a new nor a deleted session removes the cached list: a session recorded or deleted within those 5 minutes
-  appears in, or disappears from, the list only once the cached list has expired.
 - The service sends no HTTP caching headers; clients and proxies do not cache API responses on the service's behalf.
 
 ### Cross-origin access
@@ -72,12 +67,9 @@ both Docker images.
 - `GET api/health` answers `200` with an empty body when the database was initialized at startup (connected and
   migrated, see [Storage](storage.md)), and `400` otherwise. It does not contact the database at request time. It is
   the health check of the web app image, which reaches it through its proxy.
-- `GET api/serverhealth` is the health check of the service image. It answers `200` only if all of the following hold,
-  and `400` otherwise:
-  - the database was initialized at startup;
-  - the service is receiving telemetry (its telemetry ports are open);
-  - every observability signal that is configured is active (see [Observability](observability.md)); a signal that is
-    not configured does not fail the check.
+- `GET api/serverhealth` is the health check of the service image. It answers `200` with an empty body only when the
+  database was initialized at startup, the service is receiving telemetry (its telemetry ports are open) and the
+  features configured for it (see [Observability](observability.md)) are ready, and `400` otherwise.
 - Neither health endpoint says in its response which check failed; the failing check is logged by the service.
 
 ## Limits and errors
