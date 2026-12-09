@@ -124,7 +124,7 @@ public class ServerHealthController : ControllerBase
     {
         var telemetryWriter = _appData.TelemetryWriter;
 
-        if (telemetryWriter == null)
+        if (telemetryWriter is null)
         {
             _logger?.TelemetryWriterNotAvailable();
 
