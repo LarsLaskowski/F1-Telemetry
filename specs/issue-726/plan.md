@@ -2,7 +2,7 @@
 
 Source: Issue #726
 Tier: standard — six behavior fixes in the receive, logging and processing path; no security control is created, changed or removed (the version check is input handling, the logging root stays a constant).
-Security areas touched: Parsing of external input (`F1Server.Service/TelemetryClient.cs` receive path, header version check in `PacketProcessor`); File writes (raw packet logs under `/var/f1-telemetry`, `F1Server/Program.cs`, `TelemetryClient.cs`)
+Security areas touched: Parsing of external input (`F1Server.Service/TelemetryClient.cs` receive path, header version check in `PacketProcessor`); File writes (raw packet logs under `/var/f1-telemetry`, `F1Server/Program.cs`, `TelemetryClient.cs`); Logging of external data (`PacketWithoutSessionId` moved to `TelemetryClient.EnqueueReceivedPacket`, `ErrorWritingPacketToFile` added to `WriteLastSessionStatistics`)
 ## Problem / root cause
 
 1. **Logging outside the container** — `Program.StartApplication` (`F1Server/Program.cs:390-395`) sets `UsePacketLogging` from the setting and a placeholder `PacketLoggingPath`, no protocol name. In the container (`:366-387`) `Activating telemetry logging` is printed and `_useLogging` set before the directory check, so a missing `/var/f1-telemetry` logs nothing while claiming otherwise (related defect).
@@ -174,3 +174,35 @@ The scope, the tier (standard) and the options chosen hold up. Three minor objec
    - Why this is minor: an edge case of the chosen design, not a different design.
 
 3. **minor — interleaved sessions in AC3.** With the start-line rule in AC3, a session's file can get more than one start line. A supported packet of another session arriving inside session A (A, B, A) writes a second `Session starts` line into A's protocol. The order is still deterministic, but the area document's wording "before the first line of every session change" could be read as one start line per session. Instruction for the Dev: say in `docs/areas/telemetry-ingestion.md` that a start line is written whenever the logged (version, session id) differs from the previous logged packet's, so interleaved sessions each get one start line per switch back. Instruction for the Tester: the AC3 test keeps sessions A and B strictly one after the other, so "exactly one start line per file" holds for its fixture. Why this is minor: documentation precision; the behavior matches AC3 as written.
+
+## Security notes
+
+I approve the plan. Its tier (`standard`) is right. I have one non-blocking finding: the plan touches the "Logging of external data" security area without listing it.
+
+Mode: plan. Work folder: `/home/user/F1-Telemetry/specs/issue-726`. I read `plan.md`, decision records 0006 to 0008, `.squad/project.md` (*Security areas*), the security row of *Tiers* in `.squad/routing.md`, `SECURITY.md`, and the code the plan cites: `F1Server.Service/TelemetryClient.cs`, `F1Server/Program.cs`, `F1Server.Core/Data/ReceivedPacketData.cs`, `F1Server.Core/Packets/Data/PacketHeader.cs` and `F1Server.Service/Runtime/PacketProcessor.cs`.
+
+### Tier check
+`standard` fits. No security control is created, changed or removed:
+- **AC2:** the `IsSupportedGameVersion` check keeps packets of unknown versions from being evaluated. That is input handling (the routing table's "a parser's validation"), not a guard on what an attacker may reach.
+- **AC1:** the logging root stays the constant `/var/f1-telemetry`. Outside the container the old placeholder path (`Program.cs:394`, a relative directory named `---path to directory---\...` under the working directory) is dropped, so no write path is configurable or added. That shrinks the write surface and does not change a confinement.
+- **AC5 and AC6:** the session-id inheritance and the removal of `TimeTrialProcessor` touch no control. AC6 removes code that was never reached.
+
+### Security areas
+- **Parsing of external input:** I checked every way a packet reaches the code AC2 guards:
+  - UDP goes through `ReceiveCallback`, and replay TCP goes through `EnqueueReplayPacket`. Both end in the new `EnqueueReceivedPacket`.
+  - `--test` mode (`ReceiveDataFromFile`, `TelemetryClient.cs:281`) calls `PacketProcessor.ProcessPacket` directly. The guard sits inside `ProcessPacket`, so this path is covered too.
+  - The only caller of `CheckGameVersion` is `PacketProcessor.cs:183`, and the only caller of `CheckChangeSession` is `TelemetryClient.cs:800`. Both are behind the guard.
+  - The version is a little-endian `ushort` that `ParseHeaderFields` reads directly. There is no case, encoding or alternate form that could slip past `HeaderSize > 0`.
+  - A packet whose header fails to parse (`PacketHeader` is `null`) must still be enqueued by `EnqueueReceivedPacket`. The existing test `TelemetryClientTests.cs:354-365`, which replays a 4-byte packet and asserts `PacketsInQueue == 1`, already pins this. A null dereference there would also end the replay accept loop, because `ReceiveReplayPackets` only catches `IOException` and `SocketException`. The Dev should therefore keep the null-conditional check.
+- **File writes:**
+  - Paths are built only from the constant root plus decimal-formatted `ushort` and `ulong` values (`ReplaceFilePathTokens`, `TelemetryClient.cs:503-515`) and a fixed folder name per packet type (the new `car-telemetry-2` is a literal). No traversal is possible.
+  - `OpenProtocolWriter` creates only the parent directory of such a path.
+  - The new start-line writes run in the logging worker's existing try/catch (`TelemetryClient.cs:887-905`). `WriteLastSessionStatistics` now catches its own I/O errors, which removes the unobserved-task failure.
+  - Anyone on the network can still create one folder per session id and per version, because unsupported versions are still logged raw. That predates this plan, logging is opt-in and container-only, and the plan adds nothing to it. It is not a finding here.
+- **Locking in AC5:** `_enqueueLock` adds no blocking I/O to the receive path. The one log call under it (`PacketWithoutSessionId`) went off at the same rate before, once per packet with session id 0, so it gives an attacker no amplification.
+- **Measurements:** I ran none. No security claim in the plan rests on measured or library behavior beyond documented BCL semantics (`Directory.CreateDirectory`, decimal formatting of unsigned integers).
+- **Resource bounds:** the plan claims none ("No limits"), which matches the change.
+
+### Findings
+
+[NON-BLOCKING] `specs/issue-726/plan.md`, line *Security areas touched*: the change touches "Logging of external data" (`.squad/project.md:40`) without listing it. The `PacketWithoutSessionId` warning moves from `ProcessSinglePacket` (`TelemetryClient.cs:795`) into `EnqueueReceivedPacket`, on the receive thread. It logs the packet type and session id taken from the packet. `WriteLastSessionStatistics` gets a new `ErrorWritingPacketToFile` call that logs an exception whose message contains a path built from packet values. The logged values are bounded (an enum and numbers), so I see no injection risk, but the record should name the area so the Reviewer checks the moved and added log calls with its *Logger arguments* check. Smallest fix: append to the line, verbatim, `; Logging of external data (`PacketWithoutSessionId` moved to `TelemetryClient.EnqueueReceivedPacket`, `ErrorWritingPacketToFile` added to `WriteLastSessionStatistics`)`. Recommendation: fix now
