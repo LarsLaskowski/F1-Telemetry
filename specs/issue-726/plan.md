@@ -147,3 +147,30 @@ One parser path per game year holds: no parser changes, the Time Trial parser st
 Proposed issues for the orchestrator:
 - **"Session summary in the packet protocol can precede the last packet lines of its session"** — body: `WriteLastSessionStatistics` runs on the processing side when the statistics see a new session, while the logging worker may still be writing packets of the previous session, so the summary and `Session finished` line can appear before them. Write it from the logging worker or after the logging queue drained.
 - **"`--test` mode does not resolve packets with session id 0"** — body: `TelemetryClient.ReceiveDataFromFile` bypasses the id resolution (fact 14), so recorded id-0 packets are evaluated as session 0 instead of the previous session, unlike live packets.
+
+## Challenge notes
+
+Devil's Advocate, plan mode, issue #726 (`/home/user/F1-Telemetry/specs/issue-726/plan.md`)
+
+I checked every claim the plan relies on against the code and none of them is wrong:
+- **Logging setup:** `F1Server/Program.cs:362-395` has the placeholder path outside the container. In the container it prints "Activating" and sets `_useLogging` before checking the directory.
+- **Session id 0:** the fix-up and the 0-skip in the logging worker are at `F1Server.Service/TelemetryClient.cs:767-776` and `:873`. Both channels get the same header object (`ReceiveCallback` and `EnqueueReplayPacket`).
+- **Session starts line:** it is written only when `LastSessionId == 0` (`TelemetryClient.cs:727-734` together with `F1Server.Data/TelemetryStatistics.cs:133-157`). It opens the file with `FileMode.Append` and creates no directory (`:1105-1118`).
+- **Car Telemetry 2:** there is no case in `ReplaceFilePathTokens`. An unknown packet id can be produced, because `ReceivedPacketData.ParseHeaderFields` casts `byte + 1` to `PacketTypes`.
+- **Supported versions:** `HeaderSize` is non-zero exactly for 2019–2026 (`PacketHeader.cs:26-37`). `CheckGameVersion` adds a row for any version (`PacketProcessor.cs:635-696`).
+- **Time trials:** they are never recordable (`PacketToSessionData.cs:420`). `CheckNewSession` creates a `Session` only for a recordable session, and the processor runs only when there is a `Session` (`PacketProcessor.cs:475`, `:741-747`). So `TimeTrialProcessor` cannot be reached at runtime. The only references to it are the factory case and the tests the plan lists.
+- **Container directory:** the Dockerfile declares `VOLUME ["/var/f1-telemetry"]` (`Dockerfile:69`), so the directory exists in the container and the plan's AC1 behavior is right for the target host.
+- **Desktop tools:** none of them depends on the type-folder names (`F1ReplayClient`, `F1SessionFolderRename`, `F1PacketTester`).
+
+The scope, the tier (standard) and the options chosen hold up. Three minor objections, each written as an instruction for the plan's *Challenge notes*:
+
+1. **minor — which id-0 packets get the warning.** AC5 says `PacketWithoutSessionId` is logged "for every id-0 packet". *Approach* AC5 logs it only inside the "supported header" branch, but `ProcessSinglePacket` marks the span `Error` for any packet with id 0. Instruction for the Dev: log `PacketWithoutSessionId` for every packet whose header has `UniqueSessionId == 0`, whatever its version, so the warning and the error span always go together. Inherit an id only for a supported version, and update `_lastReceivedSessionId` only from one. Why this is minor: the plan contradicts itself, and the Dev can settle it without changing the plan.
+
+2. **minor — packets without a header, and the lock.**
+   - Packets shorter than a header have `PacketHeader == null` (`ReceivedPacketData.AnalyzePacketHeader`), and both channels accept them today.
+   - Instruction for the Dev: in `EnqueueReceivedPacket`, skip the id resolution for a null header and still enqueue the packet in both channels.
+   - Call `Logger.PacketWithoutSessionId` after releasing `_enqueueLock`. The plan says the lock holds no I/O, and a logger sink is I/O.
+   - Instruction for the Tester: add one case where a header-less packet goes through `EnqueueReceivedPacket` without an exception and still reaches processing.
+   - Why this is minor: an edge case of the chosen design, not a different design.
+
+3. **minor — interleaved sessions in AC3.** With the start-line rule in AC3, a session's file can get more than one start line. A supported packet of another session arriving inside session A (A, B, A) writes a second `Session starts` line into A's protocol. The order is still deterministic, but the area document's wording "before the first line of every session change" could be read as one start line per session. Instruction for the Dev: say in `docs/areas/telemetry-ingestion.md` that a start line is written whenever the logged (version, session id) differs from the previous logged packet's, so interleaved sessions each get one start line per switch back. Instruction for the Tester: the AC3 test keeps sessions A and B strictly one after the other, so "exactly one start line per file" holds for its fixture. Why this is minor: documentation precision; the behavior matches AC3 as written.
