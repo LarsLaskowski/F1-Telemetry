@@ -1,6 +1,6 @@
 # 0001: Storage start-up problems end the service
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Storage
 - **Source:** Issue #722
