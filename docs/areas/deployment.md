@@ -28,7 +28,9 @@ both. Operators who run the images (with Docker Compose, `docker run` or behind 
   plain HTTP. Publishing it is only needed when something other than the web app container calls the service, or
   when the web app container reaches the service through the Docker host.
 - The image runs the service in container mode: it keeps running without a terminal and does not wait for a key press.
-  If the telemetry ports cannot be opened at startup, the service process ends and the container stops.
+  If the telemetry ports cannot be opened at startup, the service process ends and the container stops. An
+  incomplete database configuration or a failed database start-up ends the process with exit code 1 and stops the
+  container; a restart policy starts it again.
 - The image declares two volumes: `/var/f1-telemetry`, where the raw packet log is written (see
   [Telemetry ingestion](telemetry-ingestion.md)), and `/root/.aspnet`, the key storage of the ASP.NET Core runtime.
 - The image sets defaults for variables owned by other areas: the HTTP API switch `F1SERVER_WEB`
@@ -92,7 +94,7 @@ The web app image is configured with three environment variables, applied every 
 - A missing or unresolvable `F1SERVER_HOST` stops the web app container at startup (see above).
 - While the service is not reachable, the web app container stays up and serves the web app, but every `/api` and
   `/live` request fails.
-- A service started without `F1SERVER_WEB=true` or without database host answers no HTTP at all (see
+- A service started without `F1SERVER_WEB=true` or without a complete database configuration answers no HTTP at all (see
   [Web API](web-api.md)); the web app's proxied calls and both health checks then fail.
 
 ## Related decisions

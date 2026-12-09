@@ -31,10 +31,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
     private readonly IServiceProvider _serviceProvider;
 
-    // Skeleton: removed with the implementation
-#pragma warning disable S4487
     private readonly bool _useDatabase;
-#pragma warning restore S4487
     private readonly int _port = 20777;
     private readonly Channel<ReceivedPacketData> _packetChannel;
     private readonly Channel<ReceivedPacketData> _logPacketChannel;
@@ -189,18 +186,14 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
     #region Methods
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
-
     /// <summary>
     /// Startup method to initialize the client
     /// </summary>
     /// <returns>Whether the start-up succeeded</returns>
     public bool Startup()
     {
-        throw new NotImplementedException();
+        return Startup(InitializeDatabaseSchema);
     }
-#pragma warning restore RH2003
 
     /// <summary>
     /// Start receiving packets
@@ -329,9 +322,6 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
         _applicationData.AppMetrics?.PacketsInQueue.Record(Interlocked.Read(ref _queuedPackets));
     }
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
-
     /// <summary>
     /// Startup method to initialize the client with the given database initialization
     /// </summary>
@@ -339,9 +329,58 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     /// <returns>Whether the start-up succeeded</returns>
     internal bool Startup(Action initializeDatabase)
     {
-        throw new NotImplementedException();
+        using var currentActity = AppActivity.SrvSource.StartActivity("TelemetryClient-Startup");
+
+        if (_useDatabase)
+        {
+            try
+            {
+                initializeDatabase();
+            }
+            catch (Exception ex)
+            {
+                LastError = ex.ToString();
+
+                currentActity?.AddException(ex);
+
+                Logger?.LogError(ex, "Error initializing database connection!");
+            }
+
+            if (string.IsNullOrEmpty(LastError))
+            {
+                try
+                {
+                    DriverRepositoryCache.LoadDrivers();
+                    TeamRepositoryCache.LoadTeams();
+                    TrackRepositoryCache.LoadTracks();
+                    NationalityRepositoryCache.LoadNationalities();
+                }
+                catch (Exception ex)
+                {
+                    LastError = ex.ToString();
+
+                    currentActity?.AddException(ex);
+
+                    Logger?.LogError(ex, "Error loading cache data from database!");
+                }
+            }
+        }
+
+        currentActity?.SetStatus(string.IsNullOrEmpty(LastError) ? ActivityStatusCode.Ok : ActivityStatusCode.Error, "TelemetryClient started");
+
+        return string.IsNullOrEmpty(LastError);
     }
-#pragma warning restore RH2003
+
+    /// <summary>
+    /// Creates the database and applies the migrations
+    /// </summary>
+    private void InitializeDatabaseSchema()
+    {
+        using (var dbFactory = RepositoryFactory.InitDatabase(_serviceProvider))
+        {
+            dbFactory.InitDatabase();
+        }
+    }
 
     #endregion // Methods
 

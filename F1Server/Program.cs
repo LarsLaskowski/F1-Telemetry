@@ -32,9 +32,6 @@ public static class Program
 
     #region Methods
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
-
     /// <summary>
     /// Main entry point
     /// </summary>
@@ -42,9 +39,51 @@ public static class Program
     /// <returns>The process exit code</returns>
     public static int Main(string[] args)
     {
-        throw new NotImplementedException();
+        var runInDocker = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
+
+        Console.WriteLine($"F1 telemetry service starting (version: {ServiceInformation.ServiceVersion})...");
+        Console.WriteLine($"System has {Environment.ProcessorCount} processors/cores");
+
+        var databaseState = CheckDatabaseConfiguration();
+
+        if (databaseState == DatabaseConfigurationState.Incomplete)
+        {
+            return 1;
+        }
+
+        var hasDatabase = databaseState == DatabaseConfigurationState.Configured;
+        var activateWeb = CheckWebConfiguration(hasDatabase);
+
+        var serviceProvider = StartupServiceProvider();
+
+        CheckObservability(serviceProvider);
+        CheckTelemetry(serviceProvider);
+
+        var telemetryClient = new TelemetryClient(serviceProvider, hasDatabase, activateWeb);
+
+        telemetryClient.PacketReceived += OnPacketReceived;
+        telemetryClient.ConnectionStatusChanged += OnConnectionStatusChanged;
+        telemetryClient.ProcessingError += OnProcessingError;
+        telemetryClient.StatisticsOutput += OnStatisticsOutput;
+
+        if (telemetryClient.Startup() == false)
+        {
+            WriteDatabaseStartupFailure(telemetryClient.LastError);
+
+            ShutdownObservability(serviceProvider);
+
+            return 1;
+        }
+
+        StartProgram(args, runInDocker, telemetryClient);
+
+        telemetryClient.PacketReceived -= OnPacketReceived;
+        telemetryClient.StatisticsOutput -= OnStatisticsOutput;
+
+        Console.WriteLine("Exit!");
+
+        return 0;
     }
-#pragma warning restore RH2003
 
     /// <summary>
     /// Writes the telemetry statistics to the console
@@ -67,21 +106,55 @@ public static class Program
         }
     }
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
-
     /// <summary>
     /// Reads and outputs the database configuration from the environment variables
     /// </summary>
     /// <returns>The state of the database configuration</returns>
     internal static DatabaseConfigurationState CheckDatabaseConfiguration()
     {
-        throw new NotImplementedException();
-    }
-#pragma warning restore RH2003
+        var host = Environment.GetEnvironmentVariable("F1SERVER_DB_HOST");
+        var name = Environment.GetEnvironmentVariable("F1SERVER_DB_NAME");
+        var hasHost = string.IsNullOrWhiteSpace(host) == false;
+        var hasName = string.IsNullOrWhiteSpace(name) == false;
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
+        if (hasHost && hasName)
+        {
+            Console.WriteLine("Database information found:");
+            Console.WriteLine($"   Database host: {host}");
+            Console.WriteLine($"   Database name: {name}");
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("F1SERVER_DB_USER")) == false)
+            {
+                Console.WriteLine($"   Database user: {Environment.GetEnvironmentVariable("F1SERVER_DB_USER")}");
+            }
+            else
+            {
+                Console.WriteLine("   Database user not exists!");
+            }
+
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("F1SERVER_DB_PASSWORD")) == false)
+            {
+                Console.WriteLine("   Database user password is existing");
+            }
+            else
+            {
+                Console.WriteLine("   Database user password not exists!");
+            }
+
+            return DatabaseConfigurationState.Configured;
+        }
+
+        if (hasHost || hasName)
+        {
+            Console.Error.WriteLine($"Database configuration incomplete, the service stops: {(hasHost ? "F1SERVER_DB_NAME" : "F1SERVER_DB_HOST")} is not set");
+
+            return DatabaseConfigurationState.Incomplete;
+        }
+
+        Console.WriteLine("   Database information not exists!");
+
+        return DatabaseConfigurationState.NotConfigured;
+    }
 
     /// <summary>
     /// Reads and outputs the web interface configuration from the environment variables
@@ -90,12 +163,26 @@ public static class Program
     /// <returns>Whether the web interface should be activated</returns>
     internal static bool CheckWebConfiguration(bool hasDatabase)
     {
-        throw new NotImplementedException();
-    }
-#pragma warning restore RH2003
+        var webEnabled = Environment.GetEnvironmentVariable("F1SERVER_WEB")?.Equals("true", StringComparison.OrdinalIgnoreCase) == true;
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
+        if (webEnabled && hasDatabase)
+        {
+            Console.WriteLine("   Activating web interface");
+
+            return true;
+        }
+
+        if (webEnabled)
+        {
+            Console.WriteLine("   No web interface: F1SERVER_WEB needs F1SERVER_DB_HOST and F1SERVER_DB_NAME");
+        }
+        else
+        {
+            Console.WriteLine("   No web interface");
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Writes the database start-up failure to the standard error output
@@ -103,12 +190,9 @@ public static class Program
     /// <param name="lastError">Error text of the failed start-up</param>
     internal static void WriteDatabaseStartupFailure(string? lastError)
     {
-        throw new NotImplementedException();
+        Console.Error.WriteLine("Database start-up failed, the service stops:");
+        Console.Error.WriteLine(lastError);
     }
-#pragma warning restore RH2003
-
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
 
     /// <summary>
     /// Flushes and shuts down the observability providers
@@ -116,12 +200,9 @@ public static class Program
     /// <param name="serviceProvider">A <see cref="IServiceProvider"/> containing the configured services</param>
     internal static void ShutdownObservability(IServiceProvider serviceProvider)
     {
-        throw new NotImplementedException();
+        serviceProvider.GetRequiredService<ObservabilityConfiguration>().Dispose();
+        serviceProvider.GetRequiredService<F1ServerApplicationData>().LoggerFactory?.Dispose();
     }
-#pragma warning restore RH2003
-
-    // Skeleton: removed with the implementation
-#pragma warning disable S1144
 
     /// <summary>
     /// Initializes and configures a new <see cref="ServiceProvider"/> instance with the required services
@@ -145,10 +226,6 @@ public static class Program
 
         return services.BuildServiceProvider();
     }
-#pragma warning restore S1144
-
-    // Skeleton: removed with the implementation
-#pragma warning disable S1144
 
     /// <summary>
     /// Check whether telemetry is enabled
@@ -208,10 +285,6 @@ public static class Program
             Console.WriteLine("Observability not available!");
         }
     }
-#pragma warning restore S1144
-
-    // Skeleton: removed with the implementation
-#pragma warning disable S1144
 
     /// <summary>
     /// Configures telemetry settings for the application based on environment variables
@@ -245,10 +318,6 @@ public static class Program
             Console.WriteLine("Live telemetry not available!");
         }
     }
-#pragma warning restore S1144
-
-    // Skeleton: removed with the implementation
-#pragma warning disable S1144
 
     /// <summary>
     /// Start application or client or test mode
@@ -294,7 +363,6 @@ public static class Program
             Console.ReadKey();
         }
     }
-#pragma warning restore S1144
 
     /// <summary>
     /// Start the application in container or normal mode
@@ -442,9 +510,6 @@ public static class Program
         }
     }
 
-    // Skeleton: removed with the implementation
-#pragma warning disable S1144,S1172
-
     /// <summary>
     /// Output statistics
     /// </summary>
@@ -454,10 +519,6 @@ public static class Program
     {
         WriteStatistics(statistics, _useLogging);
     }
-#pragma warning restore S1144,S1172
-
-    // Skeleton: removed with the implementation
-#pragma warning disable S1144,S1172
 
     /// <summary>
     /// Connection status changed
@@ -472,10 +533,6 @@ public static class Program
             Console.WriteLine("Listening for telemetry data...");
         }
     }
-#pragma warning restore S1144,S1172
-
-    // Skeleton: removed with the implementation
-#pragma warning disable S1144,S1172
 
     /// <summary>
     /// Error while processing a received packet
@@ -489,7 +546,6 @@ public static class Program
             Console.WriteLine($"Processing error occurred: {processingError}");
         }
     }
-#pragma warning restore S1144,S1172
 
     #endregion // Methods
 }

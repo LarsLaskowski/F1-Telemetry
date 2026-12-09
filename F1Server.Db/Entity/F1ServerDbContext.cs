@@ -34,6 +34,11 @@ public sealed class F1ServerDbContext : DbContext
     /// </summary>
     private const string Localhost = "localhost";
 
+    /// <summary>
+    /// Message of the exception thrown when the MariaDB / MySQL server version cannot be read
+    /// </summary>
+    private const string MariaDbVersionUnreadable = "The MariaDB / MySQL server version could not be read";
+
     #endregion // Constants
 
     #region Fields
@@ -139,9 +144,6 @@ public sealed class F1ServerDbContext : DbContext
         return optionsBuilder.Options;
     }
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
-
     /// <summary>
     /// Splits a configured server address into host and port
     /// </summary>
@@ -150,9 +152,25 @@ public sealed class F1ServerDbContext : DbContext
     /// <returns>The host and the port</returns>
     internal static (string Host, uint Port) SplitServerAddress(string server, uint defaultPort)
     {
-        throw new NotImplementedException();
+        if (string.IsNullOrWhiteSpace(server))
+        {
+            return (Localhost, defaultPort);
+        }
+
+        var separatorIndex = server.IndexOf(':');
+
+        if (separatorIndex < 0)
+        {
+            return (server, defaultPort);
+        }
+
+        if (uint.TryParse(server[(separatorIndex + 1)..], out var port) == false)
+        {
+            port = defaultPort;
+        }
+
+        return (server[..separatorIndex], port);
     }
-#pragma warning restore RH2003
 
     #endregion // Static methods
 
@@ -295,21 +313,9 @@ public sealed class F1ServerDbContext : DbContext
     /// <param name="databaseConfiguration">Database configuration data</param>
     private static void ConfigureMariaDb(DatabaseConfigurationData databaseConfiguration)
     {
-        var serverName = databaseConfiguration.Server;
-        uint serverPort = 3306;
+        var (serverName, serverPort) = SplitServerAddress(databaseConfiguration.Server, 3306);
+
         ServerVersion? dbServerVersion = null;
-
-        if (string.IsNullOrWhiteSpace(serverName) == false && serverName.Contains(':'))
-        {
-            var serverSplit = serverName.Split(':');
-
-            serverName = serverSplit[0];
-
-            if (uint.TryParse(serverSplit[1], out serverPort) == false)
-            {
-                serverPort = 3306;
-            }
-        }
 
         if (databaseConfiguration.Logger is not null && ShouldLogConfiguration())
         {
@@ -346,6 +352,8 @@ public sealed class F1ServerDbContext : DbContext
                     RecordConfigurationError(databaseConfiguration.AppMetrics, ex);
 
                     databaseConfiguration.Logger?.ErrorConnectingMariaDb(ex);
+
+                    throw new DbException(MariaDbVersionUnreadable, ex);
                 }
             }
         }
@@ -354,6 +362,8 @@ public sealed class F1ServerDbContext : DbContext
             if (ServerVersion.TryParse(DbServerVersion, out dbServerVersion) == false)
             {
                 databaseConfiguration.Logger?.ErrorParsingServerVersion(DbServerVersion);
+
+                throw new DbException(MariaDbVersionUnreadable);
             }
         }
 
@@ -425,25 +435,7 @@ public sealed class F1ServerDbContext : DbContext
     /// <param name="databaseConfiguration">Database configuration data</param>
     private static void ConfigurePostgreSql(DatabaseConfigurationData databaseConfiguration)
     {
-        var serverName = "localhost";
-        uint serverPort = 5432;
-
-        if (string.IsNullOrWhiteSpace(databaseConfiguration.Server) == false && databaseConfiguration.Server.Contains(':'))
-        {
-            var serverSplit = databaseConfiguration.Server.Split(':');
-
-            serverName = serverSplit[0];
-
-            if (uint.TryParse(serverSplit[1], out serverPort) == false)
-            {
-                serverPort = 5432;
-            }
-        }
-
-        if (databaseConfiguration.Logger is not null && ShouldLogConfiguration())
-        {
-            databaseConfiguration.Logger.ConfiguringPostgreSql(serverName, databaseConfiguration.Database, databaseConfiguration.User);
-        }
+        var (serverName, serverPort) = SplitServerAddress(databaseConfiguration.Server, 5432);
 
         var connectionStringBuilder = new NpgsqlConnectionStringBuilder
                                       {
