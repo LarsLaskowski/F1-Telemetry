@@ -62,7 +62,10 @@ specification `docs/F1 20XX Telemetry.md`):
 - Car Setups (5), Lobby Info (9), Car Damage (10), Tyre Sets (12) and Motion Ex (13), Motion packets before F1 2021,
   packets with any other id and packets of any other packet format are not evaluated; no error is reported for them.
 - Event packets are used only for the session start (`SSTA`), session end (`SEND`) and flashback (`FLBK`) events.
-  Car Telemetry 2 packets are read but not evaluated.
+  Car Telemetry 2 and Time Trial packets are read but not evaluated.
+- A packet whose packet format is not one of F1 2019 to F1 2026 (for example 2018 or 2027) is ignored before any
+  session tracking: it registers no game version, takes no part in the session change detection and changes neither
+  the recorded session nor the statistics' session. It is still logged by raw packet logging.
 - A read packet must be at least as long as the packet size the game's specification gives for its type and
   version; trailing bytes beyond it are ignored. Two exceptions: Event packets of F1 2022 need only 36 bytes and
   those of F1 2023 and 2024 only 41 bytes, and Lap Data packets have no minimum size — the cars whose data lies
@@ -79,8 +82,9 @@ specification `docs/F1 20XX Telemetry.md`):
 ### Session change detection
 
 - The unique session id in the header identifies the session. A received packet with session id `0` is treated as
-  part of the session of the packet before it.
-- When the session id differs from the one of the previous packet, the new session starts with its first `SSTA`
+  part of the session of the previous packet of a supported game version that had a session id other than `0`; with
+  no such packet before it, it keeps session id `0`.
+- When the session id differs from the one of the previous packet of a supported game version, the new session starts with its first `SSTA`
   event or its first packet of another type than Event and Final Classification: from then on nothing of the
   previous session is evaluated any more.
 - Recording of the new session begins with its first Session packet that is recordable. A Session packet is not
@@ -96,19 +100,29 @@ specification `docs/F1 20XX Telemetry.md`):
 - Raw packet logging is available only when the service runs in its container image. There, when
   `F1SERVER_RUN_TELEMETRY_LOGGING` is `true` (exactly, lower case; the image default is `false`) and the directory
   `/var/f1-telemetry` exists at startup, every received packet — from the game and from the replay port — is
-  written to disk. The console reports `Activating telemetry logging`
-  or `Logging is not enabled!` at startup.
+  written to disk. At startup the console prints one of these outcomes: `Activating telemetry logging` and
+  `Set logging path to <path>` when logging is on; `Logging is not enabled!` in the container with another setting;
+  `Telemetry logging not activated: /var/f1-telemetry does not exist!` in the container with the setting `true`
+  but without the directory; `Telemetry logging is only available in the container!` outside the container with the
+  setting `true` (with another setting, nothing). Outside the container logging stays off.
 - Each packet is written unchanged, byte for byte, to its own file
   `/var/f1-telemetry/<version>/<session id>/<type folder>/packet-<session id>-<number>`: `<version>` is the packet
   format (e.g. `2025`), `<session id>` the unique session id in decimal, and `<number>` a running packet number
   counted from service start across all received packets, zero-padded to at least 8 digits. Ordering the files by
   this number restores the order in which the packets were received.
 - The type folders are `motion`, `session`, `lapdata`, `event`, `participants`, `car-setups`, `car-telemetry`,
-  `car-status`, `finalclassification`, `lobby`, `car-damage`, `session-history`, `tyresets`, `motionex`,
-  `timetrial` and `lappositions`.
+  `car-telemetry-2`, `car-status`, `finalclassification`, `lobby`, `car-damage`, `session-history`, `tyresets`,
+  `motionex`, `timetrial` and `lappositions`; a packet with any other id goes to `not-specified`.
+- A packet with session id `0` is logged into the folder of the session it was assigned to (see session change
+  detection); one without such a session is not logged. Packets of an unsupported packet format are logged under
+  their own version folder, without session start lines.
 - For every logged packet, one line is appended to `/var/f1-telemetry/<version>/<session id>/received-packets.log`:
   `Timestamp: <yyyy-MM-dd HH:mm:ss.fff> UTC # Number: <number, 10 digits> | Type: <packet type>| Length: <bytes>`,
-  with the time the packet was received and the packet type name padded to 20 characters.
+  with the time the packet was received and the packet type name padded to 20 characters. The directory of the file
+  is created when it is missing.
+- Before the line of a packet of a supported game version whose (game version, session id) differs from the previous
+  logged packet's, a line `Timestamp: <time> UTC # Session starts` padded with `=` is appended: for every session,
+  not only the first. When the logged packets alternate between sessions, each switch gets such a line.
 - When the session id changes, the `received-packets.log` of the previous session gets a summary between two
   separator lines — packets received in total, errors, and per packet type the number received and the average
   processing time in milliseconds —, followed by a line `Timestamp: <time> UTC # Session finished` padded with `=`.
@@ -132,13 +146,17 @@ specification `docs/F1 20XX Telemetry.md`):
   the metrics ([Observability](observability.md)). The reason names the received and the expected minimum length for
   a too short packet. The packet is skipped; processing continues with the next one.
 - Ignored packets — of an unsupported type, version or packet id — are not reported as errors.
+- A protocol line (packet line, session start or session summary) that cannot be written is logged as an error;
+  the packet file and the processing are not affected.
 - A broken replay connection is logged as a warning; a framing error closes the connection without a message.
 - A packet file that cannot be written is logged as an error; the packet is still processed.
 - Packets still queued when the service shuts down are discarded.
 
 ## Related decisions
 
-None recorded yet.
+- [0006: Raw packet logging runs only in the container](../decisions/0006-raw-packet-logging-only-in-the-container.md)
+- [0007: Packets of unsupported game versions are ignored before session tracking](../decisions/0007-packets-of-unsupported-game-versions-are-ignored.md)
+- [0008: Time trial sessions stay unrecorded and the time trial processor is removed](../decisions/0008-time-trial-processor-removed.md)
 
 ## Not here
 

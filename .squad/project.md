@@ -77,7 +77,7 @@ change with it.
 
 **A new game year or packet layout** touches:
 - the game-version dispatch of `F1Server.Core/PacketAnalyzer.cs` and of every `PacketTo*` transformer, with the
-  expected sizes in `ConstData`
+  expected sizes in `ConstData` and `PacketHeader.HeaderSize` (decides the supported versions)
 - the data classes of the year in `F1Server.Core/Packets/Data/F1-20XX/` and `PacketDataHierarchyTests`
 - the per-year test folder `F1Server.Tests/F1-20XX/` with recorded packets in `F1Server.Tests/SampleData/`
 - the specification `docs/F1 20XX Telemetry.md` and *Game version specifications* in `docs/ARCHITECTURE.md`

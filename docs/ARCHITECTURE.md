@@ -65,8 +65,10 @@ tooling workaround.
    ports, the accepted packets and the raw packet logging are described in
    [Telemetry ingestion](areas/telemetry-ingestion.md).
 2. Every received packet goes to **`PacketProcessor.ProcessPacket`**
-   (`F1Server.Service/Runtime/PacketProcessor.cs`), which tracks session and game
-   version changes and hands the raw bytes to `PacketAnalyzer.GetPacketData`.
+   (`F1Server.Service/Runtime/PacketProcessor.cs`), which ignores packets of an
+   unsupported game version, tracks session and game version changes of the others
+   ([decision 0007](decisions/0007-packets-of-unsupported-game-versions-are-ignored.md))
+   and hands the raw bytes to `PacketAnalyzer.GetPacketData`.
 3. **`PacketAnalyzer`** (`F1Server.Core/PacketAnalyzer.cs`) dispatches on
    `PacketHeader.PacketType` to one reusable `PacketToXBase`-derived transformer per
    packet kind (e.g. `PacketToSessionData`). The class doc explains why exactly one
@@ -104,8 +106,8 @@ tooling workaround.
 5. The resulting typed object goes back through `PacketProcessor`, which asks
    **`ProcessorFactory.GetProcessor`** (`F1Server.Service/Processors/ProcessorFactory.cs`)
    for a `BaseProcessor` keyed by `PacketTypes` (Session, Participants, LapData,
-   SessionHistory, CarStatus, CarTelemetry, FinalClassification, TimeTrial,
-   LapPositions, Motion). Processors are cached **per session** and the cache is cleared
+   SessionHistory, CarStatus, CarTelemetry, FinalClassification,
+   LapPositions, Motion; the Time Trial packet gets none, see [decision 0008](decisions/0008-time-trial-processor-removed.md)). Processors are cached **per session** and the cache is cleared
    whenever the session changes, because processor instances hold header
    information for the session they were created for and must not leak state
    across sessions.
