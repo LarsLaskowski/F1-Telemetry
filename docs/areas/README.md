@@ -29,4 +29,15 @@ operator or another component can rely on — formats, limits, error behavior, g
 <!-- project:begin area-index -->
 | Area | Scope | Not here |
 | ---- | ----- | -------- |
+| [Telemetry ingestion](telemetry-ingestion.md) | The fixed UDP telemetry and TCP replay ports, which packets and game versions (2019–2026) are accepted and evaluated, session change detection and recordability, raw packet logging | What is stored ([Sessions](sessions.md)), live push ([Live session](live-session.md)), shapes ([Track shapes](track-shapes.md)) |
+| [Storage](storage.md) | The three database providers and their variables, automatic migration at startup, data access error reporting, UTC timestamps | Which domain data is stored ([Sessions](sessions.md) and the other areas) |
+| [Sessions](sessions.md) | What is stored per session (participants, laps, time table, fastest laps, final classification, car telemetry of every car on recordable laps), when a session is finished, deleting a session, the session endpoints | Recordability ([Telemetry ingestion](telemetry-ingestion.md)), shapes, championships |
+| [Championships and statistics](championships-statistics.md) | Creating a championship, assigning sessions to it, server statistics, with their endpoints | Session data itself ([Sessions](sessions.md)) |
+| [Track shapes](track-shapes.md) | The track list, learning outlines from Motion and LapData, storing one per track and game version, the shape endpoints | The live map ([Live session](live-session.md)) |
+| [Live session](live-session.md) | The `/live` hub, live session polling and messages, live positions and their throttling, the client behavior of the live view | Learned shapes ([Track shapes](track-shapes.md)), general HTTP rules ([Web API](web-api.md)) |
+| [Web API](web-api.md) | Cross-cutting HTTP rules: routes, CORS, Swagger, no authentication, verbs for mutating calls, health endpoints, the web API switch | The domain endpoints (their areas) |
+| [Observability](observability.md) | OpenTelemetry traces, metrics and logs and when each is active, database command tracing, the InfluxDB export | Raw packet logging ([Telemetry ingestion](telemetry-ingestion.md)) |
+| [Deployment](deployment.md) | The two Docker images, their ports and volumes, the web app configuration, the nginx proxy for `/api` and `/live`, Docker health checks, `TZ` | Database variables ([Storage](storage.md)), OTLP variables ([Observability](observability.md)), the release process (`CONTRIBUTING.md`) |
+| [Web app](web-app.md) | Pages and navigation of the Angular app, historical sessions, championships, tracks and statistics pages, the demo build | The live view ([Live session](live-session.md)), API formats (domain areas) |
+| [Desktop tools](desktop-tools.md) | `F1ReplayClient`, `F1PacketTester` and `F1SessionFolderRename`: what each reads, sends and changes | How the server accepts replay packets ([Telemetry ingestion](telemetry-ingestion.md)) |
 <!-- project:end area-index -->

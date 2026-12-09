@@ -18,7 +18,7 @@ Run `ng build` to build the project. The build artifacts will be stored in the `
 ## Demo (GitHub Pages)
 
 The demo is a static build of the web app without a server: `npm run build:demo` (configuration `demo`
-in `angular.json`) swaps in a `DemoApiInterceptor` that answers every `api/...` request from the JSON
+in `angular.json`) swaps in a `DemoApiInterceptor` that answers the `api/...` GET requests from the JSON
 files in `src/demo-data/api`, and a `DemoSignalrService` that replays the live session recorded in
 `src/demo-data/live/recording.json` in an endless loop. Changes (deleting sessions, championships) are
 rejected. `npm run start:demo` serves the demo locally at `http://localhost:4810/F1-Telemetry/`.

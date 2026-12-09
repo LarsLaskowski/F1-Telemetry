@@ -6,7 +6,10 @@ is recoverable from the code, comments or existing docs, *why* it looks the way 
 does. It complements [`README.md`](../README.md) (setup and configuration),
 [`CONTRIBUTING.md`](CONTRIBUTING.md) (workflow), [`UNIT_TESTS.md`](UNIT_TESTS.md)
 (test conventions) and [`dependency-decisions.md`](dependency-decisions.md) (NuGet
-package choices) rather than repeating them.
+package choices) rather than repeating them. What the system does and guarantees — formats,
+limits, defaults, error behavior — is stated once per area in the
+[area documents](areas/README.md); the sections below link them instead of repeating that
+behavior.
 
 Where a design decision is not explained anywhere in the repository, this document
 says so explicitly instead of inventing a rationale (see
@@ -35,6 +38,20 @@ Two runtime processes ship as two Docker images (see [Deployment](#deployment)):
 the .NET service (UDP listener, packet processing, REST API, SignalR hub) and the
 Angular web app (served as static files by nginx).
 
+| Area | Covers |
+| ---- | ------ |
+| [Telemetry ingestion](areas/telemetry-ingestion.md) | Ports, accepted packets and game versions, session changes, raw packet logging |
+| [Storage](areas/storage.md) | Database providers and their configuration, migrations, data access errors |
+| [Sessions](areas/sessions.md) | What is stored per session and the session endpoints |
+| [Championships and statistics](areas/championships-statistics.md) | Championships, statistics and their endpoints |
+| [Track shapes](areas/track-shapes.md) | Learning, storing and serving track outlines |
+| [Live session](areas/live-session.md) | The `/live` hub, live session data and live positions |
+| [Web API](areas/web-api.md) | Cross-cutting HTTP rules, health endpoints |
+| [Observability](areas/observability.md) | OpenTelemetry signals and the InfluxDB export |
+| [Deployment](areas/deployment.md) | Docker images, web app configuration, nginx proxy |
+| [Web app](areas/web-app.md) | Pages of the Angular app and the demo build |
+| [Desktop tools](areas/desktop-tools.md) | Replay client, packet tester, session folder rename |
+
 The solution file is `.slnx` rather than the legacy `.sln` format — this is simply
 the current Visual Studio standard for solution files, not a migration artifact or
 tooling workaround.
@@ -44,8 +61,9 @@ tooling workaround.
 ## Packet ingestion & processing pipeline
 
 1. **`TelemetryClient`** (`F1Server.Service`) opens a `UdpClient` on the telemetry
-   port (`20777` by default) and a `TcpListener` on the replay port (telemetry port
-   + 1, `20778` by default) and receives asynchronously.
+   port and a `TcpListener` on the replay port and receives asynchronously. The
+   ports, the accepted packets and the raw packet logging are described in
+   [Telemetry ingestion](areas/telemetry-ingestion.md).
 2. Every received packet goes to **`PacketProcessor.ProcessPacket`**
    (`F1Server.Service/Runtime/PacketProcessor.cs`), which tracks session and game
    version changes and hands the raw bytes to `PacketAnalyzer.GetPacketData`.
@@ -91,78 +109,44 @@ tooling workaround.
    whenever the session changes, because processor instances hold header
    information for the session they were created for and must not leak state
    across sessions.
-6. The processor persists the object through **`RepositoryFactory`** (see below).
+6. The processor persists the object through **`RepositoryFactory`** (see below);
+   what is stored per session is described in [Sessions](areas/sessions.md).
 
 ## Learned track shapes
 
 EA publishes no track maps, and the telemetry carries no track outline either, so
 the outline of every track is learned from the cars driving on it
-(`F1Server.Service/Tracks`):
+(`F1Server.Service/Tracks`): `SessionProcessor` creates a `TrackShapeRecorder` for a
+recorded session, `MotionProcessor` feeds it the paired Motion and LapData samples,
+`TrackShapeBuilder` turns them into an outline and `TrackShapeRepository` stores it.
+How a shape is learned, when it is stored and how it is served is described in
+[Track shapes](areas/track-shapes.md).
 
-- The world position of a car comes from the **Motion** packet, its lap distance
-  from the **LapData** packet. Both are sent as separate packets per frame, so
-  **`TrackShapeRecorder`** pairs them by `FrameIdentifier` instead of using the
-  latest lap distance; at low packet rates the car would otherwise have moved tens
-  of meters between both packets. Only active cars on track outside the pit lane
-  contribute positions, so the pit lane never becomes part of the outline.
-- **`TrackShapeBuilder`** groups the positions of all cars by lap distance into
-  5 m segments, takes the per-coordinate median of each segment (robust against
-  spins and different racing lines), resamples the result to one point every 5 m
-  starting at the start/finish line, and smooths it with a short moving average.
-  Stretches of up to 50 m without a position are interpolated, which keeps
-  recordings with a low packet rate usable.
-- The shape is stored once the lap is covered and a car crossed the start/finish
-  line afterwards, so the last stretch of the first driven lap is recorded rather
-  than interpolated. `SessionProcessor` only creates a recorder when no shape of
-  the track exists yet, and `MotionProcessor` stores it through
-  `TrackShapeRepository`.
-- Shapes are stored **per track and game version** (`TrackShapes` with its
-  `TrackShapePoints`), because the world coordinates of a track can change
-  between game releases. Motion packets are only decoded since F1 2021, so
-  older games learn no shapes.
+- **Why the median of all cars:** the per-segment median is robust against spins
+  and different racing lines, and pairing Motion and LapData by frame instead of
+  taking the latest lap distance keeps low packet rates usable.
+- **Why per track and game version:** the world coordinates of a track can change
+  between game releases, so a shape learned in one game is not reused for another.
 
 ## Live positions
 
-The driver tracker shows every car of the live session on the learned outline:
+The driver tracker shows every car of the live session on the learned outline.
+**`MotionProcessor`** turns the Motion packets of a valid session into an immutable
+**`LivePositionsData`** snapshot (`LivePositionsBuilder`); the hosted
+**`LivePositionsBroadcaster`** (`F1Server.WebApi/Core`) sends it to the subscribed
+clients, and **`TrackMapComponent`** draws it in the web app. The snapshot content,
+the rates, the hub group and the client behavior are described in
+[Live session](areas/live-session.md).
 
-- **`MotionProcessor`** turns the Motion packets of a valid session into an
-  immutable **`LivePositionsData`** snapshot (`LivePositionsBuilder`): one entry
-  per known participant with driver, team, car number, position in the session,
-  driver status, player flag and the world position X/Z (the ground plane). The
-  snapshot also names the session, the track and the game version, so a client
-  can load the matching shape via `GET api/Tracks/Track/{trackId}/Shape/{gameVersionId}`.
 - **Why throttled by session time:** the game sends up to 60 Motion packets per
-  second. A snapshot is only created when at least 0.1 s of session time passed
-  (with a small tolerance for irregular packet intervals), so clients get about
-  10 updates per second independent of the configured packet rate. Using the
-  session time instead of the wall clock keeps the throttling deterministic for
-  replays and tests, stops updates while the game is paused, and publishes
-  immediately after a flashback, when the session time jumps back.
-- The processing thread only replaces the snapshot reference in
-  `F1ServerApplicationData.LivePositions`; it never waits for clients. The hosted
-  **`LivePositionsBroadcaster`** (`F1Server.WebApi/Core`) checks every 100 ms for
-  a new snapshot and sends each one once as `"LivePositionsUpdated"`. The snapshot
-  is cleared when the session ends or a new one starts.
-- The positions are only sent to clients that called the hub method
-  `SubscribeLivePositions` (group `LivePositions`), because ten updates per second
-  with 20+ cars are wasted bandwidth for pages without the tracker.
-  `UnsubscribeLivePositions` leaves the group again.
-- In the frontend, **`TrackMapComponent`** (`app-track-map`, shown on the live
-  session page) subscribes through `SignalrService.subscribeLivePositions()`,
-  which counts the subscribers, joins the group once connected and joins again
-  after an automatic reconnect, because the server forgets the groups of a
-  reconnected connection. The component loads the outline for the track and game
-  version named in the snapshot, draws it as SVG (`utils/trackmap.ts`) and moves
-  a dot per car in team color with a 100 ms CSS transition, so the cars glide
-  between two snapshots. Cars in the garage are hidden. If the outline is not
-  learned yet, it is requested again every 30 seconds. A legend next to the map
-  lists the drivers by position; hovering a legend entry or a row of the live
-  time table (input `highlightedCar`) enlarges that car, rings it and dims the
-  others.
-- The **Tracks** page shows the learned outline instead of the stored track
-  image once one exists. `GET api/Tracks/Track/{trackId}/Shape` returns the
-  outline of the most recent game version (by game version year), because the
-  tracks page lists sessions of all game versions.
+  second. Throttling by session time instead of the wall clock keeps it
+  deterministic for replays and tests, stops updates while the game is paused,
+  and publishes immediately after a flashback, when the session time jumps back.
+- **Why the processing thread never waits:** it only replaces the snapshot
+  reference in `F1ServerApplicationData.LivePositions`; sending is the
+  broadcaster's job, so a slow client never delays packet processing.
+- **Why a subscription group:** ten updates per second with 20+ cars are wasted
+  bandwidth for pages without the tracker.
 - **Map orientation:** the SVG uses the world X/Z coordinates unchanged.
   Inverting Z (the usual "Y up" conversion) mirrors the tracks, which was
   verified against the known direction of travel of the recorded tracks
@@ -209,16 +193,14 @@ The driver tracker shows every car of the live session on the learned outline:
   ```
 
 - **`RepositoryBase<TQueryable, TEntity>`** exposes `GetQuery()` returning
-  `AsNoTracking()` queries, plus a shared `LastError` property. `LastError` exists
-  specifically to let a caller distinguish "the repository caught an exception"
-  from "the query legitimately found nothing" — both would otherwise look like a
-  `null`/empty result to the caller.
+  `AsNoTracking()` queries, plus a shared `LastError` property that the write
+  methods set and that feeds the database error metric. How data access reports
+  errors is described in [Storage](areas/storage.md).
 - **Provider selection is runtime configuration, not a build-time choice.**
-  `F1ServerDbContext.DetectServerType()` reads `F1SERVER_DATABASE_TYPE`
-  (`1` = MariaDB/MySQL, `2` = MSSQL, `3` = PostgreSQL, `99` = EF Core in-memory,
-  used only by `F1Server.Tests`; unset defaults to `1`/MariaDB). One Docker image
-  therefore serves all three supported databases — the provider is picked by an
-  environment variable, not by shipping separate images per database.
+  `F1ServerDbContext.DetectServerType()` reads `F1SERVER_DATABASE_TYPE` (values
+  and defaults in [Storage](areas/storage.md)). One Docker image therefore serves
+  all three supported databases — the provider is picked by an environment
+  variable, not by shipping separate images per database.
 - **Migrations are split into three projects** (`F1Server.Db.MsSqlMigrations`,
   `F1Server.Db.MySqlMigrations`, `F1Server.Db.PostgreSqlMigrations`) instead of
   one. The repository does not state the reason explicitly, but it follows
@@ -229,32 +211,28 @@ The driver tracker shows every car of the live session on the learned outline:
   supporting three databases from one codebase rather than an arbitrary
   organizational choice. Because of this, schema changes must be applied to all
   three provider projects to keep them in sync (see the migration workflow in
-  [`AGENTS.md`](../AGENTS.md)).
+  [`AGENTS.md`](../AGENTS.md)); the automatic migration at startup is described in
+  [Storage](areas/storage.md).
 
 ## Web API & real-time updates
 
 - **`WebHosting.cs`** (`F1Server.WebApi`) is the composition root: it registers
   the business services (`ChampionshipService`, `CarTelemetryService`, etc.) so
   that "the controllers stay limited to the transport concerns", wires up
-  Swagger, `HybridCache` (5-minute default expiration), a permissive CORS
-  policy, static file serving for the Angular build, and maps the SignalR hub.
-- **Why `HybridCache` instead of plain `IMemoryCache`:** `HybridCache` combines
-  a local in-process L1 cache with an optional distributed L2 cache behind the
-  same API. Only the L1 layer is used today, but the choice was made
-  deliberately so that a distributed cache (e.g. Redis) could be added later —
-  for example to share cache state across multiple service instances — without
-  changing any of the caching call sites throughout the code.
+  Swagger (Development only), the caches, CORS, and maps the SignalR hub. The
+  service serves no web app files; the web app has its own image. The HTTP rules
+  every endpoint follows are described in [Web API](areas/web-api.md).
+- **`HybridCache`** is registered (with a 5-minute default expiration) because it
+  combines a local L1 cache with an optional distributed L2 cache behind the same
+  API, so a distributed cache could be added later without changing call sites.
+  No code uses it yet; the session list caches through `IMemoryCache`
+  ([#725](https://github.com/LarsLaskowski/F1-Telemetry/issues/725)).
 - **Controllers stay thin** by design: business logic lives in services/processors,
   controllers only translate HTTP requests into service calls.
-- **`LiveSessionHub`** (`/live`) only offers the server-invokable methods
-  `SubscribeLivePositions` / `UnsubscribeLivePositions` for the group of the live
-  positions (see [Live positions](#live-positions)). All other broadcasting is
-  driven by `LiveSessionController`. The first `GET api/LiveSession` request starts
-  its `TimerManager` polling. On every tick it sends `"IsLiveSession"` so late-joining
-  clients receive the current state. It also sends `"LiveSessionDataUpdated"` on
-  every tick when live session data exists. Both go to every connected client via
-  `IHubContext<LiveSessionHub>.Clients.All.SendAsync`. The hub is a
-  broadcast channel, not an RPC endpoint.
+- **`LiveSessionHub`** (`/live`) is a broadcast channel, not an RPC endpoint: its
+  only methods join and leave the live positions group, and all other messages are
+  sent by `LiveSessionController` through its `TimerManager` polling. Methods,
+  messages and their timing are described in [Live session](areas/live-session.md).
 - **No authentication or authorization is implemented.** Every controller action
   and the `/live` hub are anonymously reachable; this is a documented, deliberate
   fact (see [`AGENTS.md`](../AGENTS.md)), not an oversight to silently work
@@ -279,20 +257,13 @@ The driver tracker shows every car of the live session on the learned outline:
 - **`F1Server.Observability`** builds three independent OpenTelemetry pipelines —
   tracing, metrics and logging — each configured separately in
   `ObservabilityConfiguration`.
-- Activation is **conditional and per-signal**: startup only attempts to
-  configure observability when `F1SERVER_OTLP_TARGET` parses to a known numeric
-  value *and* at least one of `F1SERVER_OTLP_TRACES_URL` /
-  `F1SERVER_OTLP_METRICS_URL` / `F1SERVER_OTLP_LOGGING_URL` (or the legacy
-  `F1SERVER_OTLP_URL` fallback for traces) is set. Each signal is then enabled
-  independently based on whether its own endpoint variable is present. When
-  nothing is configured, startup logs that observability is unavailable and the
-  service keeps running normally. In other words, the application does not
-  require an OpenTelemetry collector to function — observability is opt-in
-  infrastructure layered on top of a service that works without it, which
-  matters for anyone running the Docker image standalone without the rest of an
-  observability stack.
-- All exporters use OTLP/**gRPC**, so configured endpoints must point at a
-  gRPC-capable collector (typically port `4317`).
+- Activation is **conditional and per-signal**: each signal is enabled
+  independently by its own endpoint variable, and the service runs normally
+  without any of them. The application therefore does not require an
+  OpenTelemetry collector to function — observability is opt-in infrastructure
+  layered on top of a service that works without it, which matters for anyone
+  running the Docker image standalone. The variables, exporters and the optional
+  InfluxDB export are described in [Observability](areas/observability.md).
 
 ## Desktop tools and F1Server.Shared
 
@@ -304,17 +275,12 @@ The driver tracker shows every car of the live session on the learned outline:
   captures on disk; the live UDP/DB pipeline has no use for them, which is why
   the boundary is kept strict rather than folding this into a shared core
   library.
-- **`F1ReplayClient`** (WPF) replays previously recorded packet files to the
-  service's TCP replay port, so a session can be re-processed without a live
-  game running. By default the packets are sent as fast as possible; the option
-  *Replay in real time* paces them by the session time in their headers
-  (`RealTimePacer` in `F1Server.Shared`), which is needed whenever the live view
-  is observed or recorded, e.g. for the [demo](#frontend-architecture).
-- **`F1PacketTester`** (console) reads recorded packet files from disk and runs
-  them through packet analysis for format verification/debugging outside the
-  live pipeline.
-- **`F1SessionFolderRename`** (console) renames session subfolders of logged
-  packet captures via a dedicated `FolderRenameProcessor`.
+- **`F1ReplayClient`** (WPF) replays recorded packet files to the service's
+  replay port, so a session can be re-processed without a live game running;
+  **`F1PacketTester`** (console) checks recorded packet files for a few known
+  anomalies; **`F1SessionFolderRename`** (console) renames the session folders of
+  logged packet captures. What each tool reads, sends and changes is described in
+  [Desktop tools](areas/desktop-tools.md).
 
 ## Frontend architecture
 
@@ -340,22 +306,23 @@ The driver tracker shows every car of the live session on the learned outline:
   plus a dedicated `SignalrService` wrapping `@microsoft/signalr`'s
   `HubConnectionBuilder` (with automatic reconnect) for the live `/live` hub
   feed. Reuse `SignalrService` for any new live-update feature instead of
-  opening a second hub connection.
+  opening a second hub connection. The pages are described in
+  [Web app](areas/web-app.md).
 - **Static demo without a server.** The build configuration `demo` replaces
   `environment.ts` and `src/app/demo/demo-providers.ts` (empty in every other
   build, so no demo code ships in the Docker image) and adds two providers:
-  `DemoApiInterceptor` maps every `api/...` GET request to a lower-case JSON file
-  in `demo-data/api` (mutating requests fail with 405), and `DemoSignalrService`
-  overrides `SignalrService.createConnection` with a `DemoHubConnection` that
-  replays `demo-data/live/recording.json` in a loop with the same messages and
-  rates as the hub. **Why this way:** the components call `HttpClient` and
+  `DemoApiInterceptor` answers the API requests from the JSON files in
+  `demo-data/api`, and `DemoSignalrService` overrides
+  `SignalrService.createConnection` with a `DemoHubConnection` that replays the
+  recorded live session; what the demo answers is described in
+  [Web app](areas/web-app.md). **Why this way:** the components call `HttpClient` and
   `SignalrService` directly, so swapping both at the DI level keeps every
   component unchanged and the demo cannot drift from the real data flow. The
   data in `F1ServerApp/src/demo-data` is real server output, recorded and
   exported - and anonymized - by `F1ServerApp/demo/export-demo-data.mjs`,
   because synthetic data cannot produce learned track shapes or plausible live
   positions. Asset URLs must stay relative to the base href (`assets/...`), since
-  the demo is served below `/F1-Telemetry/`.
+  the demo is served below a sub-path.
 
 ## Deployment
 
@@ -363,11 +330,12 @@ The driver tracker shows every car of the live session on the learned outline:
   built from its own multi-stage Dockerfile (`Dockerfile` at the repo root, and
   `F1ServerApp/Dockerfile`):
   - Service: `dotnet/sdk:11.0-alpine` build → publish → `dotnet/aspnet:11.0-alpine`
-    runtime. Exposes the telemetry UDP port, the replay TCP port, and the HTTP
-    API/SignalR port; health-checked via `GET /api/serverhealth`.
+    runtime.
   - Web app: `node:26-alpine` build (`npm ci && npm run build`) → `nginx:1-alpine`
-    runtime serving the compiled Angular bundle; health-checked via
-    `GET /api/health`.
+    runtime serving the compiled Angular bundle.
+
+  Ports, variables, the nginx proxy and the health checks of both images are
+  described in [Deployment](areas/deployment.md).
 - **Why two images instead of one:** the web app is built as a static SPA (a
   compiled Angular bundle with no server-side rendering), so it has no
   dependency on .NET at runtime — it only needs a static file server. Shipping
