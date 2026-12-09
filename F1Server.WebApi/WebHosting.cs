@@ -104,8 +104,7 @@ public class WebHosting : IWebHosting
         metrics.AddMeter("Microsoft.AspNetCore.Routing");
         metrics.AddMeter("Microsoft.AspNetCore.Server.Kestrel");
 
-        if (observabilityConfiguration.OpenTelemetryTarget == TracingTarget.OpenTelemetry
-            && observabilityConfiguration.OpenTelemetryMetricsEndpoint is { } metricsEndpoint)
+        if (observabilityConfiguration.OpenTelemetryMetricsEndpoint is { } metricsEndpoint)
         {
             metrics.AddOtlpExporter(o =>
                                     {

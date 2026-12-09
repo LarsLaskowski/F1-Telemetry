@@ -90,7 +90,7 @@ Tempo, Loki or InfluxDB) rely on it.
 - The two histograms use the bucket boundaries 0.001, 0.01, 0.5, 1, 5, 10, 15, 20, 35, 50, 75, 100 and 150 ms.
 - Alongside its own meter the service exports .NET runtime and process metrics and the event counters of the SQL Server
   client and of Entity Framework Core; while the HTTP API runs, also the ASP.NET Core metrics (requests, routing,
-  diagnostics, Kestrel) and those of outgoing HTTP calls, which are sent over OTLP when the target is `3`. No metric
+  diagnostics, Kestrel) and those of outgoing HTTP calls. No metric
   is exported twice.
 
 ### Logs
