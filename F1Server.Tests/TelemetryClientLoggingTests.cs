@@ -34,6 +34,16 @@ public class TelemetryClientLoggingTests
     private const int UdpTestPort = 47323;
 
     /// <summary>
+    /// UDP port used by the test of a packet without header, the TCP replay port is the next port number
+    /// </summary>
+    private const int HeaderlessTestPort = 47325;
+
+    /// <summary>
+    /// Packet type id outside the known packet types
+    /// </summary>
+    private const PacketTypes UnknownPacketType = (PacketTypes)200;
+
+    /// <summary>
     /// Game version written into the crafted packet headers
     /// </summary>
     private const ushort GameVersion = 2025;
@@ -96,9 +106,21 @@ public class TelemetryClientLoggingTests
     /// <returns>Packet bytes</returns>
     private static byte[] CreatePacket(PacketTypes packetType, ulong sessionId)
     {
+        return CreatePacket(GameVersion, packetType, sessionId);
+    }
+
+    /// <summary>
+    /// Creates a packet consisting of a 2023+ packet header only
+    /// </summary>
+    /// <param name="gameVersion">Game version written into the header</param>
+    /// <param name="packetType">Packet type written into the header</param>
+    /// <param name="sessionId">Session id written into the header</param>
+    /// <returns>Packet bytes</returns>
+    private static byte[] CreatePacket(ushort gameVersion, PacketTypes packetType, ulong sessionId)
+    {
         var packet = new byte[ConstData.F12023HeaderSize];
 
-        BinaryPrimitives.WriteUInt16LittleEndian(packet, GameVersion);
+        BinaryPrimitives.WriteUInt16LittleEndian(packet, gameVersion);
 
         // The header stores the packet id, which is the packet type minus one
         packet[6] = (byte)((int)packetType - 1);
@@ -109,26 +131,85 @@ public class TelemetryClientLoggingTests
     }
 
     /// <summary>
-    /// Counts the lines of a file that may still be written to, or returns 0 if it does not exist yet
+    /// Reads a file that may still be written to, or returns an empty text if it does not exist yet
     /// </summary>
     /// <param name="path">Path of the file</param>
-    /// <returns>Number of lines</returns>
-    private static int CountLines(string path)
+    /// <returns>Text of the file</returns>
+    private static string ReadText(string path)
     {
         if (File.Exists(path) == false)
         {
-            return 0;
+            return string.Empty;
         }
 
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
             using (var reader = new StreamReader(stream))
             {
-                return reader.ReadToEnd()
-                             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                             .Length;
+                return reader.ReadToEnd();
             }
         }
+    }
+
+    /// <summary>
+    /// Counts the packet lines of a protocol file that may still be written to
+    /// </summary>
+    /// <param name="path">Path of the protocol file</param>
+    /// <returns>Number of lines holding a packet number</returns>
+    private static int CountPacketLines(string path)
+    {
+        return ReadText(path).Split('\n').Count(line => line.Contains("# Number:", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Asserts that a protocol file holds exactly one session start line, before every packet line
+    /// </summary>
+    /// <param name="path">Path of the protocol file</param>
+    /// <param name="packetCount">Expected number of packet lines</param>
+    private static void AssertOneSessionStartBeforePackets(string path, int packetCount)
+    {
+        var lines = ReadText(path).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        var startIndexes = lines.Select((line, index) => (line, index))
+                                .Where(entry => entry.line.Contains("# Session starts", StringComparison.Ordinal))
+                                .Select(entry => entry.index)
+                                .ToArray();
+
+        var firstPacketIndex = Array.FindIndex(lines, line => line.Contains("# Number:", StringComparison.Ordinal));
+
+        Assert.HasCount(1, startIndexes, $"The protocol {path} must hold exactly one session start line!");
+        Assert.AreEqual(packetCount, lines.Count(line => line.Contains("# Number:", StringComparison.Ordinal)), $"The protocol {path} must hold one line per packet!");
+        Assert.IsLessThan(firstPacketIndex, startIndexes[0], $"The session start line of {path} must precede the packet lines!");
+    }
+
+    /// <summary>
+    /// Waits until a condition holds or ten seconds have passed
+    /// </summary>
+    /// <param name="condition">Condition to wait for</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>A task representing the asynchronous operation</returns>
+    private static async Task WaitForAsync(Func<bool> condition, CancellationToken cancellationToken)
+    {
+        var timeout = DateTime.UtcNow.AddSeconds(10);
+
+        while (condition() == false && DateTime.UtcNow < timeout)
+        {
+            await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Creates a received packet from raw bytes
+    /// </summary>
+    /// <param name="rawData">Raw packet bytes</param>
+    /// <returns>Received packet data</returns>
+    private static ReceivedPacketData CreateReceivedPacket(byte[] rawData)
+    {
+        var packetData = new ReceivedPacketData();
+
+        packetData.SetRawData(rawData);
+
+        return packetData;
     }
 
     /// <summary>
@@ -291,6 +372,7 @@ public class TelemetryClientLoggingTests
     /// </summary>
     /// <returns>A task representing the asynchronous operation</returns>
     [TestMethod]
+    [TestCategory("AC4")]
     public async Task TelemetryClientPacketLoggingPacketTypeTokenWritesPacketIntoTypeDirectory()
     {
         (PacketTypes PacketType, string Directory)[] expectedDirectories = [
@@ -310,7 +392,8 @@ public class TelemetryClientLoggingTests
                                                                                (PacketTypes.MotionEx, "motionex"),
                                                                                (PacketTypes.TimeTrial, "timetrial"),
                                                                                (PacketTypes.LapPositions, "lappositions"),
-                                                                               (PacketTypes.CarTelemetry2, "not-specified")
+                                                                               (PacketTypes.CarTelemetry2, "car-telemetry-2"),
+                                                                               (UnknownPacketType, "not-specified")
                                                                            ];
 
         var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
@@ -385,7 +468,7 @@ public class TelemetryClientLoggingTests
 
                     var timeout = DateTime.UtcNow.AddSeconds(10);
 
-                    while (CountLines(protocolPath) < packetCount && DateTime.UtcNow < timeout)
+                    while (CountPacketLines(protocolPath) < packetCount && DateTime.UtcNow < timeout)
                     {
                         await Task.Delay(25, TestContext.CancellationToken).ConfigureAwait(false);
                     }
@@ -393,7 +476,217 @@ public class TelemetryClientLoggingTests
             }
 
             Assert.HasCount(packetCount, Directory.GetFiles(sessionPath), "Every packet of the session must be written into the session directory!");
-            Assert.AreEqual(packetCount, CountLines(protocolPath), "The protocol must hold one line per packet!");
+            Assert.AreEqual(packetCount, CountPacketLines(protocolPath), "The protocol must hold one packet line per packet!");
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that every session gets one session start line in its protocol file, before its packet lines
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task TelemetryClientPacketLoggingEverySessionWritesOneSessionStartLine()
+    {
+        const int packetsPerSession = 2;
+        const ulong secondSessionId = SessionId + 1;
+
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var firstProtocol = Path.Combine(rootPath, $"{GameVersion}", $"{SessionId}", "received-packets.log");
+        var secondProtocol = Path.Combine(rootPath, $"{GameVersion}", $"{secondSessionId}", "received-packets.log");
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(new F1ServerApplicationData()))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    telemetryClient.UsePacketLogging = true;
+                    telemetryClient.PacketLoggingPath = Path.Combine(rootPath, "#version", "#session", "#PacketType");
+                    telemetryClient.PacketLoggingProtocolName = Path.Combine(rootPath, "#version", "#session", "received-packets.log");
+
+                    for (var packetIndex = 0; packetIndex < packetsPerSession; packetIndex++)
+                    {
+                        var packet = CreatePacket(PacketTypes.LapData, SessionId);
+
+                        telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+                    }
+
+                    await WaitForAsync(() => CountPacketLines(firstProtocol) >= packetsPerSession, TestContext.CancellationToken).ConfigureAwait(false);
+
+                    for (var packetIndex = 0; packetIndex < packetsPerSession; packetIndex++)
+                    {
+                        var packet = CreatePacket(PacketTypes.LapData, secondSessionId);
+
+                        telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+                    }
+
+                    await WaitForAsync(() => CountPacketLines(secondProtocol) >= packetsPerSession, TestContext.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            AssertOneSessionStartBeforePackets(firstProtocol, packetsPerSession);
+            AssertOneSessionStartBeforePackets(secondProtocol, packetsPerSession);
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that the protocol file is written although its directory was not created by the packet path
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task TelemetryClientPacketLoggingProtocolInMissingDirectoryWritesLines()
+    {
+        const int packetCount = 2;
+
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var protocolPath = Path.Combine(rootPath, "protocols", $"{SessionId}", "received-packets.log");
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(new F1ServerApplicationData()))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    telemetryClient.UsePacketLogging = true;
+                    telemetryClient.PacketLoggingPath = Path.Combine(rootPath, "packets", "#version", "#session");
+                    telemetryClient.PacketLoggingProtocolName = Path.Combine(rootPath, "protocols", "#session", "received-packets.log");
+
+                    for (var packetIndex = 0; packetIndex < packetCount; packetIndex++)
+                    {
+                        var packet = CreatePacket(PacketTypes.LapData, SessionId);
+
+                        telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+                    }
+
+                    await WaitForAsync(() => CountPacketLines(protocolPath) >= packetCount, TestContext.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            Assert.AreEqual(packetCount, CountPacketLines(protocolPath), "The protocol must hold one packet line per packet although its directory did not exist!");
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a packet without session id gets the last session id of a supported packet before it,
+    /// set before the call returns, and that the missing id is still logged; without a predecessor and for an
+    /// unsupported game version the id is neither inherited nor taken over
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void TelemetryClientEnqueueReceivedPacketWithoutSessionIdInheritsLastSessionId()
+    {
+        var applicationData = CreateApplicationData(true, out var logger);
+
+        using (var serviceProvider = CreateServiceProvider(applicationData))
+        {
+            using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+            {
+                var withoutPredecessor = CreateReceivedPacket(CreatePacket(PacketTypes.Session, 0));
+                var supported = CreateReceivedPacket(CreatePacket(PacketTypes.Session, SessionId));
+                var unsupported = CreateReceivedPacket(CreatePacket(2027, PacketTypes.Session, SessionId + 5));
+                var unsupportedWithoutId = CreateReceivedPacket(CreatePacket(2027, PacketTypes.Session, 0));
+                var withPredecessor = CreateReceivedPacket(CreatePacket(PacketTypes.Session, 0));
+
+                telemetryClient.EnqueueReceivedPacket(withoutPredecessor);
+
+                Assert.AreEqual(0UL, withoutPredecessor.PacketHeader?.UniqueSessionId, "Without a predecessor the id must stay 0!");
+                Assert.IsFalse(withoutPredecessor.IsSessionIdInherited, "Without a predecessor nothing is inherited!");
+
+                telemetryClient.EnqueueReceivedPacket(supported);
+                telemetryClient.EnqueueReceivedPacket(unsupported);
+                telemetryClient.EnqueueReceivedPacket(unsupportedWithoutId);
+                telemetryClient.EnqueueReceivedPacket(withPredecessor);
+
+                Assert.AreEqual(SessionId, supported.PacketHeader?.UniqueSessionId, "A packet with an id keeps it!");
+                Assert.IsFalse(supported.IsSessionIdInherited, "A packet with an id inherits nothing!");
+                Assert.AreEqual(0UL, unsupportedWithoutId.PacketHeader?.UniqueSessionId, "A packet of an unsupported game version inherits nothing!");
+                Assert.IsFalse(unsupportedWithoutId.IsSessionIdInherited, "A packet of an unsupported game version is not marked as inherited!");
+                Assert.AreEqual(SessionId, withPredecessor.PacketHeader?.UniqueSessionId, "A packet of an unsupported game version must not become the last session id!");
+                Assert.IsTrue(withPredecessor.IsSessionIdInherited, "The packet must be marked as inherited!");
+
+                Assert.IsNotNull(logger, "The application data must have a logger!");
+                Assert.AreEqual(3, logger.EventNames.Count(name => name == nameof(TelemetryClientLog.PacketWithoutSessionId)), "Every packet without session id must be logged, whatever its game version!");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a packet shorter than a header is enqueued without exception and processed
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task TelemetryClientEnqueueReceivedPacketWithoutHeaderReachesProcessing()
+    {
+        var applicationData = new F1ServerApplicationData();
+
+        using (var serviceProvider = CreateServiceProvider(applicationData))
+        {
+            using (var telemetryClient = new TelemetryClient(serviceProvider, false, false, HeaderlessTestPort))
+            {
+                Assert.IsTrue(telemetryClient.StartReceiving(), "The telemetry client must start receiving on the test port!");
+
+                var packetData = CreateReceivedPacket(new byte[4]);
+
+                Assert.IsNull(packetData.PacketHeader, "A packet of four bytes must have no header!");
+
+                telemetryClient.EnqueueReceivedPacket(packetData);
+
+                await WaitForAsync(() => applicationData.Statistics.TotalPacketsProcessed >= 1, TestContext.CancellationToken).ConfigureAwait(false);
+
+                Assert.AreEqual(1, applicationData.Statistics.TotalPacketsProcessed, "The packet without header must be processed!");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a packet without session id is written into the folder of the last session
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task TelemetryClientPacketLoggingPacketWithoutSessionIdWritesIntoLastSession()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var sessionPath = Path.Combine(rootPath, $"{GameVersion}", $"{SessionId}");
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(new F1ServerApplicationData()))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    telemetryClient.UsePacketLogging = true;
+                    telemetryClient.PacketLoggingPath = Path.Combine(rootPath, "#version", "#session");
+
+                    var packet = CreatePacket(PacketTypes.LapData, SessionId);
+
+                    telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+
+                    packet = CreatePacket(PacketTypes.LapData, 0);
+
+                    telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+
+                    await WaitForAsync(() => CountFiles(sessionPath) >= 2, TestContext.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            Assert.AreEqual(2, CountFiles(sessionPath), "The packet without session id must be written into the folder of the last session!");
+            Assert.IsFalse(Directory.Exists(Path.Combine(rootPath, $"{GameVersion}", "0")), "No folder may be created for session id 0!");
         }
         finally
         {
@@ -448,6 +741,210 @@ public class TelemetryClientLoggingTests
         finally
         {
             File.Delete(blockingFile);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a session summary that cannot be written is logged and does not end in an unobserved exception
+    /// </summary>
+    /// <param name="withLogger">Whether the application data has a logger</param>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TelemetryClientSessionSummaryNotWritableLogsError(bool withLogger)
+    {
+        var applicationData = CreateApplicationData(withLogger, out var logger);
+        var blockingFile = Path.GetTempFileName();
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    // A directory cannot be created below an existing file
+                    telemetryClient.PacketLoggingProtocolName = Path.Combine(blockingFile, "#session", "protocol.log");
+
+                    // Two session changes make the first session the last one, which writes its summary
+                    applicationData.Statistics.CheckChangeSession(SessionId, GameVersion);
+                    applicationData.Statistics.CheckChangeSession(SessionId + 1, GameVersion);
+
+                    if (logger is not null)
+                    {
+                        await WaitForAsync(() => logger.EventNames.Contains(nameof(TelemetryClientLog.ErrorWritingPacketToFile)), TestContext.CancellationToken).ConfigureAwait(false);
+
+                        Assert.Contains(nameof(TelemetryClientLog.ErrorWritingPacketToFile), logger.EventNames, "The failed summary write must be logged!");
+                    }
+                    else
+                    {
+                        await Task.Delay(300, TestContext.CancellationToken).ConfigureAwait(false);
+
+                        Assert.IsFalse(File.Exists(Path.Combine(blockingFile, $"{SessionId}", "protocol.log")), "Nothing may be written below a file!");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(blockingFile);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a change of the game version within the same session writes a session start line
+    /// into the protocol of the new game version
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task TelemetryClientPacketLoggingGameVersionChangeWritesSessionStartLine()
+    {
+        const ushort otherGameVersion = 2024;
+
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var firstProtocol = Path.Combine(rootPath, $"{GameVersion}", $"{SessionId}", "received-packets.log");
+        var secondProtocol = Path.Combine(rootPath, $"{otherGameVersion}", $"{SessionId}", "received-packets.log");
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(new F1ServerApplicationData()))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    telemetryClient.UsePacketLogging = true;
+                    telemetryClient.PacketLoggingPath = Path.Combine(rootPath, "#version", "#session", "#PacketType");
+                    telemetryClient.PacketLoggingProtocolName = Path.Combine(rootPath, "#version", "#session", "received-packets.log");
+
+                    var packet = CreatePacket(PacketTypes.LapData, SessionId);
+
+                    telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+
+                    await WaitForAsync(() => CountPacketLines(firstProtocol) >= 1, TestContext.CancellationToken).ConfigureAwait(false);
+
+                    packet = CreatePacket(otherGameVersion, PacketTypes.LapData, SessionId);
+
+                    telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+
+                    await WaitForAsync(() => CountPacketLines(secondProtocol) >= 1, TestContext.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            AssertOneSessionStartBeforePackets(firstProtocol, 1);
+            AssertOneSessionStartBeforePackets(secondProtocol, 1);
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a packet without session id is enqueued without a logger, too
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void TelemetryClientEnqueueReceivedPacketWithoutSessionIdAndLoggerIsEnqueued()
+    {
+        using (var serviceProvider = CreateServiceProvider(CreateApplicationData(false, out _)))
+        {
+            using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+            {
+                var packetData = CreateReceivedPacket(CreatePacket(PacketTypes.Session, 0));
+
+                telemetryClient.EnqueueReceivedPacket(packetData);
+
+                Assert.AreEqual(0UL, packetData.PacketHeader?.UniqueSessionId, "Without a predecessor the id must stay 0!");
+                Assert.IsFalse(packetData.IsSessionIdInherited, "Without a predecessor nothing is inherited!");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that the session summary is written into a protocol file, also one without directory part
+    /// </summary>
+    /// <param name="relativeName">Whether the protocol name has no directory part</param>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TelemetryClientSessionSummaryIsWrittenIntoProtocol(bool relativeName)
+    {
+        var applicationData = new F1ServerApplicationData();
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var fileName = $"summary-{Guid.NewGuid():N}-#session.log";
+        var protocolName = relativeName ? fileName : Path.Combine(directory, fileName);
+        var protocolFile = protocolName.Replace("#session", $"{SessionId}", StringComparison.Ordinal);
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    telemetryClient.PacketLoggingProtocolName = protocolName;
+
+                    applicationData.Statistics.CheckChangeSession(SessionId, GameVersion);
+                    applicationData.Statistics.CheckChangeSession(SessionId + 1, GameVersion);
+
+                    await WaitForAsync(() => ReadText(protocolFile).Contains("Session finished", StringComparison.Ordinal), TestContext.CancellationToken).ConfigureAwait(false);
+
+                    Assert.Contains("Session finished", ReadText(protocolFile), "The summary must end with the session finished line!");
+                    Assert.Contains("Total packets received", ReadText(protocolFile), "The summary must hold the session metrics!");
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(protocolFile);
+            DeleteDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a packet file is written although the session start line cannot be written into the protocol
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task TelemetryClientPacketLoggingProtocolNotOpenableStillWritesPacketFile()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var sessionPath = Path.Combine(rootPath, "packets", $"{SessionId}");
+
+        try
+        {
+            // A directory at the path of the protocol file makes opening the protocol fail
+            Directory.CreateDirectory(Path.Combine(rootPath, $"protocol-{SessionId}.log"));
+
+            var applicationData = CreateApplicationData(true, out var logger);
+
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    telemetryClient.UsePacketLogging = true;
+                    telemetryClient.PacketLoggingPath = Path.Combine(rootPath, "packets", "#session");
+                    telemetryClient.PacketLoggingProtocolName = Path.Combine(rootPath, "protocol-#session.log");
+
+                    var packet = CreatePacket(PacketTypes.LapData, SessionId);
+
+                    telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+
+                    await WaitForAsync(() => string.IsNullOrEmpty(telemetryClient.LastError) == false, TestContext.CancellationToken).ConfigureAwait(false);
+
+                    Assert.IsFalse(string.IsNullOrEmpty(telemetryClient.LastError), "The failed start line write must be kept as last error!");
+                    Assert.IsNotNull(logger, "The application data must have a logger!");
+                    Assert.Contains(nameof(TelemetryClientLog.ErrorWritingPacketToFile), logger.EventNames, "The failed write must be logged!");
+                    Assert.AreEqual(1, CountFiles(sessionPath), "The packet file must be written before the start line is attempted!");
+                }
+            }
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
         }
     }
 

@@ -127,6 +127,60 @@ public class ReceivedPacketDataTests
     }
 
     /// <summary>
+    /// Test to verify that inheriting a session id sets the id of the header and marks it as inherited
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void ReceivedPacketDataInheritSessionIdSetsSessionIdAndFlag()
+    {
+        var packetData = new ReceivedPacketData();
+
+        packetData.SetRawData(BuildRawPacket(2025, ConstData.F12025HeaderSize));
+
+        Assert.IsNotNull(packetData.PacketHeader, "Header should be set for a full size 2025 packet!");
+        Assert.AreEqual(0UL, packetData.PacketHeader.UniqueSessionId, "The crafted packet must not have a session id!");
+        Assert.IsFalse(packetData.IsSessionIdInherited, "A fresh packet must not be marked as inherited!");
+
+        packetData.InheritSessionId(722722UL);
+
+        Assert.AreEqual(722722UL, packetData.PacketHeader.UniqueSessionId, "The session id must be inherited!");
+        Assert.IsTrue(packetData.IsSessionIdInherited, "The packet must be marked as inherited!");
+    }
+
+    /// <summary>
+    /// Test to verify that inheriting a session id by a packet without header keeps the header unset
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void ReceivedPacketDataInheritSessionIdWithoutHeaderKeepsHeaderNull()
+    {
+        var packetData = new ReceivedPacketData();
+
+        packetData.InheritSessionId(722722UL);
+
+        Assert.IsNull(packetData.PacketHeader, "No header may be created by inheriting a session id!");
+        Assert.IsTrue(packetData.IsSessionIdInherited, "The packet must be marked as inherited!");
+    }
+
+    /// <summary>
+    /// Test to verify that setting new raw data resets the inherited flag
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void ReceivedPacketDataSetRawDataResetsInheritedSessionId()
+    {
+        var packetData = new ReceivedPacketData();
+
+        packetData.SetRawData(BuildRawPacket(2025, ConstData.F12025HeaderSize));
+        packetData.InheritSessionId(722722UL);
+
+        packetData.SetRawData(BuildRawPacket(2025, ConstData.F12025HeaderSize));
+
+        Assert.IsFalse(packetData.IsSessionIdInherited, "New raw data must reset the inherited flag!");
+        Assert.AreEqual(0UL, packetData.PacketHeader?.UniqueSessionId, "The new header must carry its own session id!");
+    }
+
+    /// <summary>
     /// Builds a raw packet of the given length whose first two bytes encode the given game version,
     /// when the length is large enough to hold them
     /// </summary>

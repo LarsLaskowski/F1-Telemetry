@@ -74,7 +74,8 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
 - A statistics session is a session of the game as identified by the session id in the packet headers. When a packet
   of another session is processed, the counters of the current session become the counters of the last session and
   the current session counters start at `0` (see [Telemetry ingestion](telemetry-ingestion.md) for how packets are
-  assigned to sessions). This happens only when a session was current before.
+  assigned to sessions). This happens only when a session was current before. The statistics' session
+  changes only on a packet of a supported game version.
 - The answer has these fields; times are milliseconds, an average is `0` while its count is `0`:
 
   | Field | Meaning |

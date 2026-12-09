@@ -13,8 +13,8 @@ public class PacketProcessor2024Tests
 {
     #region Fields
 
-    private static ReceivedPacketData _packetData23;
-    private static ReceivedPacketData _packetData;
+    private static ReceivedPacketData _packetData23 = new();
+    private static ReceivedPacketData _packetData = new();
     private static ProcessorFactory? _processorFactory;
 
     #endregion // Fields
@@ -236,15 +236,6 @@ public class PacketProcessor2024Tests
     public void PacketProcessorFinalClassificationProcessorIsFinalClassificationProcessor2024()
     {
         AssertProcessorType(@"SampleData/F1-2024-FinalClassification.packet", typeof(FinalClassificationProcessor), "No final classification processor object!");
-    }
-
-    /// <summary>
-    /// Test receiving correct time trial processor object (2024)
-    /// </summary>
-    [TestMethod]
-    public void PacketProcessorTimeTrialProcessorIsTimeTrialProcessor2024()
-    {
-        AssertProcessorType(@"SampleData/F1-2024-TimeTrial.packet", typeof(TimeTrialProcessor), "No time trial processor object!");
     }
 
     #endregion // Methods

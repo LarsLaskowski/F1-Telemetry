@@ -40,6 +40,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     private readonly F1ServerApplicationData _applicationData;
     private readonly PacketProcessor _packetProcessor;
     private readonly IWebHosting? _webHosting;
+    private readonly Lock _enqueueLock = new();
     private UdpClient? _udpClient;
     private TcpListener? _tcpServer;
     private IPEndPoint? _ipEndpoint;
@@ -51,6 +52,9 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     private bool _isDisposed;
     private long _queuedPackets;
     private long _lastPacketReceivedTicks;
+    private ulong _lastReceivedSessionId;
+    private ushort _lastLoggedGameVersion;
+    private ulong _lastLoggedSessionId;
 
     #endregion // Fields
 
@@ -309,14 +313,11 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
             Logger.ReceivedTcpPacket(packetLength);
         }
 
-        EnqueueLoggingPacket(ref packetData);
-
         Interlocked.Increment(ref _queuedPackets);
 
         _applicationData.Statistics.PacketsInQueue = _queuedPackets;
 
-        // Put the received data in our channel
-        _packetChannel.Writer.TryWrite(packetData);
+        EnqueueReceivedPacket(packetData);
 
         _applicationData.AppMetrics?.PacketsReceived.Add(1);
         _applicationData.AppMetrics?.PacketsInQueue.Record(Interlocked.Read(ref _queuedPackets));
@@ -369,6 +370,44 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
         currentActity?.SetStatus(string.IsNullOrEmpty(LastError) ? ActivityStatusCode.Ok : ActivityStatusCode.Error, "TelemetryClient started");
 
         return string.IsNullOrEmpty(LastError);
+    }
+
+    /// <summary>
+    /// Resolves the session id of a received packet and enqueues it for logging and processing
+    /// </summary>
+    /// <param name="packetData">Received packet</param>
+    internal void EnqueueReceivedPacket(ReceivedPacketData packetData)
+    {
+        var hasNoSessionId = packetData.PacketHeader is { UniqueSessionId: 0 };
+
+        lock (_enqueueLock)
+        {
+            var packetHeader = packetData.PacketHeader;
+
+            if (packetHeader is { IsSupportedGameVersion: true })
+            {
+                if (packetHeader.UniqueSessionId == 0)
+                {
+                    if (_lastReceivedSessionId != 0)
+                    {
+                        packetData.InheritSessionId(_lastReceivedSessionId);
+                    }
+                }
+                else
+                {
+                    _lastReceivedSessionId = packetHeader.UniqueSessionId;
+                }
+            }
+
+            EnqueueLoggingPacket(packetData);
+
+            _packetChannel.Writer.TryWrite(packetData);
+        }
+
+        if (hasNoSessionId)
+        {
+            Logger?.PacketWithoutSessionId(packetData.PacketHeader?.PacketType, packetData.PacketHeader?.UniqueSessionId ?? 0);
+        }
     }
 
     /// <summary>
@@ -494,6 +533,23 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     }
 
     /// <summary>
+    /// Opens the protocol file for appending and creates its directory when it is missing
+    /// </summary>
+    /// <param name="protocolFile">Path of the protocol file</param>
+    /// <returns>Writer of the protocol file</returns>
+    private static StreamWriter OpenProtocolWriter(string protocolFile)
+    {
+        var directory = Path.GetDirectoryName(protocolFile);
+
+        if (string.IsNullOrEmpty(directory) == false)
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        return new StreamWriter(new FileStream(protocolFile, FileMode.Append, FileAccess.Write, FileShare.Read));
+    }
+
+    /// <summary>
     /// Replace file path tokens
     /// </summary>
     /// <param name="gameVersion">Game version</param>
@@ -537,6 +593,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                                        PacketTypes.CarDamage => "car-damage",
                                        PacketTypes.CarStatus => "car-status",
                                        PacketTypes.CarTelemetry => "car-telemetry",
+                                       PacketTypes.CarTelemetry2 => "car-telemetry-2",
                                        PacketTypes.Event => "event",
                                        PacketTypes.FinalClassification => "finalclassification",
                                        PacketTypes.LobbyInfo => "lobby",
@@ -611,12 +668,10 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                 Logger.ReceivedUdpPacket(recvData.Length);
             }
 
-            EnqueueLoggingPacket(ref packetData);
-
             _applicationData.Statistics.PacketsInQueue = _queuedPackets;
 
-            // Enqueue the received data for processing
-            _packetChannel.Writer.TryWrite(packetData);
+            // Enqueue the received data for logging and processing
+            EnqueueReceivedPacket(packetData);
 
             _applicationData.AppMetrics?.PacketsInQueue.Record(Interlocked.Read(ref _queuedPackets));
         }
@@ -728,10 +783,6 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
         {
             Task.Run(() => WriteLastSessionStatistics(sessionChangedEventArgs.LastSessionId, sessionChangedEventArgs.LastSessionGameVersion, sessionChangedEventArgs.LastSessionMetrics), CancellationToken.None);
         }
-        else
-        {
-            Task.Run(() => WriteNewSessionStarts(sessionChangedEventArgs.CurrentSessionId, sessionChangedEventArgs.CurrentSessionGameVersion), CancellationToken.None);
-        }
     }
 
     /// <summary>
@@ -741,8 +792,6 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     private void ProcessCurrentPackets(CancellationToken cancellationToken)
     {
         var runWatch = new Stopwatch();
-
-        ulong lastSessionId = 0;
 
         while (_packetChannel.Reader.TryRead(out var packetData))
         {
@@ -760,18 +809,17 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                 Logger.ProcessingPacket(packetData.PacketNumber, packetData.PacketHeader?.PacketType, packetData.PacketHeader?.UniqueSessionId);
             }
 
-            ProcessSinglePacket(packetData, runWatch, ref lastSessionId);
+            ProcessSinglePacket(packetData, runWatch);
         }
     }
 
     /// <summary>
-    /// Processes one dequeued packet: fixes a missing session id, dispatches it to the packet processor,
+    /// Processes one dequeued packet: dispatches it to the packet processor,
     /// records the (possibly gated) tracing span and updates processing statistics
     /// </summary>
     /// <param name="packetData">Received packet data</param>
     /// <param name="runWatch">Reusable stopwatch used to measure the processing time</param>
-    /// <param name="lastSessionId">Last known session id, used as a fallback and updated for the next call</param>
-    private void ProcessSinglePacket(ReceivedPacketData packetData, Stopwatch runWatch, ref ulong lastSessionId)
+    private void ProcessSinglePacket(ReceivedPacketData packetData, Stopwatch runWatch)
     {
         var isHighFrequencyPacket = AppActivity.IsHighFrequencyPacketType(packetData.PacketHeader?.PacketType);
 
@@ -785,19 +833,16 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
-        // Fix session id if it is under circumstances not set
-        if (packetData.PacketHeader?.UniqueSessionId == 0)
+        // A packet without its own session id is marked, whether it inherited the id or not
+        if (packetData.PacketHeader?.UniqueSessionId == 0 || packetData.IsSessionIdInherited)
         {
             currentActivity?.SetStatus(ActivityStatusCode.Error, "Packet without session id");
-
-            packetData.PacketHeader.UniqueSessionId = lastSessionId;
-
-            Logger?.PacketWithoutSessionId(packetData.PacketHeader?.PacketType, lastSessionId);
         }
 
-        lastSessionId = packetData.PacketHeader?.UniqueSessionId ?? 0;
-
-        _applicationData.Statistics.CheckChangeSession(packetData.PacketHeader?.UniqueSessionId, packetData.PacketHeader?.GameVersion);
+        if (packetData.PacketHeader is { IsSupportedGameVersion: true })
+        {
+            _applicationData.Statistics.CheckChangeSession(packetData.PacketHeader.UniqueSessionId, packetData.PacketHeader.GameVersion);
+        }
 
         _applicationData.Statistics.PacketsInQueue = _queuedPackets;
 
@@ -890,6 +935,8 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
                             File.WriteAllBytes($"{pathToLog}/packet-{packetData.PacketHeader.UniqueSessionId}-{packetData.PacketNumber:D8}", packetData.PacketRawData[..packetData.PacketLength].ToArray());
 
+                            WriteSessionStartIfChanged(packetData.PacketHeader);
+
                             WriteLogProtocol(packetData);
 
                             writeActivity?.SetStatus(ActivityStatusCode.Ok);
@@ -916,6 +963,25 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     }
 
     /// <summary>
+    /// Writes a session start line into the protocol when the game version or the session id differs from the
+    /// previously logged packet of a supported game version
+    /// </summary>
+    /// <param name="packetHeader">Header of the logged packet</param>
+    private void WriteSessionStartIfChanged(PacketHeader packetHeader)
+    {
+        if (packetHeader.IsSupportedGameVersion == false
+            || (packetHeader.GameVersion == _lastLoggedGameVersion && packetHeader.UniqueSessionId == _lastLoggedSessionId))
+        {
+            return;
+        }
+
+        WriteNewSessionStarts(packetHeader.UniqueSessionId, packetHeader.GameVersion);
+
+        _lastLoggedGameVersion = packetHeader.GameVersion;
+        _lastLoggedSessionId = packetHeader.UniqueSessionId;
+    }
+
+    /// <summary>
     /// Write protocol for logging
     /// </summary>
     /// <param name="packetData">Received packet data</param>
@@ -925,10 +991,8 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
         if (string.IsNullOrEmpty(protocolFile) == false)
         {
-            using (var fileStream = new FileStream(protocolFile, FileMode.Append, FileAccess.Write, FileShare.Read))
+            using (var writer = OpenProtocolWriter(protocolFile))
             {
-                using var writer = new StreamWriter(fileStream);
-
                 writer.WriteLine($"Timestamp: {packetData.Timestamp:yyyy-MM-dd HH:mm:ss.fff} UTC # Number: {packetData.PacketNumber:D10} | Type: {packetData.PacketHeader?.PacketType,-20}| Length: {packetData.PacketLength}");
             }
         }
@@ -954,7 +1018,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     /// Enqueues a packet for logging and lazily starts the single long-lived logging task
     /// </summary>
     /// <param name="packetData">Packet data</param>
-    private void EnqueueLoggingPacket(ref ReceivedPacketData packetData)
+    private void EnqueueLoggingPacket(ReceivedPacketData packetData)
     {
         // Is logging active?
         if (UsePacketLogging && string.IsNullOrWhiteSpace(PacketLoggingPath) == false)
@@ -1108,10 +1172,8 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
         if (string.IsNullOrEmpty(protocolFile) == false)
         {
-            using (var fileStream = new FileStream(protocolFile, FileMode.Append, FileAccess.Write, FileShare.Read))
+            using (var writer = OpenProtocolWriter(protocolFile))
             {
-                using var writer = new StreamWriter(fileStream);
-
                 writer.WriteLine($"Timestamp: {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff} UTC # Session starts   ================================================================================");
             }
         }
@@ -1125,14 +1187,30 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     /// <param name="lastSessionMetrics">Last session metrics</param>
     private void WriteLastSessionStatistics(ulong lastSessionId, ushort lastGameVersion, PacketsPerSessionMetrics lastSessionMetrics)
     {
+        try
+        {
+            WriteSessionSummary(lastSessionId, lastGameVersion, lastSessionMetrics);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger?.ErrorWritingPacketToFile(ex);
+        }
+    }
+
+    /// <summary>
+    /// Writes the summary of the last session into the protocol
+    /// </summary>
+    /// <param name="lastSessionId">Last session id</param>
+    /// <param name="lastGameVersion">Last game version</param>
+    /// <param name="lastSessionMetrics">Last session metrics</param>
+    private void WriteSessionSummary(ulong lastSessionId, ushort lastGameVersion, PacketsPerSessionMetrics lastSessionMetrics)
+    {
         var protocolFile = ReplaceFilePathTokens(lastGameVersion, lastSessionId, PacketLoggingProtocolName);
 
         if (string.IsNullOrEmpty(protocolFile) == false)
         {
-            using (var fileStream = new FileStream(protocolFile, FileMode.Append, FileAccess.Write, FileShare.Read))
+            using (var writer = OpenProtocolWriter(protocolFile))
             {
-                using var writer = new StreamWriter(fileStream);
-
                 if (lastSessionMetrics != null)
                 {
                     writer.WriteLine("------------------------------------------------------------------------------------------------------");

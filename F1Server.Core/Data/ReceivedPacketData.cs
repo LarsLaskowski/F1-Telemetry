@@ -81,9 +81,25 @@ public sealed class ReceivedPacketData
     /// </summary>
     public ushort ReportedGameVersion { get; private set; }
 
+    /// <summary>
+    /// Whether the session id of the header was inherited from a previously received packet
+    /// </summary>
+    public bool IsSessionIdInherited { get; private set; }
+
     #endregion // Properties
 
     #region Methods
+
+    /// <summary>
+    /// Sets the session id of the header to the session id of a previously received packet and marks it as inherited
+    /// </summary>
+    /// <param name="sessionId">Session id to inherit</param>
+    public void InheritSessionId(ulong sessionId)
+    {
+        PacketHeader?.UniqueSessionId = sessionId;
+
+        IsSessionIdInherited = true;
+    }
 
     /// <summary>
     /// Set incoming packet raw data, taking ownership of the passed array instead of copying it, so the
@@ -96,6 +112,7 @@ public sealed class ReceivedPacketData
         HeaderRejectionCode = HeaderRejectionCode.None;
         HeaderParseException = null;
         ReportedGameVersion = 0;
+        IsSessionIdInherited = false;
 
         _rawData = rawData;
 

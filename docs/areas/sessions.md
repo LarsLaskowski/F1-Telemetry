@@ -20,7 +20,7 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
   [Telemetry ingestion](telemetry-ingestion.md); this area describes what is stored for a recorded session.
 - When a session whose session code is already stored is seen again, the stored session is reused: its laps and car
   telemetry are deleted and recorded anew, its participants are kept.
-- The first packet of a game version creates a game version entry named `F1 <year>` with the game's major and minor
+- The first packet of a supported game version (2019–2026) creates a game version entry named `F1 <year>` with the game's major and minor
   version. Whenever the packet stream switches to that game version again, the highest major and minor version seen and
   the time of last use (UTC) are updated.
 

@@ -161,7 +161,11 @@ internal class PacketProcessor : IDisposable
             {
                 LastError = string.Empty;
 
-                if (receivedPacketData.PacketHeader != null)
+                if (receivedPacketData.PacketHeader is { IsSupportedGameVersion: false })
+                {
+                    // Packets of an unsupported game version are ignored without an error
+                }
+                else if (receivedPacketData.PacketHeader is not null)
                 {
                     var raisePacketEvent = false;
 
