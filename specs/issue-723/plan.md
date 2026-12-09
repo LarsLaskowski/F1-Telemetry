@@ -98,7 +98,9 @@ Early draft PR: no
 | ------- | ----------- | ------ |
 | `F1Server.Core` | `Interfaces/ITelemetryWriter.cs` | new property `IsConfigured` |
 | `F1Server.Telemetry` | `TelemetryWriter.cs` | implements `IsConfigured`, set in the constructor |
-| `F1Server.WebApi` | `Controllers/ServerHealthController.cs` | private `CheckTelemetryWriter()`, used by `CheckServerFeatureAvailability` |
+| `F1Server.Telemetry` | `TelemetryWriter.cs` | the four line-protocol `Append($"...")` calls pass `_cultureInfo` (CA1305, step 7 decision; output unchanged) |
+| `F1Server.WebApi` | `Controllers/ServerHealthController.cs` | private `CheckTelemetryWriter()`, used by `CheckServerFeatureAvailability`; its eight log calls use `ServerHealthControllerLog` (CA1848, step 7 decision) |
+| `F1Server.WebApi` | `Controllers/ServerHealthControllerLog.cs` (new) | source-generated log methods, pattern of `TracksControllerLog.cs` |
 | `F1ServerApp` | `conf/default.conf` | `error_page` block removed |
 | `F1ServerApp` | `Dockerfile` | `F1SERVER_PORT=80`; lint fixes |
 | root | `Dockerfile` | `/root/.aspnet` volume removed; lint fixes |
@@ -107,6 +109,8 @@ Early draft PR: no
 
 - `F1Server.Core.Interfaces.ITelemetryWriter`: `bool IsConfigured { get; }` (in the *Properties* region, XML doc "Gets a value indicating whether the telemetry writer was created with a complete configuration").
 - `F1Server.Telemetry.TelemetryWriter`: `public bool IsConfigured { get; }` with `/// <inheritdoc/>` in the *ITelemetryWriter* region beside `IsReady`, assigned in the constructor.
+
+- `F1Server.WebApi.Controllers.ServerHealthControllerLog` (step 7 decision): `internal static partial class`, *Methods* region, each `[LoggerMessage(EventId = n, Level = ..., Message = <today's text verbatim>)] public static partial void <Name>(this ILogger logger);` — EventId 1–8 in this order: `DatabaseNotInitialized` (Error), `ServerNotReceiving` (Error), `TelemetryWriterNotAvailable` (Warning), `TelemetryWriterNotReady` (Warning), `MetricsNotInitialized` (Warning), `MetricsCheckWithoutApplicationData` (Error), `NoActivitySourceListeners` (Warning), `NoLoggerFactory` (Warning).
 
 `ServerHealthController.CheckTelemetryWriter` is private (Approach). The skeleton's assignment in the constructor is the real one; AC5 is not deferred.
 
