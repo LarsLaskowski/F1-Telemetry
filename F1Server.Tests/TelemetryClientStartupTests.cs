@@ -90,22 +90,23 @@ public class TelemetryClientStartupTests
     {
         Activity? recordedActivity = null;
 
-        using var listener = new ActivityListener
-                             {
-                                 ShouldListenTo = source => source.Name == AppActivity.SrvSource.Name,
-                                 Sample = (ref options) => ActivitySamplingResult.AllData,
-                                 ActivityStopped = activity =>
-                                                   {
-                                                       if (activity.OperationName == "TelemetryClient-Startup")
-                                                       {
-                                                           recordedActivity = activity;
-                                                       }
-                                                   }
-                             };
+        using (var listener = new ActivityListener
+                              {
+                                  ShouldListenTo = source => source.Name == AppActivity.SrvSource.Name,
+                                  Sample = (ref options) => ActivitySamplingResult.AllData,
+                                  ActivityStopped = activity =>
+                                                    {
+                                                        if (activity.OperationName == "TelemetryClient-Startup")
+                                                        {
+                                                            recordedActivity = activity;
+                                                        }
+                                                    }
+                              })
+        {
+            ActivitySource.AddActivityListener(listener);
 
-        ActivitySource.AddActivityListener(listener);
-
-        isStarted = RunStartup(true, initializeDatabase, out _);
+            isStarted = RunStartup(true, initializeDatabase, out _);
+        }
 
         return recordedActivity;
     }
