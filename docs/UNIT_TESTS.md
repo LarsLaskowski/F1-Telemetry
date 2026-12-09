@@ -67,6 +67,7 @@ where it lives and what it stands in for; how it behaves is read in its code.
   message sent.
 - `RecordingTelemetryWriter` — `F1Server.Tests/Processors/`; an `ITelemetryWriter` counting the written data.
 - `ThrowingJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` that fails.
+- `RecordingLogger` — `F1Server.Tests/Data/`; an `ILogger` enabled for every level, recording the event names written.
 - In-memory database — `TestInitializer` (`F1SERVER_DATABASE_TYPE=99`, *Testing against the database*).
 - Recorded game packets — `F1Server.Tests/SampleData/*.packet`.
 

@@ -207,6 +207,35 @@ public class TelemetryClientStartupTests
     }
 
     /// <summary>
+    /// Test to verify that a failing database initialization makes the start-up of a client without logger fail and
+    /// keeps the error
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TelemetryClientStartupFailingInitializationWithoutLoggerReturnsFalse()
+    {
+        var services = new ServiceCollection();
+
+        services.AddSingleton(new F1ServerApplicationData
+                              {
+                                  Logger = null!
+                              });
+        services.AddSingleton(new PacketAnalyzer());
+        services.AddSingleton(new TelemetryConfiguration());
+
+        using (var serviceProvider = services.BuildServiceProvider())
+        {
+            using (var telemetryClient = new TelemetryClient(serviceProvider, true, false))
+            {
+                var isStarted = telemetryClient.Startup(() => throw new InvalidOperationException("Database initialization failed"));
+
+                Assert.IsFalse(isStarted, "A failing database initialization must make the start-up fail without logger too!");
+                Assert.Contains("Database initialization failed", telemetryClient.LastError ?? string.Empty, "The last error must hold the text of the initialization exception!");
+            }
+        }
+    }
+
+    /// <summary>
     /// Test to verify that the public start-up without database succeeds
     /// </summary>
     [TestMethod]
