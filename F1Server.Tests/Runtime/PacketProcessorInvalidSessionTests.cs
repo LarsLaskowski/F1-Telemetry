@@ -50,27 +50,6 @@ public class PacketProcessorInvalidSessionTests
     #region Static methods
 
     /// <summary>
-    /// Starts a recorded session and checks that it was stored and published as live session
-    /// </summary>
-    /// <param name="packetProcessor">Packet processor receiving the packets</param>
-    /// <param name="sessionId">Unique session identifier of the started session</param>
-    /// <returns>Database id of the started session</returns>
-    private static long StartSession(PacketProcessor packetProcessor, ulong sessionId)
-    {
-        var isProcessed = packetProcessor.ProcessPacket(GetPacketData("F1-2025-MelbourneRace-Event-SessionStart.packet", sessionId));
-
-        Assert.IsTrue(isProcessed, "Session start event not correctly processed!");
-
-        isProcessed = packetProcessor.ProcessPacket(GetPacketData("F1-2025-MelbourneRace-SessionFirst.packet", sessionId));
-
-        Assert.IsTrue(isProcessed, "Session packet not correctly processed!");
-        Assert.IsNotNull(packetProcessor.Session, "No session runtime data after the session packet!");
-        Assert.AreNotEqual(0, packetProcessor.Session.SessionDbId, "Session was not stored in the database!");
-
-        return packetProcessor.Session.SessionDbId;
-    }
-
-    /// <summary>
     /// Processes a participants packet of an online session, which marks the running session as invalid
     /// </summary>
     /// <param name="packetProcessor">Packet processor receiving the packet</param>
@@ -162,7 +141,7 @@ public class PacketProcessorInvalidSessionTests
     {
         using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(new F1ServerApplicationData()))
         {
-            var sessionDbId = StartSession(packetProcessor, TestSessionId);
+            var sessionDbId = PacketProcessorTestPackets.StartSession(packetProcessor, TestSessionId);
 
             ProcessNetworkGameParticipants(packetProcessor, TestSessionId);
 
@@ -188,7 +167,7 @@ public class PacketProcessorInvalidSessionTests
     {
         using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(new F1ServerApplicationData()))
         {
-            var sessionDbId = StartSession(packetProcessor, DependantsTestSessionId);
+            var sessionDbId = PacketProcessorTestPackets.StartSession(packetProcessor, DependantsTestSessionId);
 
             Assert.IsTrue(packetProcessor.ProcessPacket(GetPacketData("F1-2025-Participants.packet", DependantsTestSessionId)), "Participants packet not correctly processed!");
 
@@ -222,7 +201,7 @@ public class PacketProcessorInvalidSessionTests
 
         using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(appData))
         {
-            StartSession(packetProcessor, SessionListTestSessionId);
+            PacketProcessorTestPackets.StartSession(packetProcessor, SessionListTestSessionId);
 
             var versionBeforeRemoval = appData.SessionListVersion;
 
@@ -244,7 +223,7 @@ public class PacketProcessorInvalidSessionTests
 
         using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(appData))
         {
-            StartSession(packetProcessor, LiveSessionTestSessionId);
+            PacketProcessorTestPackets.StartSession(packetProcessor, LiveSessionTestSessionId);
 
             Assert.AreNotEqual(0, appData.LiveSessionId, "The started session must be the live session!");
             Assert.IsNotNull(appData.LiveSessionData, "The started session must provide live session data!");
