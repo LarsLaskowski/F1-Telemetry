@@ -585,6 +585,8 @@ dotnet_diagnostic.CA1848.severity = suggestion
 dotnet_diagnostic.CA2254.severity = suggestion
 # pending: #711 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.CS8618.severity = suggestion
+# pending: #720 (DOTNET_RULES_PENDING)
+dotnet_diagnostic.IDE0007.severity = suggestion
 # pending: #717 (DOTNET_RULES_PENDING)
 dotnet_diagnostic.S2094.severity = suggestion
 # pending: #710 (DOTNET_RULES_PENDING)
