@@ -1,4 +1,7 @@
+using System.Diagnostics;
+
 using F1Server.Core;
+using F1Server.Core.Observability;
 using F1Server.Data;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
@@ -25,6 +28,17 @@ public class TelemetryClientStartupTests
     private const int ProbeNationalityGameId = 9722;
 
     #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Service provider of the start-up with the real database initialization. <see cref="RepositoryFactory"/> keeps the
+    /// first provider it is given for the rest of the process and resolves it for every new pooled context, so this
+    /// provider is never disposed
+    /// </summary>
+    private static readonly ServiceProvider _databaseServiceProvider = CreateServiceProvider();
+
+    #endregion // Fields
 
     #region Static methods
 
@@ -63,6 +77,37 @@ public class TelemetryClientStartupTests
                 return isStarted;
             }
         }
+    }
+
+    /// <summary>
+    /// Runs <see cref="TelemetryClient.Startup(Action)"/> on a new client with an <see cref="ActivityListener"/> attached to
+    /// <see cref="AppActivity.SrvSource"/> and returns the recorded start-up span
+    /// </summary>
+    /// <param name="initializeDatabase">Database initialization passed to the start-up</param>
+    /// <param name="isStarted">Result of the start-up</param>
+    /// <returns>The recorded start-up span, or null if none was recorded</returns>
+    private static Activity? RunStartupWithListener(Action initializeDatabase, out bool isStarted)
+    {
+        Activity? recordedActivity = null;
+
+        using var listener = new ActivityListener
+                             {
+                                 ShouldListenTo = source => source.Name == AppActivity.SrvSource.Name,
+                                 Sample = (ref options) => ActivitySamplingResult.AllData,
+                                 ActivityStopped = activity =>
+                                                   {
+                                                       if (activity.OperationName == "TelemetryClient-Startup")
+                                                       {
+                                                           recordedActivity = activity;
+                                                       }
+                                                   }
+                             };
+
+        ActivitySource.AddActivityListener(listener);
+
+        isStarted = RunStartup(true, initializeDatabase, out _);
+
+        return recordedActivity;
     }
 
     /// <summary>
@@ -159,6 +204,78 @@ public class TelemetryClientStartupTests
 
         Assert.IsTrue(isStarted, "The start-up without database must succeed!");
         Assert.AreEqual(0, callCount, "The database initialization must not be called without database!");
+    }
+
+    /// <summary>
+    /// Test to verify that the public start-up without database succeeds
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TelemetryClientStartupPublicWithoutDatabaseReturnsTrue()
+    {
+        using (var serviceProvider = CreateServiceProvider())
+        {
+            using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+            {
+                var isStarted = telemetryClient.Startup();
+
+                Assert.IsTrue(isStarted, "The public start-up without database must succeed!");
+                Assert.IsTrue(string.IsNullOrEmpty(telemetryClient.LastError), $"The public start-up without database must not set a last error: {telemetryClient.LastError}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that the public start-up initializes the configured database through the repository factory and
+    /// succeeds
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TelemetryClientStartupPublicWithDatabaseInitializesDatabaseAndReturnsTrue()
+    {
+        using (var telemetryClient = new TelemetryClient(_databaseServiceProvider, true, false))
+        {
+            var isStarted = telemetryClient.Startup();
+
+            Assert.IsTrue(isStarted, $"The public start-up with a reachable database must succeed: {telemetryClient.LastError}");
+            Assert.IsTrue(RepositoryFactory.IsInitialized, "The public start-up must leave the database initialized!");
+            Assert.IsNotNull(RepositoryFactory.ServiceProvider, "The public start-up must hand a service provider to the repository factory!");
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a failing database initialization records the exception at the start-up span and marks it
+    /// as failed
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TelemetryClientStartupFailingInitializationMarksSpanAsError()
+    {
+        var recordedActivity = RunStartupWithListener(() => throw new InvalidOperationException("Database initialization failed"), out var isStarted);
+
+        Assert.IsFalse(isStarted, "A failing database initialization must make the start-up fail!");
+        Assert.IsNotNull(recordedActivity, "The start-up must record a span!");
+        Assert.AreEqual(ActivityStatusCode.Error, recordedActivity.Status, "A failed start-up must mark its span as failed!");
+        Assert.Contains("exception",
+                        recordedActivity.Events.Select(e => e.Name),
+                        "A failed start-up must record the exception at its span!");
+    }
+
+    /// <summary>
+    /// Test to verify that a succeeding database initialization marks the start-up span as successful
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TelemetryClientStartupSucceedingInitializationMarksSpanAsOk()
+    {
+        var recordedActivity = RunStartupWithListener(() =>
+                                                      {
+                                                      },
+                                                      out var isStarted);
+
+        Assert.IsTrue(isStarted, "A succeeding database initialization must make the start-up succeed!");
+        Assert.IsNotNull(recordedActivity, "The start-up must record a span!");
+        Assert.AreEqual(ActivityStatusCode.Ok, recordedActivity.Status, "A successful start-up must mark its span as successful!");
     }
 
     #endregion // Methods
