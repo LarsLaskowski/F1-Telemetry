@@ -107,6 +107,22 @@ public static class Program
     }
 
     /// <summary>
+    /// Decides whether the raw packet logging is switched on and configures the telemetry client accordingly
+    /// </summary>
+    /// <param name="telemetryClient">Telemetry client to configure</param>
+    /// <param name="runInDocker">Whether the application runs in the container</param>
+    /// <param name="loggingSetting">Value of the packet logging setting</param>
+    /// <param name="loggingRoot">Root directory of the packet logs</param>
+    /// <returns>Whether the packet logging is switched on</returns>
+    internal static bool ConfigurePacketLogging(TelemetryClient telemetryClient, bool runInDocker, string? loggingSetting, string loggingRoot)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable S1172, RH2003
+        throw new NotImplementedException();
+#pragma warning restore S1172, RH2003
+    }
+
+    /// <summary>
     /// Reads and outputs the database configuration from the environment variables
     /// </summary>
     /// <returns>The state of the database configuration</returns>

@@ -372,6 +372,18 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     }
 
     /// <summary>
+    /// Resolves the session id of a received packet and enqueues it for logging and processing
+    /// </summary>
+    /// <param name="packetData">Received packet</param>
+    internal void EnqueueReceivedPacket(ReceivedPacketData packetData)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable S1172, RH2003
+        throw new NotImplementedException();
+#pragma warning restore S1172, RH2003
+    }
+
+    /// <summary>
     /// Creates the database and applies the migrations
     /// </summary>
     private void InitializeDatabaseSchema()

@@ -36,6 +36,11 @@ public class PacketHeader : IHeader
                                  _ => 0
                              };
 
+    /// <summary>
+    /// Whether the game version of the header is one of the supported game versions (the header size is known)
+    /// </summary>
+    public bool IsSupportedGameVersion => HeaderSize > 0;
+
     #endregion // Properties
 
     #region IHeader
