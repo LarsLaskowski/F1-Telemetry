@@ -122,7 +122,7 @@ public class ServerHealthController : ControllerBase
     /// </returns>
     private bool CheckTelemetryWriter()
     {
-        var telemetryWriter = _appData?.TelemetryWriter;
+        var telemetryWriter = _appData.TelemetryWriter;
 
         if (telemetryWriter == null)
         {
