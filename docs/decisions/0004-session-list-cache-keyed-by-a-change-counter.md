@@ -44,6 +44,7 @@ is removed as invalid or is matched by a delete request, an older entry is reloa
 - The counter is per process and starts at 0, so with a distributed L2 cache an entry stored by another process or an
   earlier start can carry a higher version and is served as current until it expires; a distributed cache needs a
   version unique per process or per start.
-- HybridCache serializes a mutable value: every cache hit deserializes a copy of the list, and a list larger than
-  HybridCache's `MaximumPayloadBytes` (1 MiB by default) is not cached but loaded per request, with a log entry.
+- HybridCache serializes a mutable value: every cache hit deserializes a copy of the list. A list larger than
+  `MaximumPayloadBytes` is not cached but loaded per request, and HybridCache logs that at error level on every
+  request, so the web host raises the limit from the 1 MiB default to 16 MiB (about 80,000 sessions).
 - A new place that changes the set of finished sessions has to increment the counter.
