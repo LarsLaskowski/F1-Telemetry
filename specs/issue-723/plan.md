@@ -152,3 +152,22 @@ No guarantee of `.squad/project.md` is touched: no schema, parser, version or `/
 ## Out of scope / follow-ups
 
 - Proposed issue "InfluxDB readiness is only checked at startup": body — `TelemetryWriter.InitializeReadinessAsync` runs once (`TelemetryWriter.cs:85`); InfluxDB unreachable when the service starts leaves `IsReady` false, so nothing is written and `api/serverhealth` answers `400` until the service restarts. Expected: readiness is re-checked (on a failed write or periodically).
+
+## Challenge notes
+
+Devil's Advocate, mode `plan`, issue #723 (`/home/user/F1-Telemetry/specs/issue-723/plan.md`)
+
+The plan holds up. I checked its claims against the code and found no major objections.
+
+**Claims I confirmed myself:**
+- **Health check:** the `IsReady` gate is at `F1Server.WebApi/Controllers/ServerHealthController.cs:99-119`. Metrics, tracing and logging already count as ready when not configured (`:141-145`, `:176-180`, `:208-212`).
+- **Writer setup:** the `TelemetryWriter` constructor only creates the InfluxDB client and its two tasks when `Configuration.IsConfigured` (`F1Server.Telemetry/TelemetryWriter.cs:74-89`). `IsReady` is only set at `:121`. The write methods enqueue into an unbounded channel (`:67`, `:191-214`). That supports both the `IsConfigured` approach and rejecting "`IsReady` true when unconfigured".
+- **Startup order:** `CheckTelemetry` runs before `new TelemetryClient(...)` (`F1Server/Program.cs:59-62`), and that constructor assigns the writer (`F1Server.Service/TelemetryClient.cs:80`). So setting `IsConfigured` once in the writer's constructor gives the final value.
+- **Implementers of `ITelemetryWriter`:** only `TelemetryWriter` and `F1Server.Tests/Processors/RecordingTelemetryWriter.cs` (which has `IsReady => true` at `:38`). Nothing else breaks.
+- **Data protection:** there is no data-protection, antiforgery, session, TempData or authentication use outside the tests. `WebHosting.cs:262` only calls `AddControllersWithViews`. Removing the `/root/.aspnet` volume is safe.
+- **Leftover references:** `4811` and `50x` appear only in the two files being changed. `/root/.aspnet` is also in `docs/areas/deployment.md:35`, which the plan's *Areas* step updates.
+- **nginx:** `proxy_intercept_errors` is not set in `F1ServerApp/conf/default.conf`, so the service's own 5xx responses already pass through. Removing `:51-55` only changes the errors nginx generates itself.
+- **hadolint:** fact 12 is exact. I applied the planned lint fixes to scratch copies (the DL3059 merges, the DL3018 ignores, quoting `/p:Version`, `ENV F1SERVER_PORT=80`, removing the volume) and hadolint 2.14.0 reports nothing on either file (exit code 0).
+
+**Minor objection:**
+1. minor: `F1ServerApp/Dockerfile:8` (`ENV PATH /app/node_modules/.bin:$PATH`) uses the same legacy `ENV key value` form the plan fixes at `:52`. BuildKit warns about it (`LegacyKeyValueFormat`) during the *Image build check*. Why it is minor: hadolint does not flag it and it does not affect behavior. Instruction to the Code Officer: in step 7, also rewrite `:8` as `ENV PATH=/app/node_modules/.bin:$PATH`, so the changed file builds without that warning.
