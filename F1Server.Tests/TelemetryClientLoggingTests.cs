@@ -903,5 +903,50 @@ public class TelemetryClientLoggingTests
         }
     }
 
+    /// <summary>
+    /// Test to verify that a packet file is written although the session start line cannot be written into the protocol
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task TelemetryClientPacketLoggingProtocolNotOpenableStillWritesPacketFile()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var sessionPath = Path.Combine(rootPath, "packets", $"{SessionId}");
+
+        try
+        {
+            // A directory at the path of the protocol file makes opening the protocol fail
+            Directory.CreateDirectory(Path.Combine(rootPath, $"protocol-{SessionId}.log"));
+
+            var applicationData = CreateApplicationData(true, out var logger);
+
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    telemetryClient.UsePacketLogging = true;
+                    telemetryClient.PacketLoggingPath = Path.Combine(rootPath, "packets", "#session");
+                    telemetryClient.PacketLoggingProtocolName = Path.Combine(rootPath, "protocol-#session.log");
+
+                    var packet = CreatePacket(PacketTypes.LapData, SessionId);
+
+                    telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+
+                    await WaitForAsync(() => string.IsNullOrEmpty(telemetryClient.LastError) == false, TestContext.CancellationToken).ConfigureAwait(false);
+
+                    Assert.IsFalse(string.IsNullOrEmpty(telemetryClient.LastError), "The failed start line write must be kept as last error!");
+                    Assert.IsNotNull(logger, "The application data must have a logger!");
+                    Assert.Contains(nameof(TelemetryClientLog.ErrorWritingPacketToFile), logger.EventNames, "The failed write must be logged!");
+                    Assert.AreEqual(1, CountFiles(sessionPath), "The packet file must be written before the start line is attempted!");
+                }
+            }
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
+        }
+    }
+
     #endregion // Methods
 }
