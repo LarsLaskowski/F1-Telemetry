@@ -110,17 +110,18 @@ public class TracksControllerTests
     }
 
     /// <summary>
-    /// Verifies that an unknown track id is answered without track data
+    /// Verifies that an unknown track id is answered with not found
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    public async Task TracksControllerGetUnknownTrackReturnsNull()
+    [TestCategory("AC9")]
+    public async Task TracksControllerGetUnknownTrackReturnsNotFound()
     {
         var controller = CreateController();
 
         var result = await controller.GetTrack(771999999L).ConfigureAwait(false);
 
-        Assert.IsNull((result as OkObjectResult)?.Value, "An unknown track must not return track data!");
+        Assert.IsInstanceOfType<NotFoundResult>(result, "An unknown track must be answered with not found!");
     }
 
     /// <summary>
