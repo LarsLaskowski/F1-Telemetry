@@ -171,6 +171,8 @@ internal class PacketProcessor : IDisposable
 
                     if (receivedPacketData.PacketHeader.UniqueSessionId != _currentSessionIdentifier)
                     {
+                        ReleaseHeldBackPacketsOfPreviousSession();
+
                         _isNewSession = true;
 
                         _appData?.IsActiveSession = false;
@@ -289,6 +291,22 @@ internal class PacketProcessor : IDisposable
     }
 
     /// <summary>
+    /// Removes a session with everything that references it, stopping at the first failure
+    /// </summary>
+    /// <param name="dbFactory">Repository factory</param>
+    /// <param name="sessionDbId">Database id of the session</param>
+    /// <returns>Is the session removed?</returns>
+    private static bool RemoveSessionWithDependants(RepositoryFactory dbFactory, long sessionDbId)
+    {
+        return dbFactory.GetRepository<CarTelemetryRepository>()!.RemoveBySessionId(sessionDbId)
+               && dbFactory.GetRepository<LapRepository>()!.RemoveWhere(l => l.SessionId == sessionDbId) >= 0
+               && dbFactory.GetRepository<FinalClassificationRepository>()!.RemoveWhere(f => f.SessionId == sessionDbId) >= 0
+               && dbFactory.GetRepository<ParticipantRepository>()!.RemoveWhere(p => p.SessionId == sessionDbId) >= 0
+               && dbFactory.GetRepository<SessionAttributesRepository>()!.RemoveWhere(a => a.SessionId == sessionDbId) >= 0
+               && dbFactory.GetRepository<SessionRepository>()!.Remove(s => s.Id == sessionDbId);
+    }
+
+    /// <summary>
     /// Raises the <see cref="PacketReceived"/> event synchronously so subscriber exceptions are observed and logged
     /// </summary>
     /// <param name="packetHeader">Header of received packet</param>
@@ -383,7 +401,11 @@ internal class PacketProcessor : IDisposable
 
                 retValue = AnalyzePacket(receivedPacketData);
 
-                if (Session?.CurrentSession?.IsFinished == true && isFinished == false && Session.GameVersion >= 2021)
+                // The final classification packet itself is followed by no packet to wait for
+                if (Session?.CurrentSession?.IsFinished == true
+                    && isFinished == false
+                    && Session.GameVersion >= 2021
+                    && receivedPacketData.PacketHeader?.PacketType != PacketTypes.FinalClassification)
                 {
                     _queuePacketsNow = true;
                 }
@@ -403,6 +425,29 @@ internal class PacketProcessor : IDisposable
         // Don't forget to analyze first the actually received packet, this is the final classification packet
         var retValue = AnalyzePacket(receivedPacketData);
 
+        ProcessHeldBackPackets();
+
+        return retValue;
+    }
+
+    /// <summary>
+    /// Packets held back after the end of the previous session are evaluated against it before a new session starts
+    /// </summary>
+    private void ReleaseHeldBackPacketsOfPreviousSession()
+    {
+        if (_queuePacketsNow)
+        {
+            _queuePacketsNow = false;
+
+            ProcessHeldBackPackets();
+        }
+    }
+
+    /// <summary>
+    /// Evaluates the held back packets in arrival order
+    /// </summary>
+    private void ProcessHeldBackPackets()
+    {
         while (_queuedPackets.IsEmpty == false)
         {
             if (_queuedPackets.TryDequeue(out var queuedPacket))
@@ -415,8 +460,6 @@ internal class PacketProcessor : IDisposable
                 }
             }
         }
-
-        return retValue;
     }
 
     /// <summary>
@@ -465,6 +508,14 @@ internal class PacketProcessor : IDisposable
         // Pre-process event packets, because the indicate a new or finished session
         var sessionIsFinished = PreProcessEvents(packetContent as EventData, packetData.PacketHeader?.PacketType);
 
+        // The final classification is stored only for a finished session
+        var finishedBeforeProcessing = sessionIsFinished && packetData.PacketHeader?.PacketType == PacketTypes.FinalClassification && Session != null;
+
+        if (finishedBeforeProcessing)
+        {
+            FinishSession();
+        }
+
         if (packetData.PacketHeader?.PacketType == PacketTypes.FinalClassification && Session != null)
         {
             Session.FinalClassificationReceived = true;
@@ -481,7 +532,7 @@ internal class PacketProcessor : IDisposable
                 isProcessed = ProcessPacket(packetData.PacketHeader, packetContent);
             }
 
-            if (sessionIsFinished && Session != null)
+            if (sessionIsFinished && finishedBeforeProcessing == false && Session != null)
             {
                 FinishSession();
             }
@@ -710,10 +761,13 @@ internal class PacketProcessor : IDisposable
             {
                 using (var dbFactory = RepositoryFactory.CreateInstance())
                 {
-                    var isRemoved = dbFactory.GetRepository<SessionRepository>()?.Remove(s => s.Id == Session.SessionDbId);
+                    // All pending telemetry batches must be written before the telemetry of this session is removed
+                    DatabaseWriter.Flush();
+
+                    var isRemoved = RemoveSessionWithDependants(dbFactory, Session.SessionDbId);
 
                     // Removed?
-                    if (isRemoved != null && isRemoved.Value)
+                    if (isRemoved)
                     {
                         // No data of a removed session may stay in the cache
                         FastestLapPerSessionCache.RemoveSession(Session.SessionDbId);
@@ -748,6 +802,19 @@ internal class PacketProcessor : IDisposable
             && packetType == PacketTypes.Session
             && sessionData?.IsRecordable == true)
         {
+            var trackNumber = sessionData.PacketData?.TrackId ?? -1;
+
+            if (TrackRepositoryCache.GetByTrackNumber(trackNumber) is null)
+            {
+                // Nothing of the session is evaluated until the session id changes, so the warning is logged once per session code
+                Logger?.UnknownTrackSessionNotRecorded(sessionData.PacketHeader.UniqueSessionId, trackNumber);
+
+                _waitingForFirstSessionPacket = false;
+                _isNewSession = false;
+
+                return;
+            }
+
             Session = new SessionRuntimeData(CurrentGame, sessionData.SessionId, sessionData.SessionType);
 
             using var currentActivity = AppActivity.SrvSource.StartActivity("NewSession");
