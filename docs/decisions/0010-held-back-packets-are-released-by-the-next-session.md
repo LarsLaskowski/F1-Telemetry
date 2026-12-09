@@ -1,6 +1,6 @@
 # 0010: Packets held back after a session end are released by the next session
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Telemetry ingestion
 - **Source:** Issue #728

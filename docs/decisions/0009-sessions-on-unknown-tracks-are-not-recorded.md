@@ -1,6 +1,6 @@
 # 0009: Sessions on unknown tracks are not recorded
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Telemetry ingestion
 - **Source:** Issue #728
