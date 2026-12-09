@@ -24,7 +24,7 @@
     <PackageVersion Include="MSTest.TestFramework" Version="4.5.3" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <!-- Code Analysis - build-time only -->
-    <PackageVersion Include="Reihitsu.Analyzer" Version="1.6.0" />
+    <PackageVersion Include="Reihitsu.Analyzer" Version="1.7.0" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.37.0.15768" />
     <!-- API Documentation & Swagger -->
     <PackageVersion Include="Swashbuckle.AspNetCore.Swagger" Version="11.0.1" />
