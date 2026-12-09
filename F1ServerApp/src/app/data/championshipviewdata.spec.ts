@@ -61,6 +61,7 @@ describe('ChampionshipViewData', () =>
     await loading;
   }
 
+  // Acceptance criterion AC10
   it('finishes loading the tracks when a track is not found', async () =>
   {
     await loadWithSecondTrackStatus(404, 'Not Found');
@@ -69,6 +70,7 @@ describe('ChampionshipViewData', () =>
     expect(championship.tracks.map(track => track.trackId)).toEqual([7]);
   });
 
+  // Acceptance criterion AC10
   it('finishes loading the tracks when a track request fails', async () =>
   {
     await loadWithSecondTrackStatus(500, 'Server Error');

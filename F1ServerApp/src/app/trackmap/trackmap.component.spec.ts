@@ -205,6 +205,7 @@ describe('TrackMapComponent', () =>
     return fixture.nativeElement as HTMLElement;
   }
 
+  // Acceptance criterion AC8
   it('removes the cars and keeps the outline when the snapshot is cleared', async () =>
   {
     const element = await showMap();
