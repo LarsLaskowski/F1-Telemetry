@@ -1,6 +1,6 @@
 # 0004: The session list is cached in HybridCache under a change counter
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Sessions
 - **Source:** Issue #725

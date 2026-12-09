@@ -1,6 +1,6 @@
 # 0005: A cleared live positions snapshot is sent as null
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Live session
 - **Source:** Issue #725

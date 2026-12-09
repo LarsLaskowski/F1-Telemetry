@@ -70,6 +70,6 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0001](0001-storage-start-up-problems-end-the-service.md) | Storage start-up problems end the service | Accepted | 2026-12-09 |
 | [0002](0002-invalid-observability-settings-skip-the-signal.md) | Invalid observability settings skip the signal | Accepted | 2026-12-09 |
 | [0003](0003-web-host-exports-only-its-http-instrumentation.md) | The web host exports only its HTTP instrumentation | Accepted | 2026-12-09 |
-| [0004](0004-session-list-cache-keyed-by-a-change-counter.md) | The session list is cached in HybridCache under a change counter | Proposed | 2026-12-09 |
-| [0005](0005-cleared-live-positions-are-sent-as-null.md) | A cleared live positions snapshot is sent as null | Proposed | 2026-12-09 |
+| [0004](0004-session-list-cache-keyed-by-a-change-counter.md) | The session list is cached in HybridCache under a change counter | Accepted | 2026-12-09 |
+| [0005](0005-cleared-live-positions-are-sent-as-null.md) | A cleared live positions snapshot is sent as null | Accepted | 2026-12-09 |
 <!-- project:end index -->
