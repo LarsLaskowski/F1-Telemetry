@@ -143,7 +143,6 @@ public class PacketProcessor2026Tests
                                                                                (@"SampleData/F1-2026-CarTelemetry.packet", typeof(CarTelemetryProcessor)),
                                                                                (@"SampleData/F1-2026-SessionHistory.packet", typeof(SessionHistoryProcessor)),
                                                                                (@"SampleData/F1-2026-FinalClassification.packet", typeof(FinalClassificationProcessor)),
-                                                                               (@"SampleData/F1-2026-TimeTrial.packet", typeof(TimeTrialProcessor)),
                                                                                (@"SampleData/F1-2026-LapPositions.packet", typeof(LapPositionsProcessor))
                                                                            ];
 

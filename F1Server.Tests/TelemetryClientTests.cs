@@ -38,6 +38,11 @@ public class TelemetryClientTests
     /// </summary>
     private const int LoggingTestPort = 47315;
 
+    /// <summary>
+    /// UDP port used by the unsupported game version test, the TCP replay port is the next port number
+    /// </summary>
+    private const int UnsupportedVersionTestPort = 47317;
+
     #endregion // Constants
 
     #region Properties
@@ -573,9 +578,69 @@ public class TelemetryClientTests
         Assert.AreEqual("Test packet processing failure!", recordedActivity.GetTagItem("f1.packet_process_error"), "The recorded span must carry the processor's error message as a tag!");
     }
 
+    /// <summary>
+    /// Test to verify that a packet of an unsupported game version with another session id does not change the
+    /// session of the statistics
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task TelemetryClientEnqueueReplayPacketUnsupportedGameVersionKeepsStatisticsSession()
+    {
+        const ulong supportedSessionId = 111;
+        const ulong unsupportedSessionId = 222;
+
+        var services = new ServiceCollection();
+        var applicationData = new F1ServerApplicationData();
+
+        services.AddSingleton(applicationData);
+        services.AddSingleton(new PacketAnalyzer());
+        services.AddSingleton(new TelemetryConfiguration());
+
+        using (var serviceProvider = services.BuildServiceProvider())
+        {
+            using (var telemetryClient = new TelemetryClient(serviceProvider, false, false, UnsupportedVersionTestPort))
+            {
+                Assert.IsTrue(telemetryClient.StartReceiving(), "The telemetry client must start receiving on the test port!");
+
+                var supportedPacket = CreateHeaderPacket(2025, supportedSessionId);
+                var unsupportedPacket = CreateHeaderPacket(2027, unsupportedSessionId);
+
+                telemetryClient.EnqueueReplayPacket(supportedPacket, supportedPacket.Length);
+                telemetryClient.EnqueueReplayPacket(unsupportedPacket, unsupportedPacket.Length);
+
+                var timeout = DateTime.UtcNow.AddSeconds(10);
+
+                while (applicationData.Statistics.TotalPacketsProcessed < 2 && DateTime.UtcNow < timeout)
+                {
+                    await Task.Delay(25, TestContext.CancellationToken).ConfigureAwait(false);
+                }
+
+                Assert.AreEqual(2, applicationData.Statistics.TotalPacketsProcessed, "Both packets must be taken from the queue!");
+                Assert.AreEqual(supportedSessionId, applicationData.Statistics.CurrentSessionId, "A packet of an unsupported game version must not change the statistics session!");
+            }
+        }
+    }
+
     #endregion // Methods
 
     #region Static methods
+
+    /// <summary>
+    /// Creates a packet consisting of a header only, with the 2023+ layout
+    /// </summary>
+    /// <param name="gameVersion">Game version written into the header</param>
+    /// <param name="sessionId">Session id written into the header</param>
+    /// <returns>Packet bytes</returns>
+    private static byte[] CreateHeaderPacket(ushort gameVersion, ulong sessionId)
+    {
+        var packet = new byte[ConstData.F12023HeaderSize];
+
+        BinaryPrimitives.WriteUInt16LittleEndian(packet, gameVersion);
+        BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(7), sessionId);
+
+        return packet;
+    }
 
     /// <summary>
     /// Creates one length-prefixed replay frame for the given payload

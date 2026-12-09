@@ -70,7 +70,6 @@ public class ProcessorFactoryTests
                                          (PacketType: PacketTypes.CarStatus, ProcessorType: typeof(CarStatusProcessor)),
                                          (PacketType: PacketTypes.CarTelemetry, ProcessorType: typeof(CarTelemetryProcessor)),
                                          (PacketType: PacketTypes.FinalClassification, ProcessorType: typeof(FinalClassificationProcessor)),
-                                         (PacketType: PacketTypes.TimeTrial, ProcessorType: typeof(TimeTrialProcessor)),
                                          (PacketType: PacketTypes.LapPositions, ProcessorType: typeof(LapPositionsProcessor)),
                                          (PacketType: PacketTypes.Motion, ProcessorType: typeof(MotionProcessor))
                                      };
@@ -100,6 +99,21 @@ public class ProcessorFactoryTests
             var processor = processorFactory.GetProcessor(CreatePacketHeader(PacketTypes.CarDamage, 1, 1), CreateGameInfo());
 
             Assert.IsNull(processor, "A processor was created for an unsupported packet type!");
+        }
+    }
+
+    /// <summary>
+    /// A Time Trial packet must not create a processor, time trials are not recorded
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void ProcessorFactoryGetProcessorTimeTrialPacketReturnsNull()
+    {
+        using (var processorFactory = new ProcessorFactory(TestData.ServiceProvider))
+        {
+            var processor = processorFactory.GetProcessor(CreatePacketHeader(PacketTypes.TimeTrial, 1, 1), CreateGameInfo());
+
+            Assert.IsNull(processor, "A processor was created for a Time Trial packet!");
         }
     }
 
