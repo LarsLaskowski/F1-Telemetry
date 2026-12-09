@@ -14,6 +14,9 @@ Tempo, Loki or InfluxDB) rely on it.
 - OpenTelemetry is switched on at startup when `F1SERVER_OTLP_TARGET` is `1` or `3` **and** at least one endpoint
   variable is set. Without an endpoint variable the service prints `Observability not available!` and runs without
   any signal; it needs no collector to work.
+- `F1SERVER_OTLP_TARGET` must be `1` or `3`. Any other set value (`0`, `2`, `-1`, `abc`, `3.0`) switches OpenTelemetry
+  off and the service prints `Observability: F1SERVER_OTLP_TARGET must be 1 (console) or 3 (OpenTelemetry),
+  OpenTelemetry stays off` to the error output; unset or blank switches it off without a line.
 - The endpoint variables, one per signal:
 
   | Variable | Signal |
@@ -23,7 +26,13 @@ Tempo, Loki or InfluxDB) rely on it.
   | `F1SERVER_OTLP_LOGGING_URL` | logs |
   | `F1SERVER_OTLP_URL` | traces, used only when `F1SERVER_OTLP_TRACES_URL` is not set or empty |
 
-- Each signal is active exactly when its endpoint is set; the signals are independent of each other.
+- An endpoint must be an absolute `http` or `https` URL (for example `http://otel-collector:4317`); a value such as
+  `otel-collector:4317`, `localhost`, `/otel` or `ftp://host:4317` is not one. The service then prints `Observability:
+  <variable> is not an absolute http or https URL, <traces|metrics|logs> are not exported` to the error output, never
+  the value, and that signal stays off while the others and the start are unaffected. A blank value counts as not set,
+  without a line. `F1SERVER_OTLP_URL` is read only while `F1SERVER_OTLP_TRACES_URL` is not set; an invalid
+  `F1SERVER_OTLP_TRACES_URL` does not fall back to it.
+- Each signal is active exactly when its endpoint is set and valid; the signals are independent of each other.
 - `F1SERVER_OTLP_TARGET` selects where traces go: `3` sends them over OTLP to the traces endpoint, `1` writes them to
   the console instead. Metrics and logs are always sent over OTLP to their endpoint, whatever the target. The service
   Docker image sets `F1SERVER_OTLP_TARGET` to `3`, so there an endpoint variable is all that is needed.
@@ -45,7 +54,9 @@ Tempo, Loki or InfluxDB) rely on it.
   `F1-Telemetry-WebAPI` (API-level work), plus one span per database command issued through the data access layer.
   Every span is recorded (no sampling).
 - While the HTTP API runs (see [Web API](web-api.md)), every incoming HTTP request and every outgoing HTTP call is
-  traced as well; requests whose path contains `swagger` or `_framework` (case-insensitive) are not traced.
+  traced as well; requests whose path contains `swagger` or `_framework` (case-insensitive) are not traced. These
+  spans add to the export of the spans above; no span is exported twice. With target `1` they are written to the
+  console, with `3` sent over OTLP.
 - `F1SERVER_TRACE_DB_COMMANDS` set to `true` (case-insensitive) adds, while traces are active, one more span per SQL
   command in the source `F1-Telemetry`, lasting as long as the command and carrying the SQL text in the attribute
   `db.command`. Any other value, or none, leaves it off; by default each command is already traced once (above).
@@ -79,7 +90,8 @@ Tempo, Loki or InfluxDB) rely on it.
 - The two histograms use the bucket boundaries 0.001, 0.01, 0.5, 1, 5, 10, 15, 20, 35, 50, 75, 100 and 150 ms.
 - Alongside its own meter the service exports .NET runtime and process metrics and the event counters of the SQL Server
   client and of Entity Framework Core; while the HTTP API runs, also the ASP.NET Core metrics (requests, routing,
-  diagnostics, Kestrel) and those of outgoing HTTP calls.
+  diagnostics, Kestrel) and those of outgoing HTTP calls, which are sent over OTLP when the target is `3`. No metric
+  is exported twice.
 
 ### Logs
 
@@ -117,9 +129,10 @@ Tempo, Loki or InfluxDB) rely on it.
 - Points carry no timestamp of their own; InfluxDB stamps them when they arrive, at millisecond precision. They are
   sent in batches of up to 1000 points, a batch as soon as no more points are waiting.
 - A batch that cannot be written is dropped; the service keeps receiving and storing telemetry either way.
-- InfluxDB readiness is checked once, at startup. Until InfluxDB answered ready nothing is written and
-  `GET api/serverhealth` answers `400` ([Web API](web-api.md)), also when InfluxDB becomes ready later; a restart of
-  the service checks again.
+- InfluxDB readiness is checked at startup and repeated every 10 seconds until InfluxDB answers ready, then not again;
+  if InfluxDB never answers ready, the check repeats indefinitely. Until then nothing is written and
+  `GET api/serverhealth` answers `400` ([Web API](web-api.md)); once InfluxDB answered ready, writing starts without a
+  restart.
 
 ### Console output
 
@@ -131,6 +144,8 @@ Tempo, Loki or InfluxDB) rely on it.
   queues and, with raw packet logging on, the average time to log a packet. The output stops once the game has stopped
   sending and the queue is empty, and resumes with the game's next packet. Packets from the replay port alone do not
   start it.
+- Failures while the HTTP API starts (the web host or the fastest lap cache) are written to the console, with or
+  without OTLP logging.
 
 ## Limits and errors
 
@@ -138,7 +153,8 @@ Tempo, Loki or InfluxDB) rely on it.
 
 ## Related decisions
 
-None recorded yet.
+- [0002: Invalid observability settings skip the signal](../decisions/0002-invalid-observability-settings-skip-the-signal.md)
+- [0003: The web host exports only its HTTP instrumentation](../decisions/0003-web-host-exports-only-its-http-instrumentation.md)
 
 ## Not here
 

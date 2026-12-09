@@ -55,10 +55,38 @@ public class WebHosting : IWebHosting
     /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for tracing</param>
     internal static void ConfigureWebTracing(TracerProviderBuilder tracing, ObservabilityConfiguration observabilityConfiguration, ResourceBuilder resourceBuilder)
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable RH2003, S1172
-        throw new NotImplementedException();
-#pragma warning restore RH2003, S1172
+        tracing.SetResourceBuilder(resourceBuilder);
+        tracing.SetSampler(new AlwaysOnSampler());
+        tracing.AddAspNetCoreInstrumentation(options =>
+                                             {
+                                                 options.Filter = filter =>
+                                                                  {
+                                                                      var framework = false;
+                                                                      var swagger = false;
+
+                                                                      framework = filter.Request?.Path.Value != null && filter.Request.Path.Value.Contains("_framework", StringComparison.OrdinalIgnoreCase);
+                                                                      swagger = filter.Request?.Path.Value != null && filter.Request.Path.Value.Contains("swagger", StringComparison.OrdinalIgnoreCase);
+
+                                                                      return framework == false && swagger == false;
+                                                                  };
+                                             });
+
+        tracing.AddHttpClientInstrumentation();
+
+        if (observabilityConfiguration.OpenTelemetryTarget == TracingTarget.OpenTelemetry
+            && observabilityConfiguration.OpenTelemetryTracesEndpoint is { } tracesEndpoint)
+        {
+            tracing.AddOtlpExporter(o =>
+                                    {
+                                        o.Endpoint = tracesEndpoint;
+                                        o.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
+                                    });
+        }
+
+        if (observabilityConfiguration.OpenTelemetryTarget is TracingTarget.Console)
+        {
+            tracing.AddConsoleExporter();
+        }
     }
 
     /// <summary>
@@ -69,10 +97,22 @@ public class WebHosting : IWebHosting
     /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for metrics</param>
     internal static void ConfigureWebMetrics(MeterProviderBuilder metrics, ObservabilityConfiguration observabilityConfiguration, ResourceBuilder resourceBuilder)
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable RH2003, S1172
-        throw new NotImplementedException();
-#pragma warning restore RH2003, S1172
+        metrics.SetResourceBuilder(resourceBuilder);
+        metrics.AddAspNetCoreInstrumentation();
+        metrics.AddHttpClientInstrumentation();
+        metrics.AddMeter("Microsoft.AspNetCore.Diagnostics");
+        metrics.AddMeter("Microsoft.AspNetCore.Routing");
+        metrics.AddMeter("Microsoft.AspNetCore.Server.Kestrel");
+
+        if (observabilityConfiguration.OpenTelemetryTarget == TracingTarget.OpenTelemetry
+            && observabilityConfiguration.OpenTelemetryMetricsEndpoint is { } metricsEndpoint)
+        {
+            metrics.AddOtlpExporter(o =>
+                                    {
+                                        o.Endpoint = metricsEndpoint;
+                                        o.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
+                                    });
+        }
     }
 
     /// <summary>
@@ -82,10 +122,7 @@ public class WebHosting : IWebHosting
     /// <returns>The logger of the web host</returns>
     internal static ILogger CreateStartupLogger(IServiceProvider webApplicationServices)
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable RH2003, S1172
-        throw new NotImplementedException();
-#pragma warning restore RH2003, S1172
+        return webApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger<WebHosting>();
     }
 
     #endregion // Static methods
@@ -129,42 +166,7 @@ public class WebHosting : IWebHosting
     {
         if (observabilityConfiguration.OpenTelemetryTracesEndpoint is not null)
         {
-            otl?.WithTracing(t =>
-                             {
-                                 t.SetResourceBuilder(resourceBuilder);
-                                 t.AddSource("F1-Telemetry-WebAPI");
-                                 t.AddSource("F1-Telemetry");
-                                 t.SetSampler(new AlwaysOnSampler());
-                                 t.AddAspNetCoreInstrumentation(options =>
-                                                                {
-                                                                    options.Filter = filter =>
-                                                                                     {
-                                                                                         var framework = false;
-                                                                                         var swagger = false;
-
-                                                                                         framework = filter.Request?.Path.Value != null && filter.Request.Path.Value.Contains("_framework", StringComparison.OrdinalIgnoreCase);
-                                                                                         swagger = filter.Request?.Path.Value != null && filter.Request.Path.Value.Contains("swagger", StringComparison.OrdinalIgnoreCase);
-
-                                                                                         return framework == false && swagger == false;
-                                                                                     };
-                                                                });
-
-                                 t.AddHttpClientInstrumentation();
-
-                                 if (observabilityConfiguration.OpenTelemetryTarget == TracingTarget.OpenTelemetry)
-                                 {
-                                     t.AddOtlpExporter(o =>
-                                                       {
-                                                           o.Endpoint = observabilityConfiguration.OpenTelemetryTracesEndpoint;
-                                                           o.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
-                                                       });
-                                 }
-
-                                 if (observabilityConfiguration.OpenTelemetryTarget is TracingTarget.Console)
-                                 {
-                                     t.AddConsoleExporter();
-                                 }
-                             });
+            otl?.WithTracing(t => ConfigureWebTracing(t, observabilityConfiguration, resourceBuilder));
         }
     }
 
@@ -207,21 +209,7 @@ public class WebHosting : IWebHosting
     {
         if (observabilityConfiguration.OpenTelemetryMetricsEndpoint is not null)
         {
-            otl?.WithMetrics(m =>
-                             {
-                                 m.SetResourceBuilder(resourceBuilder);
-                                 m.AddAspNetCoreInstrumentation();
-                                 m.AddHttpClientInstrumentation();
-                                 m.AddMeter(MetricsName.F1MeterName);
-                                 m.AddMeter("Microsoft.AspNetCore.Diagnostics");
-                                 m.AddMeter("Microsoft.AspNetCore.Routing");
-                                 m.AddMeter("Microsoft.AspNetCore.Server.Kestrel");
-                                 m.AddOtlpExporter(o =>
-                                                   {
-                                                       o.Endpoint = observabilityConfiguration.OpenTelemetryMetricsEndpoint;
-                                                       o.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
-                                                   });
-                             });
+            otl?.WithMetrics(m => ConfigureWebMetrics(m, observabilityConfiguration, resourceBuilder));
         }
     }
 
@@ -309,7 +297,7 @@ public class WebHosting : IWebHosting
 
             _webApplication = builder.Build();
 
-            _logger = applicationData.Logger ?? _webApplication.Services.GetRequiredService<ILoggerFactory>().CreateLogger<WebHosting>();
+            _logger = CreateStartupLogger(_webApplication.Services);
 
             if (_webApplication.Environment.IsDevelopment() == false)
             {

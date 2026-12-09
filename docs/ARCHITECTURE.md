@@ -263,8 +263,15 @@ the rates, the hub group and the client behavior are described in
   without any of them. The application therefore does not require an
   OpenTelemetry collector to function — observability is opt-in infrastructure
   layered on top of a service that works without it, which matters for anyone
-  running the Docker image standalone. The variables, exporters and the optional
-  InfluxDB export are described in [Observability](areas/observability.md).
+  running the Docker image standalone. An invalid setting skips its signal with a
+  report instead of stopping the service
+  ([0002](decisions/0002-invalid-observability-settings-skip-the-signal.md)).
+- The web host adds tracer and meter providers for its HTTP instrumentation
+  only; the service's sources and meter are exported by `F1Server.Observability`,
+  so nothing is exported twice
+  ([0003](decisions/0003-web-host-exports-only-its-http-instrumentation.md)).
+  The variables, exporters and the optional InfluxDB export are described in
+  [Observability](areas/observability.md).
 
 ## Desktop tools and F1Server.Shared
 

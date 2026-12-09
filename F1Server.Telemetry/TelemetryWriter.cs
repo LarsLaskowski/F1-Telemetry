@@ -58,6 +58,11 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
     private readonly CultureInfo _cultureInfo;
 
     /// <summary>
+    /// The time provider used for the delay between two readiness checks
+    /// </summary>
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>
     /// The InfluxDB client instance used for writing telemetry data
     /// </summary>
     private InfluxDBClient? _influxDBClient;
@@ -75,6 +80,8 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
     public TelemetryWriter(IServiceProvider serviceProvider)
     {
         _cultureInfo = CultureInfo.InvariantCulture;
+
+        _timeProvider = serviceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
 
         _writeChannel = Channel.CreateUnbounded<string>(new UnboundedChannelOptions
                                                         {
@@ -94,9 +101,11 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
             using (ExecutionContext.SuppressFlow())
             {
                 // The InfluxDB readiness check is awaited here instead of blocking the constructor with
-                // GetAwaiter().GetResult(); IsReady simply stays false until this completes, which the
+                // GetAwaiter().GetResult(); IsReady simply stays false until InfluxDB answers ready, which the
                 // Write* methods already treat as "skip write", so no caller needs to change
-                Task.Run(InitializeReadinessAsync, _ctsWrite.Token);
+                var cancellationToken = _ctsWrite.Token;
+
+                Task.Run(() => WaitForReadinessAsync(CheckInfluxReadinessAsync, cancellationToken), cancellationToken);
 
                 Task.Run(() => WriteToInflux(_ctsWrite.Token), _ctsWrite.Token);
             }
@@ -122,40 +131,57 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
     /// <param name="readinessCheck">The check returning true once InfluxDB is ready</param>
     /// <param name="cancellationToken">A token that ends the retries</param>
     /// <returns>A task that represents the asynchronous operation</returns>
-    internal Task WaitForReadinessAsync(Func<Task<bool>> readinessCheck, CancellationToken cancellationToken)
+    internal async Task WaitForReadinessAsync(Func<Task<bool>> readinessCheck, CancellationToken cancellationToken)
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable RH2003, S1172
-        throw new NotImplementedException();
-#pragma warning restore RH2003, S1172
+        while (cancellationToken.IsCancellationRequested == false)
+        {
+            using (var currentActivity = AppActivity.SrvSource.StartActivity("TelemetryWriter"))
+            {
+                try
+                {
+                    IsReady = await readinessCheck().ConfigureAwait(false);
+
+                    currentActivity?.SetStatus(IsReady ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
+                }
+                catch (Exception ex)
+                {
+                    currentActivity?.SetStatus(ActivityStatusCode.Error);
+                    currentActivity?.AddException(ex);
+                }
+            }
+
+            if (IsReady)
+            {
+                return;
+            }
+
+            try
+            {
+                await Task.Delay(ReadinessRetryInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
     }
 
     /// <summary>
-    /// Checks InfluxDB readiness asynchronously and updates <see cref="IsReady"/> once the check completes
+    /// Asks InfluxDB whether it is ready
     /// </summary>
-    /// <returns>A task that represents the asynchronous operation</returns>
-    private async Task InitializeReadinessAsync()
+    /// <returns>True when InfluxDB answered ready; false when it did not answer ready</returns>
+    private async Task<bool> CheckInfluxReadinessAsync()
     {
-        using var currentActivity = AppActivity.SrvSource.StartActivity("TelemetryWriter");
+        var readyTask = _influxDBClient?.ReadyAsync();
 
-        try
+        if (readyTask is null)
         {
-            var readyTask = _influxDBClient?.ReadyAsync();
-
-            if (readyTask != null)
-            {
-                var isReady = await readyTask.ConfigureAwait(false);
-
-                IsReady = isReady.Status == Ready.StatusEnum.Ready;
-
-                currentActivity?.SetStatus(IsReady ? ActivityStatusCode.Ok : ActivityStatusCode.Error);
-            }
+            return false;
         }
-        catch (Exception ex)
-        {
-            currentActivity?.SetStatus(ActivityStatusCode.Error);
-            currentActivity?.AddException(ex);
-        }
+
+        var ready = await readyTask.ConfigureAwait(false);
+
+        return ready?.Status == Ready.StatusEnum.Ready;
     }
 
     /// <summary>
