@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Channels;
 
@@ -11,6 +12,8 @@ using InfluxDB.Client;
 using InfluxDB.Client.Api.Domain;
 
 using Microsoft.Extensions.DependencyInjection;
+
+[assembly: InternalsVisibleToAttribute("F1Server.Tests")]
 
 namespace F1Server.Telemetry;
 
@@ -32,6 +35,15 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
     private const string DefaultFloatFormat = "0.000";
 
     #endregion // Consts
+
+    #region Static fields
+
+    /// <summary>
+    /// The interval after which the InfluxDB readiness check is repeated while InfluxDB is not ready
+    /// </summary>
+    internal static readonly TimeSpan ReadinessRetryInterval = TimeSpan.FromSeconds(10);
+
+    #endregion // Static fields
 
     #region Fields
 
@@ -103,6 +115,20 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
     #endregion // Properties
 
     #region Task methods
+
+    /// <summary>
+    /// Repeats the readiness check after <see cref="ReadinessRetryInterval"/> until it returns true and sets <see cref="IsReady"/>
+    /// </summary>
+    /// <param name="readinessCheck">The check returning true once InfluxDB is ready</param>
+    /// <param name="cancellationToken">A token that ends the retries</param>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    internal Task WaitForReadinessAsync(Func<Task<bool>> readinessCheck, CancellationToken cancellationToken)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable RH2003, S1172
+        throw new NotImplementedException();
+#pragma warning restore RH2003, S1172
+    }
 
     /// <summary>
     /// Checks InfluxDB readiness asynchronously and updates <see cref="IsReady"/> once the check completes

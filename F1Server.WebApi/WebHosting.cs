@@ -45,6 +45,51 @@ public class WebHosting : IWebHosting
 
     #endregion // Fields
 
+    #region Static methods
+
+    /// <summary>
+    /// Configures the tracer provider of the web host: the HTTP instrumentation only, without the sources of the service
+    /// </summary>
+    /// <param name="tracing">The tracer provider builder to configure</param>
+    /// <param name="observabilityConfiguration">The configuration object containing observability settings</param>
+    /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for tracing</param>
+    internal static void ConfigureWebTracing(TracerProviderBuilder tracing, ObservabilityConfiguration observabilityConfiguration, ResourceBuilder resourceBuilder)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable RH2003, S1172
+        throw new NotImplementedException();
+#pragma warning restore RH2003, S1172
+    }
+
+    /// <summary>
+    /// Configures the meter provider of the web host: the HTTP instrumentation only, without the meter of the service
+    /// </summary>
+    /// <param name="metrics">The meter provider builder to configure</param>
+    /// <param name="observabilityConfiguration">The configuration object containing observability settings</param>
+    /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for metrics</param>
+    internal static void ConfigureWebMetrics(MeterProviderBuilder metrics, ObservabilityConfiguration observabilityConfiguration, ResourceBuilder resourceBuilder)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable RH2003, S1172
+        throw new NotImplementedException();
+#pragma warning restore RH2003, S1172
+    }
+
+    /// <summary>
+    /// Creates the logger for the start-up tasks from the services of the web application
+    /// </summary>
+    /// <param name="webApplicationServices">The services of the built web application</param>
+    /// <returns>The logger of the web host</returns>
+    internal static ILogger CreateStartupLogger(IServiceProvider webApplicationServices)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable RH2003, S1172
+        throw new NotImplementedException();
+#pragma warning restore RH2003, S1172
+    }
+
+    #endregion // Static methods
+
     #region Private methods
 
     /// <summary>
@@ -82,7 +127,7 @@ public class WebHosting : IWebHosting
     /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for tracing</param>
     private void ActivateTracing(ObservabilityConfiguration observabilityConfiguration, OpenTelemetry.OpenTelemetryBuilder? otl, ResourceBuilder resourceBuilder)
     {
-        if (string.IsNullOrWhiteSpace(observabilityConfiguration.OpenTelemetryTracesEndpoint) == false)
+        if (observabilityConfiguration.OpenTelemetryTracesEndpoint is not null)
         {
             otl?.WithTracing(t =>
                              {
@@ -110,7 +155,7 @@ public class WebHosting : IWebHosting
                                  {
                                      t.AddOtlpExporter(o =>
                                                        {
-                                                           o.Endpoint = new Uri(observabilityConfiguration.OpenTelemetryTracesEndpoint);
+                                                           o.Endpoint = observabilityConfiguration.OpenTelemetryTracesEndpoint;
                                                            o.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
                                                        });
                                  }
@@ -131,7 +176,7 @@ public class WebHosting : IWebHosting
     /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for logging</param>
     private void ActivateLogging(ObservabilityConfiguration observabilityConfiguration, WebApplicationBuilder builder, ResourceBuilder resourceBuilder)
     {
-        if (string.IsNullOrEmpty(observabilityConfiguration.OpenTelemetryLoggingEndpoint) == false)
+        if (observabilityConfiguration.OpenTelemetryLoggingEndpoint is not null)
         {
             builder.Logging.AddOpenTelemetry(options =>
                                              {
@@ -143,7 +188,7 @@ public class WebHosting : IWebHosting
 
                                                  options.AddOtlpExporter(options =>
                                                                          {
-                                                                             options.Endpoint = new Uri(observabilityConfiguration.OpenTelemetryLoggingEndpoint);
+                                                                             options.Endpoint = observabilityConfiguration.OpenTelemetryLoggingEndpoint;
                                                                              options.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
                                                                          });
                                              });
@@ -160,7 +205,7 @@ public class WebHosting : IWebHosting
     /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for metrics</param>
     private void ActivateMetrics(ObservabilityConfiguration observabilityConfiguration, OpenTelemetryBuilder? otl, ResourceBuilder resourceBuilder)
     {
-        if (string.IsNullOrEmpty(observabilityConfiguration.OpenTelemetryMetricsEndpoint) == false)
+        if (observabilityConfiguration.OpenTelemetryMetricsEndpoint is not null)
         {
             otl?.WithMetrics(m =>
                              {
@@ -173,7 +218,7 @@ public class WebHosting : IWebHosting
                                  m.AddMeter("Microsoft.AspNetCore.Server.Kestrel");
                                  m.AddOtlpExporter(o =>
                                                    {
-                                                       o.Endpoint = new Uri(observabilityConfiguration.OpenTelemetryMetricsEndpoint);
+                                                       o.Endpoint = observabilityConfiguration.OpenTelemetryMetricsEndpoint;
                                                        o.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
                                                    });
                              });
