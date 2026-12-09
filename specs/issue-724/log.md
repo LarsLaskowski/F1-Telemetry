@@ -18,3 +18,4 @@ are quoted in full.
 | 2026-12-09 17:13 | 6 Coverage (decide) | Tester | Metrics test fixed per Lead; added HttpListener readiness test. 1609 passed, coverage gate PASS (new code 90.7%). Not unit-testable: TelemetryWriter line 179 (defensive null). Analyzer gate: 14 findings in non-test files (sonnet/medium · 90,198 tokens · 19 tool uses · 338 s · 36 in · 6,823 out · 1,403,939 cache read · 44,453 cache write · 230,111 weighted) |
 | 2026-12-09 17:13 | 6 Documentation | Orchestrator | written in 6 Implement |
 | 2026-12-09 17:13 | 6 project.md | Orchestrator | Dev's reported .squad/project.md text written (security area Outbound calls, configuration option touchpoints) |
+| 2026-12-09 17:13 | 6 project.md | Orchestrator | Correction: the row above was written before the edit and my first script failed; the project.md text is now written (verified by diff) |
