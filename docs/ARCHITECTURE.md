@@ -212,7 +212,8 @@ the rates, the hub group and the client behavior are described in
   organizational choice. Because of this, schema changes must be applied to all
   three provider projects to keep them in sync (see the migration workflow in
   [`AGENTS.md`](../AGENTS.md)); the automatic migration at startup is described in
-  [Storage](areas/storage.md).
+  [Storage](areas/storage.md). A database start-up failure ends the service
+  ([decision 0001](decisions/0001-storage-start-up-problems-end-the-service.md)).
 
 ## Web API & real-time updates
 

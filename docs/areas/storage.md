@@ -29,7 +29,9 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
 ### Connection settings
 
 - The service stores data only when both `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME` are set and not blank; without
-  them it stores nothing.
+  both it stores nothing. Exactly one of them set ends the service with exit code 1 and the message
+  `Database configuration incomplete, the service stops: F1SERVER_DB_NAME is not set` (or `F1SERVER_DB_HOST`) on
+  standard error.
 
   | Variable | Meaning | Default |
   | -------- | ------- | ------- |
@@ -41,7 +43,8 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
 
 - Format of `F1SERVER_DB_HOST`:
   - MariaDB / MySQL: `host` or `host:port`. Without a port, or with a port that is not a number, port `3306` is used.
-  - PostgreSQL: `host:port`, for example `db:5432`.
+  - PostgreSQL: `host` or `host:port`, for example `db` or `db:5432`. Without a port, or with a port that is not a
+    number, port `5432` is used.
   - Microsoft SQL Server: the value is used unchanged as the SQL Server data source, so it follows SQL Server's own
     syntax (`host`, `host,port`, `host\instance`).
 - Microsoft SQL Server is reached with SQL Server authentication (user and password), never with integrated Windows
@@ -49,7 +52,9 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
 - `F1SERVER_DB_MSSQL_TRUST_SERVER_CERTIFICATE` set to `false` (in any letter case) makes the service validate the SQL
   Server's TLS certificate. Any other value, or no value, makes it trust the certificate without validation.
 - Every connection identifies itself to the database server with the application name `F1Server`.
-- Database operations are retried by the database client when a connection error is transient.
+- The database client retries transient connection errors during the migration; for PostgreSQL this includes a server that is not reachable yet (six retries, about a minute, before the service ends).
+  MariaDB / MySQL reads the server version before the migration, without retry, so a MariaDB / MySQL server that is
+  not reachable yet ends the service at once (see *Start-up failure*).
 - At startup the service prints the database host, database name and user it found, and only whether a password is
   set; the password itself is never written to the console or a log.
 
@@ -71,6 +76,14 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
 - Every timestamp the service stores (for example the creation time of a session or the last use of a game version) is
   in UTC.
 
+### Start-up failure
+
+- An invalid `F1SERVER_DATABASE_TYPE`, an unreadable MariaDB / MySQL server version, an unreachable server, a failed
+  migration or a failed load of the reference data writes `Database start-up failed, the service stops:` and the
+  error text to standard error and ends the service with exit code 1, after the configured OpenTelemetry output is
+  flushed. The telemetry ports are not opened.
+- The service does not retry itself; a container restart policy starts it again.
+
 ### Reporting database errors
 
 - A write (insert, update or delete) never fails with an exception to its caller; it reports success or failure.
@@ -85,17 +98,16 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
 
 ## Limits and errors
 
-- An `F1SERVER_DATABASE_TYPE` value other than `1`, `2`, `3` or `99` is not replaced by the default: the database
-  configuration fails with an error naming the value that was found.
-- `F1SERVER_DATABASE_TYPE=99` outside the automated tests fails the database configuration with an error stating that
+- An `F1SERVER_DATABASE_TYPE` value other than `1`, `2`, `3` or `99` is not replaced by the default: the service
+  ends with an error naming the value that was found.
+- `F1SERVER_DATABASE_TYPE=99` outside the automated tests ends the service with an error stating that
   the in-memory database can only be used in unit tests.
 - A failure to reach the database server is counted in the database error metric.
-- When the startup migration fails, the database counts as not initialized: the reference data is not loaded and the
-  health endpoints report the service as unhealthy.
+- A start-up failure of the configured database ends the service with exit code 1 (see *Start-up failure*).
 
 ## Related decisions
 
-None recorded yet.
+- [0001: Storage start-up problems end the service](../decisions/0001-storage-start-up-problems-end-the-service.md)
 
 ## Not here
 

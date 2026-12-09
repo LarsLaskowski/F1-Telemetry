@@ -67,4 +67,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 <!-- project:begin index -->
 | #    | Title | Status | Date |
 | ---- | ----- | ------ | ---- |
+| [0001](0001-storage-start-up-problems-end-the-service.md) | Storage start-up problems end the service | Accepted | 2026-12-09 |
 <!-- project:end index -->

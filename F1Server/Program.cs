@@ -36,14 +36,23 @@ public static class Program
     /// Main entry point
     /// </summary>
     /// <param name="args">Command line arguments</param>
-    public static void Main(string[] args)
+    /// <returns>The process exit code</returns>
+    public static int Main(string[] args)
     {
         var runInDocker = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
 
         Console.WriteLine($"F1 telemetry service starting (version: {ServiceInformation.ServiceVersion})...");
         Console.WriteLine($"System has {Environment.ProcessorCount} processors/cores");
 
-        var hasDatabase = CheckDatabaseConfiguration(out var activateWeb);
+        var databaseState = CheckDatabaseConfiguration();
+
+        if (databaseState == DatabaseConfigurationState.Incomplete)
+        {
+            return 1;
+        }
+
+        var hasDatabase = databaseState == DatabaseConfigurationState.Configured;
+        var activateWeb = CheckWebConfiguration(hasDatabase);
 
         var serviceProvider = StartupServiceProvider();
 
@@ -57,7 +66,14 @@ public static class Program
         telemetryClient.ProcessingError += OnProcessingError;
         telemetryClient.StatisticsOutput += OnStatisticsOutput;
 
-        telemetryClient.Startup();
+        if (telemetryClient.Startup() == false)
+        {
+            WriteDatabaseStartupFailure(telemetryClient.LastError);
+
+            ShutdownObservability(serviceProvider);
+
+            return 1;
+        }
 
         StartProgram(args, runInDocker, telemetryClient);
 
@@ -65,6 +81,8 @@ public static class Program
         telemetryClient.StatisticsOutput -= OnStatisticsOutput;
 
         Console.WriteLine("Exit!");
+
+        return 0;
     }
 
     /// <summary>
@@ -91,30 +109,19 @@ public static class Program
     /// <summary>
     /// Reads and outputs the database configuration from the environment variables
     /// </summary>
-    /// <param name="activateWeb">Whether the web interface should be activated</param>
-    /// <returns>Whether a usable database configuration was found</returns>
-    private static bool CheckDatabaseConfiguration(out bool activateWeb)
+    /// <returns>The state of the database configuration</returns>
+    internal static DatabaseConfigurationState CheckDatabaseConfiguration()
     {
-        var hasDatabase = false;
+        var host = Environment.GetEnvironmentVariable("F1SERVER_DB_HOST");
+        var name = Environment.GetEnvironmentVariable("F1SERVER_DB_NAME");
+        var hasHost = string.IsNullOrWhiteSpace(host) == false;
+        var hasName = string.IsNullOrWhiteSpace(name) == false;
 
-        activateWeb = false;
-
-        // Output database environments
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("F1SERVER_DB_HOST")) == false)
+        if (hasHost && hasName)
         {
             Console.WriteLine("Database information found:");
-            Console.WriteLine($"   Database host: {Environment.GetEnvironmentVariable("F1SERVER_DB_HOST")}");
-
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("F1SERVER_DB_NAME")) == false)
-            {
-                Console.WriteLine($"   Database name: {Environment.GetEnvironmentVariable("F1SERVER_DB_NAME")}");
-
-                hasDatabase = true;
-            }
-            else
-            {
-                Console.WriteLine("   Database name not exists!");
-            }
+            Console.WriteLine($"   Database host: {host}");
+            Console.WriteLine($"   Database name: {name}");
 
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("F1SERVER_DB_USER")) == false)
             {
@@ -134,24 +141,67 @@ public static class Program
                 Console.WriteLine("   Database user password not exists!");
             }
 
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("F1SERVER_WEB")) == false
-                && Environment.GetEnvironmentVariable("F1SERVER_WEB")?.Equals("true", StringComparison.OrdinalIgnoreCase) == true)
-            {
-                Console.WriteLine("   Activating web interface");
+            return DatabaseConfigurationState.Configured;
+        }
 
-                activateWeb = true;
-            }
-            else
-            {
-                Console.WriteLine("   No web interface");
-            }
+        if (hasHost || hasName)
+        {
+            Console.Error.WriteLine($"Database configuration incomplete, the service stops: {(hasHost ? "F1SERVER_DB_NAME" : "F1SERVER_DB_HOST")} is not set");
+
+            return DatabaseConfigurationState.Incomplete;
+        }
+
+        Console.WriteLine("   Database information not exists!");
+
+        return DatabaseConfigurationState.NotConfigured;
+    }
+
+    /// <summary>
+    /// Reads and outputs the web interface configuration from the environment variables
+    /// </summary>
+    /// <param name="hasDatabase">Whether a usable database configuration exists</param>
+    /// <returns>Whether the web interface should be activated</returns>
+    internal static bool CheckWebConfiguration(bool hasDatabase)
+    {
+        var webEnabled = Environment.GetEnvironmentVariable("F1SERVER_WEB")?.Equals("true", StringComparison.OrdinalIgnoreCase) == true;
+
+        if (webEnabled && hasDatabase)
+        {
+            Console.WriteLine("   Activating web interface");
+
+            return true;
+        }
+
+        if (webEnabled)
+        {
+            Console.WriteLine("   No web interface: F1SERVER_WEB needs F1SERVER_DB_HOST and F1SERVER_DB_NAME");
         }
         else
         {
-            Console.WriteLine("   Database information not exists!");
+            Console.WriteLine("   No web interface");
         }
 
-        return hasDatabase;
+        return false;
+    }
+
+    /// <summary>
+    /// Writes the database start-up failure to the standard error output
+    /// </summary>
+    /// <param name="lastError">Error text of the failed start-up</param>
+    internal static void WriteDatabaseStartupFailure(string? lastError)
+    {
+        Console.Error.WriteLine("Database start-up failed, the service stops:");
+        Console.Error.WriteLine(lastError);
+    }
+
+    /// <summary>
+    /// Flushes and shuts down the observability providers
+    /// </summary>
+    /// <param name="serviceProvider">A <see cref="IServiceProvider"/> containing the configured services</param>
+    internal static void ShutdownObservability(IServiceProvider serviceProvider)
+    {
+        serviceProvider.GetRequiredService<ObservabilityConfiguration>().Dispose();
+        serviceProvider.GetRequiredService<F1ServerApplicationData>().LoggerFactory?.Dispose();
     }
 
     /// <summary>

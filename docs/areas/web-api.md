@@ -11,9 +11,10 @@ both Docker images.
 
 ### When the HTTP API runs
 
-- The service starts its HTTP API only when `F1SERVER_DB_HOST` is set and `F1SERVER_WEB` is `true` (case-insensitive).
-  Any other value of `F1SERVER_WEB`, or no `F1SERVER_DB_HOST`, leaves the service without HTTP API; it still receives
-  telemetry. The service Docker image sets `F1SERVER_WEB` to `true`.
+- The service starts its HTTP API only when `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME` are set and `F1SERVER_WEB` is
+  `true` (case-insensitive). Any other value of `F1SERVER_WEB`, or no complete database configuration, leaves the
+  service without HTTP API; it still receives telemetry. With `F1SERVER_WEB=true` and no database configuration it
+  prints `No web interface: F1SERVER_WEB needs F1SERVER_DB_HOST and F1SERVER_DB_NAME`. The service Docker image sets `F1SERVER_WEB` to `true`.
 - The HTTP API starts together with telemetry reception, after the telemetry ports are open. If the telemetry ports
   cannot be opened, the HTTP API does not start either.
 - If the HTTP API itself fails to start (for example because its port is taken), the error is logged and the service

@@ -88,25 +88,27 @@ volumes:
   f1-db:
 ```
 
-The database schema is created and migrated automatically on startup.
+The database schema is created and migrated automatically on startup. On a fresh stack the service may stop once while the database is still starting; `restart: unless-stopped` starts it again.
 
 ### Service configuration
 
 | Variable | Description |
 | --- | --- |
 | `F1SERVER_DATABASE_TYPE` | Database provider: `1` (MariaDB/MySQL), `2` (MSSQL) or `3` (PostgreSQL). |
-| `F1SERVER_DB_HOST` | Database host. |
-| `F1SERVER_DB_NAME` | Database name. |
+| `F1SERVER_DB_HOST` | Database host: `host` or `host:port` for MariaDB/MySQL and PostgreSQL (the provider's default port without one), SQL Server data source syntax for MSSQL. |
+| `F1SERVER_DB_NAME` | Database name. Required together with `F1SERVER_DB_HOST`. |
 | `F1SERVER_DB_USER` | Database user. |
 | `F1SERVER_DB_PASSWORD` | Database password. |
 | `F1SERVER_DB_MSSQL_TRUST_SERVER_CERTIFICATE` | MSSQL only. Set to `false` to validate the server's TLS certificate instead of trusting it unconditionally. Defaults to `true`. |
-| `F1SERVER_WEB` | Set to `true` to enable the REST API used by the web interface (port `80`). |
+| `F1SERVER_WEB` | Set to `true` to enable the REST API used by the web interface (port `80`). Needs both `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME`. |
 | `F1SERVER_RUN_TELEMETRY_LOGGING` | Set to `true` to write raw packet logs. Requires a volume mounted at `/var/f1-telemetry`. |
 | `F1SERVER_TELEMETRY_HOST` | URL of an InfluxDB server that receives the human players' lap, car telemetry and car status data (e.g. `http://influxdb:8086`); the export is only active when all four `F1SERVER_TELEMETRY_*` variables are set. |
 | `F1SERVER_TELEMETRY_BUCKET` | InfluxDB bucket the telemetry points are written to. |
 | `F1SERVER_TELEMETRY_ORGANIZATION` | InfluxDB organization that owns the bucket. |
 | `F1SERVER_TELEMETRY_TOKEN` | InfluxDB API token with write access to the bucket. |
 | `TZ` | Time zone of the container. The service stores and reports every timestamp in UTC, so `TZ` does not change them. |
+
+A database that cannot be started, or only one of `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME`, stops the service with exit code 1 (see [Storage](docs/areas/storage.md)).
 
 ### Web interface configuration
 
