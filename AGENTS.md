@@ -255,8 +255,8 @@ Frontend (`F1ServerApp`): the app mixes modern Angular bootstrap APIs with a mod
 surrounding pattern in the files you touch. File names in kebab-case, component and service classes in PascalCase;
 avoid `any` in favor of explicit types and shared interfaces; reuse the existing SignalR service for live updates.
 
-Pull requests: a PR description follows the sections of `.github/pull_request_template.md` and adds no "Validation" or "Testing" section
-that lists build or test commands; CI runs them as checks.
+Pull requests: a PR description follows the sections of `.github/pull_request_template.md` and adds no
+"Validation" or "Testing" section that lists build or test commands; CI runs them as checks.
 <!-- project:end code-style -->
 
 ## Testing
