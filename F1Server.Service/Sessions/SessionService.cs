@@ -1,4 +1,6 @@
-﻿using F1Server.Core.Enumerations;
+﻿using System.Globalization;
+
+using F1Server.Core.Enumerations;
 using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
@@ -380,7 +382,7 @@ public class SessionService
                                                            PitStops = dbFinal.PitStops,
                                                            PenaltiesTime = dbFinal.PenaltiesTime,
                                                            TotalRaceTime = RaceTimeFormatter.FormatTotalRaceTime(dbFinal.TotalRaceTime),
-                                                           FastestLapTime = TimeSpan.FromMilliseconds(dbFinal.FastestLapTime).ToString(@"mm\:ss\.fff")
+                                                           FastestLapTime = TimeSpan.FromMilliseconds(dbFinal.FastestLapTime).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture)
                                                        });
                     }
                 }

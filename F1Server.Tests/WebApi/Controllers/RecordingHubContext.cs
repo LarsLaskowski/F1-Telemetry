@@ -88,9 +88,10 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// <returns>Arguments per sent message</returns>
     public IReadOnlyList<object?[]> GetArguments(string method)
     {
-        return _messages.Where(m => m.Method == method)
-                        .Select(m => m.Arguments)
-                        .ToList();
+        return [
+                   .. _messages.Where(m => m.Method == method)
+                               .Select(m => m.Arguments)
+               ];
     }
 
     #endregion // Methods

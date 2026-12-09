@@ -231,6 +231,60 @@ internal class PacketProcessor : IDisposable
     #region Private methods
 
     /// <summary>
+    /// Is other packettype, no event, no final classification?
+    /// </summary>
+    /// <param name="packetType">Packet type</param>
+    /// <returns>Status</returns>
+    private static bool IsOtherPacket(PacketTypes? packetType)
+    {
+        var isOther = false;
+
+        if (packetType != null)
+        {
+            isOther = packetType != PacketTypes.Event && packetType != PacketTypes.FinalClassification;
+        }
+
+        return isOther;
+    }
+
+    /// <summary>
+    /// Is other packettype, no event, no final classification?
+    /// </summary>
+    /// <param name="packetType">Packet type</param>
+    /// <returns>Status</returns>
+    private static bool IsFinalClassificationPacket(PacketTypes? packetType)
+    {
+        var isFinal = false;
+
+        if (packetType != null)
+        {
+            isFinal = packetType == PacketTypes.FinalClassification;
+        }
+
+        return isFinal;
+    }
+
+    /// <summary>
+    /// Update game data
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    /// <param name="majorVersion">Major version</param>
+    /// <param name="minorVersion">Minor version</param>
+    /// <param name="dbFactory">DbFactory object</param>
+    /// <param name="game">Game entity</param>
+    /// <returns>Valid?</returns>
+    private static bool UpdateGameData(int gameVersion, int majorVersion, int minorVersion, RepositoryFactory dbFactory, GameVersionEntity game)
+    {
+        return dbFactory.GetRepository<GameVersionRepository>()?.Refresh(g => g.Version == gameVersion,
+                                                                         (obj) =>
+                                                                         {
+                                                                             obj.MajorVersion = majorVersion > game.MajorVersion ? majorVersion : game.MajorVersion;
+                                                                             obj.MinorVersion = minorVersion > game.MinorVersion ? minorVersion : game.MinorVersion;
+                                                                             obj.LastUsed = DateTime.UtcNow;
+                                                                         }) == true;
+    }
+
+    /// <summary>
     /// Raises the <see cref="PacketReceived"/> event synchronously so subscriber exceptions are observed and logged
     /// </summary>
     /// <param name="packetHeader">Header of received packet</param>
@@ -343,7 +397,7 @@ internal class PacketProcessor : IDisposable
     private bool ProcessQueuedPackets(ReceivedPacketData receivedPacketData)
     {
         // Don't forget to analyze first the actually received packet, this is the final classification packet
-        bool retValue = AnalyzePacket(receivedPacketData);
+        var retValue = AnalyzePacket(receivedPacketData);
 
         while (_queuedPackets.IsEmpty == false)
         {
@@ -543,40 +597,6 @@ internal class PacketProcessor : IDisposable
     }
 
     /// <summary>
-    /// Is other packettype, no event, no final classification?
-    /// </summary>
-    /// <param name="packetType">Packet type</param>
-    /// <returns>Status</returns>
-    private bool IsOtherPacket(PacketTypes? packetType)
-    {
-        var isOther = false;
-
-        if (packetType != null)
-        {
-            isOther = packetType != PacketTypes.Event && packetType != PacketTypes.FinalClassification;
-        }
-
-        return isOther;
-    }
-
-    /// <summary>
-    /// Is other packettype, no event, no final classification?
-    /// </summary>
-    /// <param name="packetType">Packet type</param>
-    /// <returns>Status</returns>
-    private bool IsFinalClassificationPacket(PacketTypes? packetType)
-    {
-        var isFinal = false;
-
-        if (packetType != null)
-        {
-            isFinal = packetType == PacketTypes.FinalClassification;
-        }
-
-        return isFinal;
-    }
-
-    /// <summary>
     /// Update usage of flashbacks
     /// </summary>
     /// <param name="eventData">Event data</param>
@@ -673,26 +693,6 @@ internal class PacketProcessor : IDisposable
                 Logger?.ErrorCheckingGameVersion(ex, gameVersion);
             }
         }
-    }
-
-    /// <summary>
-    /// Update game data
-    /// </summary>
-    /// <param name="gameVersion">Game version</param>
-    /// <param name="majorVersion">Major version</param>
-    /// <param name="minorVersion">Minor version</param>
-    /// <param name="dbFactory">DbFactory object</param>
-    /// <param name="game">Game entity</param>
-    /// <returns>Valid?</returns>
-    private bool UpdateGameData(int gameVersion, int majorVersion, int minorVersion, RepositoryFactory dbFactory, GameVersionEntity game)
-    {
-        return dbFactory.GetRepository<GameVersionRepository>()?.Refresh(g => g.Version == gameVersion,
-                                                                         (obj) =>
-                                                                         {
-                                                                             obj.MajorVersion = majorVersion > game.MajorVersion ? majorVersion : game.MajorVersion;
-                                                                             obj.MinorVersion = minorVersion > game.MinorVersion ? minorVersion : game.MinorVersion;
-                                                                             obj.LastUsed = DateTime.UtcNow;
-                                                                         }) == true;
     }
 
     /// <summary>
