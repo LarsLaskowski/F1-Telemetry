@@ -38,22 +38,23 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
   2023 on); the number of flashbacks used.
 - **Participants:** one per driver and session, with driver, team, nationality, race number, the name the game sent,
   the car index in the packets, whether the car is human-controlled and the "my team" flag (from F1 2021 on).
-  - A computer-controlled driver is stored only when the game's driver id is in the driver list that ships with the
-    schema. A car whose driver is not in the list is not recorded at all: no participant, laps, telemetry or final
-    classification.
-  - Human players are added to the driver list when they first appear. All human players of one game version share one
-    driver entry, named with the name the game sent first.
+  - A driver that the game does not identify as a human player is stored only when its driver id is in the driver list
+    that ships with the schema. A car whose driver is not in the list is not recorded at all: no participant, laps,
+    telemetry or final classification.
+  - A human player is added to the driver list when first seen, keyed by game version and the driver id the game sends,
+    with the name the game sent. From F1 2021 on the game sends the same driver id for every human player, so all human
+    players of such a game version share one driver entry.
 - **Laps:** at most one lap per participant and lap number. A lap holds lap time and the three sector times (ms), lap
   number, car position, pit status, result status, driver status, the tyre compound, whether the game declared the lap
   invalid, whether it is completed and whether its lap time is implausible.
-  - Which laps are recorded live depends on the session type: in practice, qualifying and sprint shootout sessions
-    only flying laps; in races in-laps, out-laps and laps on track, but no lap beyond the race distance.
+  - Which laps are recorded live depends on the session type and the driver status the game reports: in practice,
+    qualifying and sprint shootout sessions only flying laps; in races in-laps, out-laps and laps on track.
   - Every lap that the game's lap history reports with lap time and all three sector times flagged valid is stored
     if it is not stored yet; the times of a stored lap are corrected from the lap history.
   - A lap is **completed** when its lap time and all three sector times are greater than 0 and the lap time is at least
     the sum of the sector times.
   - A lap time is **implausible** unless the lap time and each sector time are greater than 90 % of the track's
-    reference lap and sector times.
+    reference lap and sector times. A lap counts as implausible until it is completed.
   - A lap that is not finished when the car stops being on a recordable lap is removed together with its telemetry.
 - **Car telemetry:** recorded only in qualifying 3, short qualifying, one-shot qualifying, race, race 2, race 3 and all
   sprint shootout sessions, for every participant (human or computer) while it is on a recordable lap. Each sample
@@ -64,19 +65,18 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
 - **Final classification:** one entry per participant with finish position, grid position, laps completed, best lap time
   (ms), total race time (s), number of penalties, penalty time, pit stops and result status. It is stored from the Final
   Classification packet of a finished session; a repeated packet updates the entries.
-- When the final classification is stored, all laps of the session with an implausible lap time are deleted together
-  with their telemetry.
+- When the final classification is stored, all laps of the session with an implausible lap time, including every lap
+  not completed by then, are deleted together with their telemetry.
 
 ### Session lifecycle
 
 - A recorded session is **finished** when the session end event (`SEND`) or a Final Classification packet arrives while
-  the session is active. The finished flag is stored with the session.
+  it is being recorded. The finished flag is stored with the session.
 - After a session is finished, no participants, live lap data or car telemetry are recorded for it any more; the lap
-  history and the final classification are still processed. Once the final classification has arrived, a lap of the
-  lap history that is not completed is closed and flagged invalid and implausible.
+  history and the final classification are still processed.
 - From F1 2021 on, the packets that arrive after a session has finished are held back until its Final Classification
   packet arrives, and are processed after it.
-- A session that never finishes (for example one the player quits) stays stored as unfinished. Unfinished sessions are
+- A session that never receives either of them stays stored as unfinished. Unfinished sessions are
   left out of the session list, the session count, the last finished session and the session counts per game; the
   other endpoints return them like finished ones.
 
@@ -94,10 +94,10 @@ All routes start with `api/`. Responses are JSON with camel-case field names; en
 sector times as numbers are in milliseconds. `sessionId` and `id` in a route are the database id of a session,
 `sessionCode` is the session code, `trackId` the database id of a track.
 
-Values of `sessionType`: `0` unknown, `1`–`3` practice 1–3, `4` short practice, `5`–`7` qualifying 1–3, `8` short
-qualifying, `9` one-shot qualifying, `10` race, `11` race 2, `12` race 3, `13` time trial, `14`–`16` sprint shootout 1–3,
-`17` short sprint shootout, `18` one-shot sprint shootout, `100` sprint. Values of `formulaType` used here: `0` F1
-(modern), `2` F2, `7` F2 2021, `13` F1 2026.
+Values of `sessionType`: `0` unknown, `1`–`3` practice 1–3, `4` short practice, `5`–`7` qualifying 1–3, `8`
+short qualifying, `9` one-shot qualifying, `10` race, `11` race 2, `12` race 3, `13` time trial, `14`–`16` sprint
+shootout 1–3, `17` short sprint shootout, `18` one-shot sprint shootout, `100` sprint. Values of `formulaType` used
+here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
 
 **Sessions**
 
@@ -124,8 +124,9 @@ qualifying, `9` one-shot qualifying, `10` race, `11` race 2, `12` race 3, `13` t
   same fields; `[]` when there are none.
 - `GET api/Sessions/LoadSessionTimeTable/{sessionId}` returns `drivers`, one entry per participant (`participantId`,
   `arrayIndex`, `driverName`, `carNumber`, `nationality`, `teamName`), and `timeTable`, one entry per participant with a
-  final classification, with the fields of the final classification below except the time differences and the fastest
-  lap marker.
+  final classification (`dbId`, `participantDbId`, `arrayIndex`, `driverName`, `carNumber`, `teamName`, `nationality`,
+  `startingPosition`, `finishPosition`, `lapsDriven`, `pitStops`, `numberOfPenalties`, `penaltiesTime`,
+  `totalRaceTime` and `fastestLapTime` as `mm:ss.fff`).
 - `DELETE api/Sessions/DeleteSession/{sessionId}/{sessionCode}` deletes a session (see *Deleting a session*) and
   returns `true` or `false`.
 
@@ -152,7 +153,7 @@ qualifying, `9` one-shot qualifying, `10` race, `11` race 2, `12` race 3, `13` t
 - `GET api/FastestLap/FastestLapDataOfSession/{sessionId}` returns a summary over the completed laps of the session
   whose lap time is not implausible: the fastest lap with its driver and sector times, the fastest time of each sector
   with its driver, the theoretical best lap (sum of the fastest sectors), the fastest lap of a human player and the
-  difference of its lap and sector times to the track's reference times, the reference times themselves, and for every
+  the track's reference lap and sector times, and for every
   driver-related value whether the driver is human. Lap times are text `mm:ss.fff`, sector times `ss.fff`. For an
   unknown session only `sessionId` is set.
 - `GET api/FastestLap/FastestLap/{trackId}` returns the fastest laps ever driven on the track, over all game versions
@@ -163,8 +164,8 @@ qualifying, `9` one-shot qualifying, `10` race, `11` race 2, `12` race 3, `13` t
   and `referenceTime` (the track's reference lap time). A combination without such a lap has no entry; without a
   `trackId` the result is `[]`.
 - `GET api/Games` returns the known game versions ordered by year: `id`, `gameVersion` (name), `gameVersionCode`
-  (`major.minor`), `lastUsed` (date and time of last use in the server's short format, `-` when unknown) and `sessions`
-  (number of finished sessions).
+  (`major.minor`), `lastUsed` (date and time of last use, UTC, in the server's short format; `-` when unknown) and
+  `sessions` (number of finished sessions).
 
 ## Limits and errors
 
@@ -194,9 +195,11 @@ None recorded yet.
 
 - Database providers, connection variables, migrations and the general error behavior of database access:
   [Storage](storage.md).
-- How packets are received and accepted, and how a session change is detected: [Telemetry ingestion](telemetry-ingestion.md).
+- How packets are received and accepted, and how a session change is detected:
+  [Telemetry ingestion](telemetry-ingestion.md).
 - The data of the session that is running right now and its push to the clients: [Live session](live-session.md).
 - The track list and learned track outlines: [Track shapes](track-shapes.md).
-- Championships, the active championship of a session and statistics: [Championships and statistics](championships-statistics.md).
+- Championships, the active championship of a session and statistics:
+  [Championships and statistics](championships-statistics.md).
 - Base route, caching, CORS and the absence of authentication: [Web API](web-api.md).
 - How the web app presents sessions and asks for the session code when deleting: [Web app](web-app.md).
