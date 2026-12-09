@@ -148,6 +148,21 @@ public class ReceivedPacketDataTests
     }
 
     /// <summary>
+    /// Test to verify that inheriting a session id by a packet without header keeps the header unset
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void ReceivedPacketDataInheritSessionIdWithoutHeaderKeepsHeaderNull()
+    {
+        var packetData = new ReceivedPacketData();
+
+        packetData.InheritSessionId(722722UL);
+
+        Assert.IsNull(packetData.PacketHeader, "No header may be created by inheriting a session id!");
+        Assert.IsTrue(packetData.IsSessionIdInherited, "The packet must be marked as inherited!");
+    }
+
+    /// <summary>
     /// Test to verify that setting new raw data resets the inherited flag
     /// </summary>
     [TestMethod]

@@ -744,5 +744,164 @@ public class TelemetryClientLoggingTests
         }
     }
 
+    /// <summary>
+    /// Test to verify that a session summary that cannot be written is logged and does not end in an unobserved exception
+    /// </summary>
+    /// <param name="withLogger">Whether the application data has a logger</param>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TelemetryClientSessionSummaryNotWritableLogsError(bool withLogger)
+    {
+        var applicationData = CreateApplicationData(withLogger, out var logger);
+        var blockingFile = Path.GetTempFileName();
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    // A directory cannot be created below an existing file
+                    telemetryClient.PacketLoggingProtocolName = Path.Combine(blockingFile, "#session", "protocol.log");
+
+                    // Two session changes make the first session the last one, which writes its summary
+                    applicationData.Statistics.CheckChangeSession(SessionId, GameVersion);
+                    applicationData.Statistics.CheckChangeSession(SessionId + 1, GameVersion);
+
+                    if (logger is not null)
+                    {
+                        await WaitForAsync(() => logger.EventNames.Contains(nameof(TelemetryClientLog.ErrorWritingPacketToFile)), TestContext.CancellationToken).ConfigureAwait(false);
+
+                        Assert.Contains(nameof(TelemetryClientLog.ErrorWritingPacketToFile), logger.EventNames, "The failed summary write must be logged!");
+                    }
+                    else
+                    {
+                        await Task.Delay(300, TestContext.CancellationToken).ConfigureAwait(false);
+
+                        Assert.IsFalse(File.Exists(Path.Combine(blockingFile, $"{SessionId}", "protocol.log")), "Nothing may be written below a file!");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(blockingFile);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a change of the game version within the same session writes a session start line
+    /// into the protocol of the new game version
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task TelemetryClientPacketLoggingGameVersionChangeWritesSessionStartLine()
+    {
+        const ushort otherGameVersion = 2024;
+
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var firstProtocol = Path.Combine(rootPath, $"{GameVersion}", $"{SessionId}", "received-packets.log");
+        var secondProtocol = Path.Combine(rootPath, $"{otherGameVersion}", $"{SessionId}", "received-packets.log");
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(new F1ServerApplicationData()))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    telemetryClient.UsePacketLogging = true;
+                    telemetryClient.PacketLoggingPath = Path.Combine(rootPath, "#version", "#session", "#PacketType");
+                    telemetryClient.PacketLoggingProtocolName = Path.Combine(rootPath, "#version", "#session", "received-packets.log");
+
+                    var packet = CreatePacket(PacketTypes.LapData, SessionId);
+
+                    telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+
+                    await WaitForAsync(() => CountPacketLines(firstProtocol) >= 1, TestContext.CancellationToken).ConfigureAwait(false);
+
+                    packet = CreatePacket(otherGameVersion, PacketTypes.LapData, SessionId);
+
+                    telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+
+                    await WaitForAsync(() => CountPacketLines(secondProtocol) >= 1, TestContext.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            AssertOneSessionStartBeforePackets(firstProtocol, 1);
+            AssertOneSessionStartBeforePackets(secondProtocol, 1);
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a packet without session id is enqueued without a logger, too
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void TelemetryClientEnqueueReceivedPacketWithoutSessionIdAndLoggerIsEnqueued()
+    {
+        using (var serviceProvider = CreateServiceProvider(CreateApplicationData(false, out _)))
+        {
+            using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+            {
+                var packetData = CreateReceivedPacket(CreatePacket(PacketTypes.Session, 0));
+
+                telemetryClient.EnqueueReceivedPacket(packetData);
+
+                Assert.AreEqual(0UL, packetData.PacketHeader?.UniqueSessionId, "Without a predecessor the id must stay 0!");
+                Assert.IsFalse(packetData.IsSessionIdInherited, "Without a predecessor nothing is inherited!");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that the session summary is written into a protocol file, also one without directory part
+    /// </summary>
+    /// <param name="relativeName">Whether the protocol name has no directory part</param>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task TelemetryClientSessionSummaryIsWrittenIntoProtocol(bool relativeName)
+    {
+        var applicationData = new F1ServerApplicationData();
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var fileName = $"summary-{Guid.NewGuid():N}-#session.log";
+        var protocolName = relativeName ? fileName : Path.Combine(directory, fileName);
+        var protocolFile = protocolName.Replace("#session", $"{SessionId}", StringComparison.Ordinal);
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+                {
+                    telemetryClient.PacketLoggingProtocolName = protocolName;
+
+                    applicationData.Statistics.CheckChangeSession(SessionId, GameVersion);
+                    applicationData.Statistics.CheckChangeSession(SessionId + 1, GameVersion);
+
+                    await WaitForAsync(() => ReadText(protocolFile).Contains("Session finished", StringComparison.Ordinal), TestContext.CancellationToken).ConfigureAwait(false);
+
+                    Assert.Contains("Session finished", ReadText(protocolFile), "The summary must end with the session finished line!");
+                    Assert.Contains("Total packets received", ReadText(protocolFile), "The summary must hold the session metrics!");
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(protocolFile);
+            DeleteDirectory(directory);
+        }
+    }
+
     #endregion // Methods
 }

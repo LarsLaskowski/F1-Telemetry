@@ -13,8 +13,8 @@ public class PacketProcessor2026Tests
 {
     #region Fields
 
-    private static ReceivedPacketData _packetData23;
-    private static ReceivedPacketData _packetData;
+    private static ReceivedPacketData _packetData23 = new();
+    private static ReceivedPacketData _packetData = new();
     private static ProcessorFactory? _processorFactory;
 
     #endregion // Fields
