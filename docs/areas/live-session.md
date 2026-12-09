@@ -1,0 +1,136 @@
+# Live session
+
+## Scope
+
+What the server pushes and serves about the session that is currently being received: the `/live` SignalR hub, the
+once-per-second live session state and data, and the live car positions for the track map. The web app's live view
+relies on it, and so does any other client that connects to the hub; the behavior of the live view in the web app is
+described here as well.
+
+## Behavior
+
+### The `/live` hub
+
+- The SignalR hub is reachable at the path `/live` and uses JSON messages with camel-case field names.
+- A client can invoke two hub methods, both without arguments:
+  - `SubscribeLivePositions` adds the connection to the group `LivePositions`, which receives the live positions.
+  - `UnsubscribeLivePositions` removes the connection from that group.
+- The server sends three messages to clients:
+
+  | Message | Recipients | Arguments |
+  | ------- | ---------- | --------- |
+  | `IsLiveSession` | every connected client | `isLiveSession` (boolean), `liveSessionId` (number) |
+  | `LiveSessionDataUpdated` | every connected client | the live session data (see below) |
+  | `LivePositionsUpdated` | the group `LivePositions` only | one live positions snapshot (see below) |
+
+- Group membership belongs to a connection. A client that reconnects gets a new connection and has to call
+  `SubscribeLivePositions` again.
+
+### Live session state and polling
+
+- `GET api/LiveSession` starts the server's live session polling and answers `200 OK` with an empty body. Only the
+  first request starts it; later requests change nothing. Once started, the polling runs until the server stops.
+- The polling ticks once per second, the first tick one second after it was started. On every tick the server sends
+  `IsLiveSession` to every connected client, so a client that connects later receives the current state within a
+  second. When live session data exists, the same tick also sends `LiveSessionDataUpdated` with the current data.
+- `isLiveSession` is `true` from the first Session packet of a new session that the server records until that
+  session ends or is removed as invalid, and `false` otherwise (see [Sessions](sessions.md) for which sessions are
+  recorded, when a session ends and when it is invalid).
+- `liveSessionId` is the database id of the live session once it is stored, and `0` from the start of a new session
+  until then. It keeps its value after the session ended, until the next session starts.
+- A failure to send a message is logged and does not stop the polling.
+
+### Live session data
+
+- `GET api/LiveSessionData` returns the current live session data, and `LiveSessionDataUpdated` carries the same
+  fields: `dbId`, `sessionGameId`, `isFinished`, `currentCarsOnTrack`, `sessionType`, `sessionDuration`,
+  `sessionTimeLeft`, `airTemperature`, `trackTemperature`, `isSafetyCar`, `weather`, `fastestSector1`,
+  `fastestSector1Driver`, `fastestSector2`, `fastestSector2Driver`, `fastestSector3`, `fastestSector3Driver`,
+  `fastestLap`, `fastestLapDriver`, `drivers` and `timeTable`.
+- Every entry of `drivers` has `arrayIndex`, `driverName`, `carNumber`, `gridPosition`, `carPosition`, `nationality`,
+  `teamName`, `currentDriverStatus`, `currentLapTime`, `fastestSector1`, `fastestSector2`, `fastestSector3`,
+  `fastestLapTime`, `lapsDriven` and `currentUsedTyre`.
+- `timeTable` lists the `arrayIndex` of the drivers in their current running order.
+- Enumerations (`sessionType`, `weather`, `currentDriverStatus`, `currentUsedTyre`) are sent as numbers.
+
+### Live positions
+
+- The server creates live positions snapshots from the Motion packets of a session it records, while that session is
+  not finished. Motion packets are only evaluated from F1 2021 on, so older games have no live positions.
+- A new snapshot is created for the first Motion packet of a session, whenever at least 0.09 s of session time
+  (0.1 s with a tolerance of 0.01 s) passed since the last snapshot, and immediately when the session time went back,
+  as after a flashback. While the session time does not advance, for example while the game is paused, no snapshot
+  is created. The throttling follows the session time of the packets, not the clock of the server.
+- The server checks for a new snapshot every **100 ms** and sends each snapshot at most once as
+  `LivePositionsUpdated` to the group `LivePositions`. When several snapshots were created between two checks, only
+  the latest one is sent. A failure to send is logged; the next snapshot is sent as usual.
+- A snapshot has `sessionDbId`, `trackDbId` (the database id of the track, `0` when the track is unknown),
+  `gameVersionDbId` (the database id of the game version), `sessionTime` (seconds), `frameIdentifier` and `cars`.
+  `trackDbId` and `gameVersionDbId` are the ids to request the learned outline with (see
+  [Track shapes](track-shapes.md)).
+- `cars` holds one entry per car with participant data, ordered by `arrayIndex`. Cars whose X or Z coordinate is not a
+  finite number are left out. Each entry has `arrayIndex`, `driverName` and `teamName` (empty when unknown),
+  `carNumber`, `carPosition` (position in the session, `0` when unknown), `driverStatus`, `isPlayer` (the car of the
+  player of the sending game), and `positionX` and `positionZ`, the world coordinates of the game in meters on the
+  ground plane.
+- `driverStatus` is a number: `0` unknown, `1` in garage, `2` flying lap, `3` in lap, `4` out lap, `5` on track.
+- The current snapshot is cleared when a new session starts, when a session ends and when an invalid session is
+  removed. Clearing sends no message; the next snapshot is sent once the next recorded session produces one.
+
+### Live view in the web app
+
+- When the web app starts, it connects to the hub at `live` below its base URL with automatic reconnect, listens for
+  `IsLiveSession` and sends `GET api/LiveSession` once, so the polling runs as soon as any browser opened the app.
+- The navigation shows a live indicator: it is active and links to the live view (`/livesession`) only while the hub
+  connection is established and `isLiveSession` is `true`. While the connection is down, it shows that the live status
+  is unavailable.
+- The live view loads `GET api/LiveSessionData` once when it opens and afterwards takes every
+  `LiveSessionDataUpdated`. It shows the session headline, weather, temperatures, fastest lap and remaining session
+  time, and a time table in the order of `timeTable`, numbered from 1. It loads the session details
+  (`GET api/Sessions/Session/{id}`) once when `dbId` changes to another session and once when the session becomes
+  finished.
+- The track map on the live view receives the live positions only while it is shown: the app joins the group
+  `LivePositions` when the first component needs the positions and the connection is established, leaves it when the
+  last one is gone, and joins it again after every automatic reconnect. Positions that arrive while no component
+  needs them are dropped.
+- The track map requests the outline with `GET api/Tracks/Track/{trackDbId}/Shape/{gameVersionDbId}` for the track
+  and game version named in the snapshot, as soon as a snapshot with a `trackDbId` greater than `0` arrives and again
+  whenever the track or game version changes; a change removes the previous outline first.
+- An outline answered with `404 Not Found`, or one with fewer than 3 points, counts as not learned yet: the map says
+  that the outline is learned during the first laps of the session. Any other error shows that the map could not be
+  loaded. In both cases the outline is requested again with the first snapshot that arrives at least **30 seconds**
+  after the previous request.
+- The map draws the outline closed, with a start/finish line at its first point, using the world X and Z coordinates
+  unchanged (Z is not inverted, which would mirror the track). Every car is a dot in its team color, labelled with
+  its car number when it is known; a dot moves to its new position within 100 ms. The player's car is drawn above
+  the others.
+- Cars with the driver status in garage are not drawn on the map; the legend still lists them, marked as in the
+  garage. The legend orders the cars by `carPosition`; cars without a position follow, ordered by `arrayIndex`.
+- Hovering a row of the time table or an entry of the legend highlights that car on the map: it is drawn larger and
+  ringed, and the other cars are dimmed. A hovered legend entry takes precedence over a hovered row.
+
+## Limits and errors
+
+- The hub and the live endpoints accept every client without authentication; see [Web API](web-api.md).
+- `GET api/LiveSessionData` answers `200 OK` with default values (`dbId` `0`, empty `drivers` and `timeTable`) while
+  no live session data exists.
+- No live positions are produced for games before F1 2021, for sessions the server does not record and after a
+  session is finished. A client cannot request a snapshot; it only receives the ones sent after it joined the group.
+- Failures to send hub messages are logged on the server; neither the polling nor the position broadcasts stop
+  because of them.
+- If the web app cannot load the live session data or the session details, it shows an error notification.
+
+## Related decisions
+
+None recorded yet.
+
+## Not here
+
+- How outlines are learned and stored, and the track and shape endpoints: [Track shapes](track-shapes.md).
+- Which packets are accepted and which are evaluated per game version: [Telemetry ingestion](telemetry-ingestion.md).
+- Which sessions are recorded, when a session counts as finished, and the session endpoints:
+  [Sessions](sessions.md).
+- General hub and HTTP rules (base route, CORS, caching, no authentication): [Web API](web-api.md).
+- How `/live` and `/api` reach the service through the web app's nginx proxy: [Deployment](deployment.md).
+- The other pages, the navigation in general and the demo build, which replays recorded hub messages:
+  [Web app](web-app.md).
