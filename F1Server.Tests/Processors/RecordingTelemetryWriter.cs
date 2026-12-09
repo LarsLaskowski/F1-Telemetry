@@ -35,7 +35,10 @@ internal sealed class RecordingTelemetryWriter : ITelemetryWriter
     #region ITelemetryWriter
 
     /// <inheritdoc/>
-    public bool IsReady => true;
+    public bool IsReady { get; init; } = true;
+
+    /// <inheritdoc/>
+    public bool IsConfigured { get; init; } = true;
 
     /// <inheritdoc/>
     public void WriteSessionData(ISessionRuntimeData sessionRuntimeData, ILiveDriverData liveDriverData)

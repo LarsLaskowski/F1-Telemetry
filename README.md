@@ -115,7 +115,7 @@ A database that cannot be started, or only one of `F1SERVER_DB_HOST` and `F1SERV
 | Variable | Description |
 | --- | --- |
 | `F1SERVER_HOST` | Host name of the F1-Telemetry service, reachable from the web app container. |
-| `F1SERVER_PORT` | API port of the service, reachable from the web app container (`80` inside the same Docker network, or the published port such as `4820` when using the Docker host address). |
+| `F1SERVER_PORT` | API port of the service, reachable from the web app container (default `80`, as inside the same Docker network; or the published port such as `4820` when using the Docker host address). |
 | `F1SERVER_URL` | Optional. Leave empty (recommended) so the browser calls `/api` and `/live` on the web app's own origin and nginx proxies them to the service. Only set it if the browser has to reach the service directly under a different, publicly reachable URL. |
 
 Because the web app proxies `/api` and `/live` (including SignalR WebSockets), only the

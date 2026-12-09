@@ -14,6 +14,11 @@ public interface ITelemetryWriter
     /// </summary>
     bool IsReady { get; }
 
+    /// <summary>
+    /// Gets a value indicating whether the telemetry writer was created with a complete configuration
+    /// </summary>
+    bool IsConfigured { get; }
+
     #endregion // Properties
 
     #region Methods

@@ -70,7 +70,9 @@ both Docker images.
   the health check of the web app image, which reaches it through its proxy.
 - `GET api/serverhealth` is the health check of the service image. It answers `200` with an empty body only when the
   database was initialized at startup, the service is receiving telemetry (its telemetry ports are open) and the
-  features configured for it (see [Observability](observability.md)) are ready, and `400` otherwise.
+  features configured for it (see [Observability](observability.md)) are ready, and `400` otherwise. The InfluxDB
+  export counts as ready once InfluxDB answered the readiness check at startup; a feature that is not configured is
+  not checked.
 - Neither health endpoint says in its response which check failed; the failing check is logged by the service.
 
 ## Limits and errors

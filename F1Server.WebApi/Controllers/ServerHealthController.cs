@@ -75,7 +75,7 @@ public class ServerHealthController : ControllerBase
         }
         else
         {
-            _logger?.LogError("Database is not initialized!");
+            _logger?.DatabaseNotInitialized();
         }
 
         return isOk;
@@ -100,23 +100,50 @@ public class ServerHealthController : ControllerBase
         {
             isReceiving = true;
 
-            isTelemetryWriterReady = _appData.TelemetryWriter?.IsReady == true;
-
-            if (isTelemetryWriterReady == false)
-            {
-                _logger?.LogWarning("Telemetry writer is not ready to receive data!");
-            }
-
+            isTelemetryWriterReady = CheckTelemetryWriter();
             isMetricsInitialized = CheckMetrics();
             isTracingEnabled = CheckTracing();
             isLoggingEnabled = CheckLogging();
         }
         else
         {
-            _logger?.LogError("Server is not receiving data!");
+            _logger?.ServerNotReceiving();
         }
 
         return isReceiving && isTelemetryWriterReady && isMetricsInitialized && isTracingEnabled && isLoggingEnabled;
+    }
+
+    /// <summary>
+    /// Determines whether the telemetry writer is available and, when it is configured, ready to receive data
+    /// </summary>
+    /// <returns>
+    /// <see langword="true"/> if the telemetry writer is not configured or is configured and ready; otherwise,
+    /// <see langword="false"/>
+    /// </returns>
+    private bool CheckTelemetryWriter()
+    {
+        var telemetryWriter = _appData.TelemetryWriter;
+
+        if (telemetryWriter is null)
+        {
+            _logger?.TelemetryWriterNotAvailable();
+
+            return false;
+        }
+
+        if (telemetryWriter.IsConfigured == false)
+        {
+            return true;
+        }
+
+        if (telemetryWriter.IsReady)
+        {
+            return true;
+        }
+
+        _logger?.TelemetryWriterNotReady();
+
+        return false;
     }
 
     /// <summary>
@@ -135,7 +162,7 @@ public class ServerHealthController : ControllerBase
 
                 if (isMetricsEnabled == false)
                 {
-                    _logger?.LogWarning("Application metrics are not initialized!");
+                    _logger?.MetricsNotInitialized();
                 }
             }
             else
@@ -146,7 +173,7 @@ public class ServerHealthController : ControllerBase
         }
         else
         {
-            _logger?.LogError("Application data is not available for metrics check!");
+            _logger?.MetricsCheckWithoutApplicationData();
         }
 
         return isMetricsEnabled;
@@ -170,7 +197,7 @@ public class ServerHealthController : ControllerBase
 
                 if (isTracingEnabled == false)
                 {
-                    _logger?.LogWarning("No listeners are attached to the activity source.");
+                    _logger?.NoActivitySourceListeners();
                 }
             }
             else
@@ -202,7 +229,7 @@ public class ServerHealthController : ControllerBase
 
                 if (isLoggingConfigured == false)
                 {
-                    _logger.LogWarning("No logger factory is configured for logging.");
+                    _logger.NoLoggerFactory();
                 }
             }
             else
