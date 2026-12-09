@@ -34,8 +34,7 @@ required.
 Configure the F1 game to send UDP telemetry to the host running the service on
 port `20777`.
 
-The service always listens for replay packets on the telemetry port plus one, so
-changing the telemetry port moves the replay port with it. The port has to be
+Both ports are fixed and cannot be changed. The replay port has to be
 published (and allowed by the firewall of the host) whenever the
 `F1ReplayClient` runs on another machine than the service, otherwise the client
 cannot deliver a single packet.
@@ -103,7 +102,11 @@ The database schema is created and migrated automatically on startup.
 | `F1SERVER_DB_MSSQL_TRUST_SERVER_CERTIFICATE` | MSSQL only. Set to `false` to validate the server's TLS certificate instead of trusting it unconditionally. Defaults to `true`. |
 | `F1SERVER_WEB` | Set to `true` to enable the REST API used by the web interface (port `80`). |
 | `F1SERVER_RUN_TELEMETRY_LOGGING` | Set to `true` to write raw packet logs. Requires a volume mounted at `/var/f1-telemetry`. |
-| `TZ` | Time zone used for timestamps (e.g. `Europe/Berlin`). |
+| `F1SERVER_TELEMETRY_HOST` | URL of an InfluxDB server that receives the human players' lap, car telemetry and car status data (e.g. `http://influxdb:8086`); the export is only active when all four `F1SERVER_TELEMETRY_*` variables are set. |
+| `F1SERVER_TELEMETRY_BUCKET` | InfluxDB bucket the telemetry points are written to. |
+| `F1SERVER_TELEMETRY_ORGANIZATION` | InfluxDB organization that owns the bucket. |
+| `F1SERVER_TELEMETRY_TOKEN` | InfluxDB API token with write access to the bucket. |
+| `TZ` | Time zone of the container. The service stores and reports every timestamp in UTC, so `TZ` does not change them. |
 
 ### Web interface configuration
 
@@ -133,6 +136,10 @@ Both images define a Docker `HEALTHCHECK`. The service reports on
 
 ## Technical overview
 
+What the service and the web app do, area by area — formats, limits, defaults and
+error behavior — is described in [`docs/areas/`](docs/areas/README.md); how the
+parts fit together in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
 F1-Telemetry is a multi-project .NET 11 solution. Incoming UDP packets are
 parsed against the F1 packet contracts, dispatched by analyzers/factories to
 specialized processors, and persisted through repositories. Multi-database
@@ -149,10 +156,14 @@ beta. Those decisions are documented in
 
 ### OpenTelemetry integration
 
+The complete behavior of every signal, and of the optional InfluxDB export, is
+described in [`docs/areas/observability.md`](docs/areas/observability.md).
+
 Observability is implemented in `F1Server.Observability` around
 `ObservabilityConfiguration`, which wires up traces, metrics and logs against the
 [OpenTelemetry](https://opentelemetry.io/) SDK. All signals are tagged with the
-resource attributes `service.name = F1-Telemetry`, `service.version = 1.0` and a
+resource attributes `service.name = F1-Telemetry`, `service.version` (the release
+version, `0.0.0` in local builds) and a
 `service.instance.id` of either `Development` or `Production` (derived from
 `ASPNETCORE_ENVIRONMENT`).
 
@@ -164,7 +175,7 @@ is then enabled independently, depending on whether its endpoint variable is set
 
 | Variable | Description |
 | --- | --- |
-| `F1SERVER_OTLP_TARGET` | Export target: `0` (NotSet), `1` (Console), `3` (OpenTelemetry). The Docker image defaults to `3`. Value `2` was Zipkin and no longer exists; any value other than `3` falls back to the console exporter. |
+| `F1SERVER_OTLP_TARGET` | Export target: `1` (console) or `3` (OpenTelemetry). The Docker image defaults to `3`. |
 | `F1SERVER_OTLP_TRACES_URL` | OTLP endpoint for traces. |
 | `F1SERVER_OTLP_METRICS_URL` | OTLP endpoint for metrics. |
 | `F1SERVER_OTLP_LOGGING_URL` | OTLP endpoint for logs. |
@@ -180,8 +191,8 @@ OTLP/gRPC collector (typically port `4317`), for example
 Configured when `F1SERVER_OTLP_TRACES_URL` (or the legacy `F1SERVER_OTLP_URL`)
 is set. Activity is captured from the sources `F1-Telemetry` and
 `F1-Telemetry-WebAPI`, plus automatic **Entity Framework Core** instrumentation.
-Traces are exported over OTLP/gRPC only when `F1SERVER_OTLP_TARGET` is `3`
-(OpenTelemetry); for any other target they fall back to the console exporter.
+Traces are exported over OTLP/gRPC when `F1SERVER_OTLP_TARGET` is `3`
+(OpenTelemetry) and written to the console when it is `1`.
 
 #### Metrics
 
