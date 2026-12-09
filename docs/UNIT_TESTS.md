@@ -64,7 +64,10 @@ The hand-written fakes and stubs the tests reuse (no mocking library, see *Test 
 where it lives and what it stands in for; how it behaves is read in its code.
 
 - `RecordingHubContext` — `F1Server.Tests/WebApi/Controllers/`; an `IHubContext<LiveSessionHub>` recording every
-  message sent.
+  message sent; `GetArguments(method)` returns the arguments of each message of a method in sending order, a `null`
+  argument included.
+- `FailingSessionService` — `F1Server.Tests/WebApi/Controllers/`; a `SessionService` counting its session list loads
+  (`LoadCount`) and failing the first given number of them.
 - `RecordingTelemetryWriter` — `F1Server.Tests/Processors/`; an `ITelemetryWriter` counting the written data.
 - `ThrowingJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` that fails.
 - `RecordingLogger` — `F1Server.Tests/Data/`; an `ILogger` enabled for every level, recording the event names written; `TypedRecordingLogger<T>` beside it is the same for an `ILogger<T>`.

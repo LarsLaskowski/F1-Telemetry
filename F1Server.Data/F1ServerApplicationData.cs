@@ -10,6 +10,15 @@ namespace F1Server.Data;
 /// </summary>
 public sealed class F1ServerApplicationData
 {
+    #region Fields
+
+    /// <summary>
+    /// Change counter of the session list, accessed only through <see cref="Interlocked"/>
+    /// </summary>
+    private long _sessionListVersion;
+
+    #endregion // Fields
+
     #region Properties
 
     /// <summary>
@@ -82,5 +91,32 @@ public sealed class F1ServerApplicationData
     /// </summary>
     public bool IsActiveSession { get; set; }
 
+    /// <summary>
+    /// Gets the change counter of the session list, which grows with every change of the listed sessions
+    /// </summary>
+    public long SessionListVersion => Interlocked.Read(ref _sessionListVersion);
+
     #endregion // Properties
+
+    #region Methods
+
+    /// <summary>
+    /// Announces a change of the session list by incrementing <see cref="SessionListVersion"/>
+    /// </summary>
+    public void InvalidateSessionList()
+    {
+        Interlocked.Increment(ref _sessionListVersion);
+    }
+
+    /// <summary>
+    /// Clears the live session id, the live session data and the live positions
+    /// </summary>
+    public void ClearLiveSession()
+    {
+        LiveSessionId = 0;
+        LiveSessionData = null;
+        LivePositions = null;
+    }
+
+    #endregion // Methods
 }

@@ -51,7 +51,7 @@ public class LiveSessionController : ControllerBase
     [HttpGet]
     public IActionResult Get()
     {
-        _logger?.LogInformation("Live session controller...");
+        _logger?.LiveSessionRequested();
 
         if (_timerManager?.IsTimerStarted == false)
         {
@@ -64,9 +64,11 @@ public class LiveSessionController : ControllerBase
                                            _hub.Clients.All.SendAsync("IsLiveSession", isLiveSession, liveSessionId)
                                                            .ContinueWith(LogBroadcastFailure, TaskContinuationOptions.OnlyOnFaulted);
 
-                                           if (_appData?.LiveSessionData != null)
+                                           var liveSessionData = _appData?.LiveSessionData;
+
+                                           if (liveSessionData != null)
                                            {
-                                               _hub.Clients.All.SendAsync("LiveSessionDataUpdated", _appData.LiveSessionData)
+                                               _hub.Clients.All.SendAsync("LiveSessionDataUpdated", liveSessionData)
                                                                .ContinueWith(LogBroadcastFailure, TaskContinuationOptions.OnlyOnFaulted);
                                            }
                                        });
@@ -85,7 +87,7 @@ public class LiveSessionController : ControllerBase
     /// <param name="task">Faulted broadcast task</param>
     private void LogBroadcastFailure(Task task)
     {
-        _logger?.LogError(task.Exception, "Failed to broadcast live session update via SignalR.");
+        _logger?.BroadcastFailed(task.Exception);
     }
 
     #endregion // Private methods

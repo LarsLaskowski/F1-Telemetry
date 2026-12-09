@@ -191,7 +191,7 @@ Web API and hosting:
 - Controllers live in `F1Server.WebApi/Controllers` with `[ApiController]` and `[Route("api/[controller]")]`; actions
   are async where I/O is involved. SignalR hubs live in `F1Server.WebApi/Hubs`, the hosting configuration in
   `F1Server.WebApi/WebHosting.cs`. Keep Swagger, CORS, SignalR and cache wiring consistent with the existing setup;
-  reuse the existing `HybridCache` and `IMemoryCache` patterns.
+  cache through the registered `HybridCache`, as the session list does.
 - No authentication or authorization is implemented: every controller action and the `/live` SignalR hub are
   anonymously reachable. Do not describe cookie or OAuth (Google/Facebook/Microsoft) authentication as configured.
 - Mutating actions use the matching HTTP verb (`HttpPost`/`HttpPut`/`HttpDelete`), never `HttpGet`, so a

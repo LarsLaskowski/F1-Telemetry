@@ -130,5 +130,19 @@ public class LiveSessionDataControllerTests
         Assert.IsEmpty(viewData.Drivers, "Without a live session no drivers should be returned!");
     }
 
+    /// <summary>
+    /// Verifies that a missing application data object is answered with default live session data
+    /// </summary>
+    [TestMethod]
+    public void LiveSessionDataControllerGetWithoutAppDataReturnsDefaults()
+    {
+        var controller = new LiveSessionDataController(NullLogger<LiveSessionDataController>.Instance, null!);
+
+        var viewData = controller.Get();
+
+        Assert.IsNotNull(viewData, "Default live session data should be returned!");
+        Assert.AreEqual(0, viewData.DbId, "The default live session data should have no session!");
+    }
+
     #endregion // Methods
 }

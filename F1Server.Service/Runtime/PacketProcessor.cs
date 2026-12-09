@@ -76,7 +76,7 @@ internal class PacketProcessor : IDisposable
     /// <summary>
     /// Event raised when a received packet indicates a changed game version or a changed session identifier
     /// </summary>
-    public event EventHandler<PacketReceivedEventArgs> PacketReceived;
+    public event EventHandler<PacketReceivedEventArgs>? PacketReceived;
 
     #endregion // Events
 
@@ -110,7 +110,7 @@ internal class PacketProcessor : IDisposable
     /// <summary>
     /// Runtime game information
     /// </summary>
-    public LiveGameData CurrentGameInfo { get; private set; }
+    public LiveGameData CurrentGameInfo { get; private set; } = null!;
 
     /// <summary>
     /// Number of queued packets
@@ -231,6 +231,60 @@ internal class PacketProcessor : IDisposable
     #region Private methods
 
     /// <summary>
+    /// Is other packettype, no event, no final classification?
+    /// </summary>
+    /// <param name="packetType">Packet type</param>
+    /// <returns>Status</returns>
+    private static bool IsOtherPacket(PacketTypes? packetType)
+    {
+        var isOther = false;
+
+        if (packetType != null)
+        {
+            isOther = packetType != PacketTypes.Event && packetType != PacketTypes.FinalClassification;
+        }
+
+        return isOther;
+    }
+
+    /// <summary>
+    /// Is other packettype, no event, no final classification?
+    /// </summary>
+    /// <param name="packetType">Packet type</param>
+    /// <returns>Status</returns>
+    private static bool IsFinalClassificationPacket(PacketTypes? packetType)
+    {
+        var isFinal = false;
+
+        if (packetType != null)
+        {
+            isFinal = packetType == PacketTypes.FinalClassification;
+        }
+
+        return isFinal;
+    }
+
+    /// <summary>
+    /// Update game data
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    /// <param name="majorVersion">Major version</param>
+    /// <param name="minorVersion">Minor version</param>
+    /// <param name="dbFactory">DbFactory object</param>
+    /// <param name="game">Game entity</param>
+    /// <returns>Valid?</returns>
+    private static bool UpdateGameData(int gameVersion, int majorVersion, int minorVersion, RepositoryFactory dbFactory, GameVersionEntity game)
+    {
+        return dbFactory.GetRepository<GameVersionRepository>()?.Refresh(g => g.Version == gameVersion,
+                                                                         (obj) =>
+                                                                         {
+                                                                             obj.MajorVersion = majorVersion > game.MajorVersion ? majorVersion : game.MajorVersion;
+                                                                             obj.MinorVersion = minorVersion > game.MinorVersion ? minorVersion : game.MinorVersion;
+                                                                             obj.LastUsed = DateTime.UtcNow;
+                                                                         }) == true;
+    }
+
+    /// <summary>
     /// Raises the <see cref="PacketReceived"/> event synchronously so subscriber exceptions are observed and logged
     /// </summary>
     /// <param name="packetHeader">Header of received packet</param>
@@ -343,7 +397,7 @@ internal class PacketProcessor : IDisposable
     private bool ProcessQueuedPackets(ReceivedPacketData receivedPacketData)
     {
         // Don't forget to analyze first the actually received packet, this is the final classification packet
-        bool retValue = AnalyzePacket(receivedPacketData);
+        var retValue = AnalyzePacket(receivedPacketData);
 
         while (_queuedPackets.IsEmpty == false)
         {
@@ -425,11 +479,24 @@ internal class PacketProcessor : IDisposable
 
             if (sessionIsFinished && Session != null)
             {
-                Session.FinishSession();
+                FinishSession();
             }
         }
 
         return isProcessed;
+    }
+
+    /// <summary>
+    /// Finishes the current session and announces the change to the session list when it is listed as finished
+    /// </summary>
+    private void FinishSession()
+    {
+        Session!.FinishSession();
+
+        if (Session.IsFinished)
+        {
+            _appData?.InvalidateSessionList();
+        }
     }
 
     /// <summary>
@@ -527,40 +594,6 @@ internal class PacketProcessor : IDisposable
         UpdateFlashbacks(eventData);
 
         return sessionIsFinished;
-    }
-
-    /// <summary>
-    /// Is other packettype, no event, no final classification?
-    /// </summary>
-    /// <param name="packetType">Packet type</param>
-    /// <returns>Status</returns>
-    private bool IsOtherPacket(PacketTypes? packetType)
-    {
-        var isOther = false;
-
-        if (packetType != null)
-        {
-            isOther = packetType != PacketTypes.Event && packetType != PacketTypes.FinalClassification;
-        }
-
-        return isOther;
-    }
-
-    /// <summary>
-    /// Is other packettype, no event, no final classification?
-    /// </summary>
-    /// <param name="packetType">Packet type</param>
-    /// <returns>Status</returns>
-    private bool IsFinalClassificationPacket(PacketTypes? packetType)
-    {
-        var isFinal = false;
-
-        if (packetType != null)
-        {
-            isFinal = packetType == PacketTypes.FinalClassification;
-        }
-
-        return isFinal;
     }
 
     /// <summary>
@@ -663,26 +696,6 @@ internal class PacketProcessor : IDisposable
     }
 
     /// <summary>
-    /// Update game data
-    /// </summary>
-    /// <param name="gameVersion">Game version</param>
-    /// <param name="majorVersion">Major version</param>
-    /// <param name="minorVersion">Minor version</param>
-    /// <param name="dbFactory">DbFactory object</param>
-    /// <param name="game">Game entity</param>
-    /// <returns>Valid?</returns>
-    private bool UpdateGameData(int gameVersion, int majorVersion, int minorVersion, RepositoryFactory dbFactory, GameVersionEntity game)
-    {
-        return dbFactory.GetRepository<GameVersionRepository>()?.Refresh(g => g.Version == gameVersion,
-                                                                         (obj) =>
-                                                                         {
-                                                                             obj.MajorVersion = majorVersion > game.MajorVersion ? majorVersion : game.MajorVersion;
-                                                                             obj.MinorVersion = minorVersion > game.MinorVersion ? minorVersion : game.MinorVersion;
-                                                                             obj.LastUsed = DateTime.UtcNow;
-                                                                         }) == true;
-    }
-
-    /// <summary>
     /// Remove invalid session from database
     /// </summary>
     private void RemoveInvalidSessionFromDatabase()
@@ -701,6 +714,8 @@ internal class PacketProcessor : IDisposable
                         // No data of a removed session may stay in the cache
                         FastestLapPerSessionCache.RemoveSession(Session.SessionDbId);
 
+                        _appData?.InvalidateSessionList();
+
                         Session = null;
                     }
                 }
@@ -712,9 +727,8 @@ internal class PacketProcessor : IDisposable
 
             if (_appData != null)
             {
-                _appData.LiveSessionId = 0;
+                _appData.ClearLiveSession();
                 _appData.IsLiveSession = false;
-                _appData.LivePositions = null;
             }
         }
     }
@@ -743,10 +757,9 @@ internal class PacketProcessor : IDisposable
 
             if (_appData != null)
             {
+                _appData.ClearLiveSession();
                 _appData.IsLiveSession = true;
-                _appData.LiveSessionId = 0;
                 _appData.IsActiveSession = true;
-                _appData.LivePositions = null;
             }
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);

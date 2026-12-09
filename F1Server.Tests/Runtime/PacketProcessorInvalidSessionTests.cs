@@ -1,11 +1,8 @@
-using F1Server.Core;
 using F1Server.Core.Data;
 using F1Server.Data;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
 using F1Server.Service.Runtime;
-
-using Microsoft.Extensions.DependencyInjection;
 
 namespace F1Server.Tests.Runtime;
 
@@ -16,11 +13,6 @@ namespace F1Server.Tests.Runtime;
 public class PacketProcessorInvalidSessionTests
 {
     #region Constants
-
-    /// <summary>
-    /// Offset of the unique session identifier inside the packet header
-    /// </summary>
-    private const int SessionIdOffset = 7;
 
     /// <summary>
     /// Offset of the team identifier of the first participant inside a F1 2025 participants packet
@@ -37,57 +29,62 @@ public class PacketProcessorInvalidSessionTests
     /// </summary>
     private const ulong TestSessionId = 4915491549154915;
 
+    /// <summary>
+    /// Unique session identifier of the test checking the session list version, so every test works on an own session
+    /// </summary>
+    private const ulong SessionListTestSessionId = 4915491549154917;
+
+    /// <summary>
+    /// Unique session identifier of the test checking the live session data, so every test works on an own session
+    /// </summary>
+    private const ulong LiveSessionTestSessionId = 4915491549154918;
+
     #endregion // Constants
 
     #region Static methods
 
     /// <summary>
-    /// Creates a packet processor with an isolated service provider and database usage
+    /// Starts a recorded session and checks that it was stored and published as live session
     /// </summary>
-    /// <returns>Packet processor instance</returns>
-    private static PacketProcessor CreatePacketProcessor()
+    /// <param name="packetProcessor">Packet processor receiving the packets</param>
+    /// <param name="sessionId">Unique session identifier of the started session</param>
+    /// <returns>Database id of the started session</returns>
+    private static long StartSession(PacketProcessor packetProcessor, ulong sessionId)
     {
-        var services = new ServiceCollection();
+        var isProcessed = packetProcessor.ProcessPacket(GetPacketData("F1-2025-MelbourneRace-Event-SessionStart.packet", sessionId));
 
-        services.AddSingleton(new F1ServerApplicationData());
-        services.AddSingleton(new PacketAnalyzer());
+        Assert.IsTrue(isProcessed, "Session start event not correctly processed!");
 
-        return new PacketProcessor(services.BuildServiceProvider(), true);
+        isProcessed = packetProcessor.ProcessPacket(GetPacketData("F1-2025-MelbourneRace-SessionFirst.packet", sessionId));
+
+        Assert.IsTrue(isProcessed, "Session packet not correctly processed!");
+        Assert.IsNotNull(packetProcessor.Session, "No session runtime data after the session packet!");
+        Assert.AreNotEqual(0, packetProcessor.Session.SessionDbId, "Session was not stored in the database!");
+
+        return packetProcessor.Session.SessionDbId;
+    }
+
+    /// <summary>
+    /// Processes a participants packet of an online session, which marks the running session as invalid
+    /// </summary>
+    /// <param name="packetProcessor">Packet processor receiving the packet</param>
+    /// <param name="sessionId">Unique session identifier of the running session</param>
+    private static void ProcessNetworkGameParticipants(PacketProcessor packetProcessor, ulong sessionId)
+    {
+        // A participant of team 41 marks the session as an online session, which has to be removed again
+        packetProcessor.ProcessPacket(GetPacketData("F1-2025-Participants.packet", sessionId, raw => raw[FirstParticipantTeamIdOffset] = NetworkGameTeamId));
     }
 
     /// <summary>
     /// Reads a sample packet file and replaces its unique session identifier
     /// </summary>
     /// <param name="fileName">Name of the sample packet file</param>
-    /// <returns>Received packet data</returns>
-    private static ReceivedPacketData GetPacketData(string fileName)
-    {
-        return GetPacketData(fileName, null);
-    }
-
-    /// <summary>
-    /// Reads a sample packet file, replaces its unique session identifier and applies an optional modification
-    /// </summary>
-    /// <param name="fileName">Name of the sample packet file</param>
+    /// <param name="sessionId">Unique session identifier the packet gets</param>
     /// <param name="modifyRawData">Optional modification of the raw packet data</param>
     /// <returns>Received packet data</returns>
-    private static ReceivedPacketData GetPacketData(string fileName, Action<byte[]>? modifyRawData)
+    private static ReceivedPacketData GetPacketData(string fileName, ulong sessionId, Action<byte[]>? modifyRawData = null)
     {
-        var rawData = File.ReadAllBytes(Path.Combine("SampleData", fileName));
-
-        // All packets have to belong to the same session, otherwise the processor starts a new one
-        BitConverter.TryWriteBytes(rawData.AsSpan(SessionIdOffset), TestSessionId);
-
-        modifyRawData?.Invoke(rawData);
-
-        var packetData = new ReceivedPacketData();
-
-        packetData.SetRawData(rawData);
-
-        Assert.IsNotNull(packetData.PacketHeader, $"Header of {fileName} could not be parsed!");
-        Assert.AreEqual(TestSessionId, packetData.PacketHeader.UniqueSessionId, $"Session identifier of {fileName} was not replaced!");
-
-        return packetData;
+        return PacketProcessorTestPackets.GetPacketData(fileName, sessionId, modifyRawData);
     }
 
     #endregion // Static methods
@@ -100,23 +97,11 @@ public class PacketProcessorInvalidSessionTests
     [TestMethod]
     public void PacketProcessorProcessPacketInvalidSessionRemovesSessionWithoutError()
     {
-        using (var packetProcessor = CreatePacketProcessor())
+        using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(new F1ServerApplicationData()))
         {
-            var isProcessed = packetProcessor.ProcessPacket(GetPacketData("F1-2025-MelbourneRace-Event-SessionStart.packet"));
+            var sessionDbId = StartSession(packetProcessor, TestSessionId);
 
-            Assert.IsTrue(isProcessed, "Session start event not correctly processed!");
-
-            isProcessed = packetProcessor.ProcessPacket(GetPacketData("F1-2025-MelbourneRace-SessionFirst.packet"));
-
-            Assert.IsTrue(isProcessed, "Session packet not correctly processed!");
-            Assert.IsNotNull(packetProcessor.Session, "No session runtime data after the session packet!");
-
-            var sessionDbId = packetProcessor.Session.SessionDbId;
-
-            Assert.AreNotEqual(0, sessionDbId, "Session was not stored in the database!");
-
-            // A participant of team 41 marks the session as an online session, which has to be removed again
-            packetProcessor.ProcessPacket(GetPacketData("F1-2025-Participants.packet", raw => raw[FirstParticipantTeamIdOffset] = NetworkGameTeamId));
+            ProcessNetworkGameParticipants(packetProcessor, TestSessionId);
 
             Assert.IsNull(packetProcessor.Session, "Session runtime data was not cleared after the invalid session was removed!");
             Assert.IsTrue(string.IsNullOrWhiteSpace(packetProcessor.LastError), $"Removing an invalid session must not report an error: {packetProcessor.LastError}");
@@ -127,6 +112,51 @@ public class PacketProcessorInvalidSessionTests
 
                 Assert.IsNull(dbSessionData, "Invalid session was not removed from the database!");
             }
+        }
+    }
+
+    /// <summary>
+    /// Removing an invalid session must increment the session list version
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void PacketProcessorProcessPacketInvalidSessionInvalidatesSessionList()
+    {
+        var appData = new F1ServerApplicationData();
+
+        using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(appData))
+        {
+            StartSession(packetProcessor, SessionListTestSessionId);
+
+            var versionBeforeRemoval = appData.SessionListVersion;
+
+            ProcessNetworkGameParticipants(packetProcessor, SessionListTestSessionId);
+
+            Assert.IsNull(packetProcessor.Session, "Session runtime data was not cleared after the invalid session was removed!");
+            Assert.AreEqual(versionBeforeRemoval + 1, appData.SessionListVersion, "Removing an invalid session must increment the session list version once!");
+        }
+    }
+
+    /// <summary>
+    /// Removing an invalid session must clear the live session id and data together
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketProcessorProcessPacketInvalidSessionClearsLiveSessionData()
+    {
+        var appData = new F1ServerApplicationData();
+
+        using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(appData))
+        {
+            StartSession(packetProcessor, LiveSessionTestSessionId);
+
+            Assert.AreNotEqual(0, appData.LiveSessionId, "The started session must be the live session!");
+            Assert.IsNotNull(appData.LiveSessionData, "The started session must provide live session data!");
+
+            ProcessNetworkGameParticipants(packetProcessor, LiveSessionTestSessionId);
+
+            Assert.AreEqual(0, appData.LiveSessionId, "The live session id must be cleared with the invalid session!");
+            Assert.IsNull(appData.LiveSessionData, "The live session data of the removed invalid session must be cleared!");
         }
     }
 

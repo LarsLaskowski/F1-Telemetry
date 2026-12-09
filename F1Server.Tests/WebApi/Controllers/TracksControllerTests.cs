@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
@@ -63,7 +65,7 @@ public class TracksControllerTests
         Assert.AreEqual(ControllerTestData.TrackNumber, testTrack.TrackNumber, "The track number should be returned!");
         Assert.IsTrue(testTrack.HasSession, "A track with sessions should be marked as used!");
         Assert.IsGreaterThan(0, testTrack.Sessions, "The sessions of the track should be counted!");
-        Assert.AreEqual(TimeSpan.FromMilliseconds(ControllerTestData.ReferenceLapTime).ToString(@"mm\:ss\.fff"),
+        Assert.AreEqual(TimeSpan.FromMilliseconds(ControllerTestData.ReferenceLapTime).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture),
                         testTrack.ReferenceLapTime,
                         "The formatted reference lap time of the track should be returned!");
     }
@@ -110,17 +112,18 @@ public class TracksControllerTests
     }
 
     /// <summary>
-    /// Verifies that an unknown track id is answered without track data
+    /// Verifies that an unknown track id is answered with not found
     /// </summary>
     /// <returns>Task</returns>
     [TestMethod]
-    public async Task TracksControllerGetUnknownTrackReturnsNull()
+    [TestCategory("AC9")]
+    public async Task TracksControllerGetUnknownTrackReturnsNotFound()
     {
         var controller = CreateController();
 
         var result = await controller.GetTrack(771999999L).ConfigureAwait(false);
 
-        Assert.IsNull((result as OkObjectResult)?.Value, "An unknown track must not return track data!");
+        Assert.IsInstanceOfType<NotFoundResult>(result, "An unknown track must be answered with not found!");
     }
 
     /// <summary>

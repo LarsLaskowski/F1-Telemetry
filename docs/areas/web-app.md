@@ -119,7 +119,8 @@ endpoints it calls are described in the domain areas.
 - A selector lists every championship as `<game version name> - Season <number>`. With the query parameter
   `championshipId` (`#/championships?championshipId=<id>`) that championship is selected when the page opens.
 - The selected championship is shown as a table with one row per track: the player's race, qualifying, sprint and
-  sprint shootout position and the points of race and sprint together. A cell stays empty when its value is `0`.
+  sprint shootout position and the points of race and sprint together. A cell stays empty when its value is `0`. A
+  track that cannot be loaded (not found or another error) is left out of the table.
 - *Create championship* opens a dialog: choose a game version, a mode (*Career*, *My team*, *Solo championship*) and
   the tracks from the calendar of the game version's year. Calendars exist for the years 2020 to 2026; for other game
   versions no tracks are offered. The create button is enabled once a game version and a mode are chosen and at

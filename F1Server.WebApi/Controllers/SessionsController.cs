@@ -1,11 +1,13 @@
 using System.Diagnostics;
 
 using F1Server.Core.Observability;
+using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Service.Sessions;
+using F1Server.WebApi.Core;
 
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Hybrid;
 
 namespace F1Server.WebApi.Controllers;
 
@@ -27,8 +29,9 @@ public class SessionsController : ControllerBase
     #region Fields
 
     private readonly ILogger<SessionsController> _logger;
-    private readonly IMemoryCache _cache;
+    private readonly HybridCache _cache;
     private readonly SessionService _sessionService;
+    private readonly F1ServerApplicationData _appData;
 
     #endregion // Fields
 
@@ -40,11 +43,13 @@ public class SessionsController : ControllerBase
     /// <param name="logger">Logging interface</param>
     /// <param name="cache">Cache</param>
     /// <param name="sessionService">Session business logic</param>
-    public SessionsController(ILogger<SessionsController> logger, IMemoryCache cache, SessionService sessionService)
+    /// <param name="appData">Application data holding the change counter of the session list</param>
+    public SessionsController(ILogger<SessionsController> logger, HybridCache cache, SessionService sessionService, F1ServerApplicationData appData)
     {
         _logger = logger;
         _cache = cache;
         _sessionService = sessionService;
+        _appData = appData;
     }
 
     #endregion // Constructors
@@ -65,17 +70,15 @@ public class SessionsController : ControllerBase
             return BadRequest($"Invalid paging parameters. pageIndex must be >= 0 and pageSize must be between 1 and {MaxPageSize}.");
         }
 
-        if (_cache.TryGetValue(CacheKeySessions, out List<SessionViewData>? sessions) == false)
+        List<SessionViewData>? sessions = [];
+
+        using (var currentActivity = AppActivity.ApiSource.StartActivity(nameof(GetSessions)))
         {
-            sessions = [];
-
-            using var currentActivity = AppActivity.ApiSource.StartActivity(nameof(GetSessions));
-
             _logger?.LoadingSessions();
 
             try
             {
-                sessions = await _sessionService.GetSessionsAsync().ConfigureAwait(false);
+                sessions = await LoadSessionListAsync().ConfigureAwait(false);
 
                 currentActivity?.SetStatus(ActivityStatusCode.Ok);
             }
@@ -86,8 +89,6 @@ public class SessionsController : ControllerBase
                 currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                 currentActivity?.AddException(ex);
             }
-
-            _cache.Set(CacheKeySessions, sessions, TimeSpan.FromMinutes(5));
         }
 
         var totalCount = sessions?.Count ?? 0;
@@ -120,7 +121,7 @@ public class SessionsController : ControllerBase
 
         _logger?.CountingSessions();
 
-        var numSessions = await _sessionService.GetSessionsCountAsync().ConfigureAwait(false);
+        var numSessions = await SessionService.GetSessionsCountAsync().ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -145,7 +146,7 @@ public class SessionsController : ControllerBase
 
         try
         {
-            lastFinishedSession = await _sessionService.GetLastFinishedSessionAsync().ConfigureAwait(false);
+            lastFinishedSession = await SessionService.GetLastFinishedSessionAsync().ConfigureAwait(false);
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);
         }
@@ -182,7 +183,7 @@ public class SessionsController : ControllerBase
             return NotFound();
         }
 
-        var session = await _sessionService.GetSessionAsync(id.Value).ConfigureAwait(false);
+        var session = await SessionService.GetSessionAsync(id.Value).ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -208,7 +209,7 @@ public class SessionsController : ControllerBase
 
         try
         {
-            sessions = await _sessionService.GetSessionsOfTrackAsync(trackId).ConfigureAwait(false);
+            sessions = await SessionService.GetSessionsOfTrackAsync(trackId).ConfigureAwait(false);
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);
         }
@@ -238,7 +239,7 @@ public class SessionsController : ControllerBase
 
         _logger?.LoadingFastestLapOfSession(sessionId);
 
-        var fastestLapData = await _sessionService.GetFastestLapOfSessionAsync(sessionId).ConfigureAwait(false);
+        var fastestLapData = await SessionService.GetFastestLapOfSessionAsync(sessionId).ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -258,7 +259,7 @@ public class SessionsController : ControllerBase
 
         _logger?.LoadingFastestLapOfSession(sessionId);
 
-        var fastestLapsList = await _sessionService.GetFastestLapsOfSessionAsync(sessionId).ConfigureAwait(false);
+        var fastestLapsList = await SessionService.GetFastestLapsOfSessionAsync(sessionId).ConfigureAwait(false);
 
         currentActivity?.SetStatus(ActivityStatusCode.Ok);
 
@@ -282,7 +283,7 @@ public class SessionsController : ControllerBase
 
         try
         {
-            sessionTimeTable = await _sessionService.GetSessionTimeTableAsync(sessionId).ConfigureAwait(false);
+            sessionTimeTable = await SessionService.GetSessionTimeTableAsync(sessionId).ConfigureAwait(false);
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);
         }
@@ -321,4 +322,46 @@ public class SessionsController : ControllerBase
     }
 
     #endregion // Controller methods
+
+    #region Private methods
+
+    /// <summary>
+    /// Loads the session list from the cache. An entry loaded under an older session list version is loaded again and
+    /// replaces the entry, so the cache holds one entry. A failing load stores nothing
+    /// </summary>
+    /// <returns>Finished sessions ordered by the newest session</returns>
+    private async Task<List<SessionViewData>> LoadSessionListAsync()
+    {
+        var version = _appData.SessionListVersion;
+
+        var cacheData = await _cache.GetOrCreateAsync(CacheKeySessions, async _ => await CreateCacheDataAsync(version).ConfigureAwait(false))
+                                    .ConfigureAwait(false);
+
+        if (cacheData.Version < version)
+        {
+            cacheData = await CreateCacheDataAsync(version).ConfigureAwait(false);
+
+            await _cache.SetAsync(CacheKeySessions, cacheData).ConfigureAwait(false);
+        }
+
+        return cacheData.Sessions;
+    }
+
+    /// <summary>
+    /// Loads the sessions and tags them with the session list version they were loaded under
+    /// </summary>
+    /// <param name="version">Session list version read before loading</param>
+    /// <returns>Cache value</returns>
+    private async Task<SessionListCacheData> CreateCacheDataAsync(long version)
+    {
+        var sessions = await _sessionService.GetSessionsAsync().ConfigureAwait(false);
+
+        return new SessionListCacheData
+               {
+                   Version = version,
+                   Sessions = sessions
+               };
+    }
+
+    #endregion // Private methods
 }

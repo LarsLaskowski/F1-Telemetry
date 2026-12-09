@@ -82,6 +82,7 @@ list), not the game's track number; `gameVersionId` is the database id of a game
 
 ## Limits and errors
 
+- `GET api/Tracks/Track/{trackId}` answers `404 Not Found` for an unknown `trackId`.
 - `GET api/Tracks/Track/{trackId}/Shape` and `GET api/Tracks/Track/{trackId}/Shape/{gameVersionId}` answer
   `404 Not Found` when no shape exists for the track (and game version), including an unknown `trackId` or
   `gameVersionId`. A shape that is still being learned is not visible.

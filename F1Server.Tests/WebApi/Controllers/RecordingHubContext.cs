@@ -81,6 +81,19 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
         return _messages.Count(m => m.Method == method);
     }
 
+    /// <summary>
+    /// Gets the arguments of every sent message of the given hub method, in the order they were sent
+    /// </summary>
+    /// <param name="method">Name of the hub method</param>
+    /// <returns>Arguments per sent message</returns>
+    public IReadOnlyList<object?[]> GetArguments(string method)
+    {
+        return [
+                   .. _messages.Where(m => m.Method == method)
+                               .Select(m => m.Arguments)
+               ];
+    }
+
     #endregion // Methods
 
     #region IHubContext

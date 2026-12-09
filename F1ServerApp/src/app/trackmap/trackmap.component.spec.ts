@@ -205,6 +205,21 @@ describe('TrackMapComponent', () =>
     return fixture.nativeElement as HTMLElement;
   }
 
+  // Acceptance criterion AC8
+  it('removes the cars and keeps the outline when the snapshot is cleared', async () =>
+  {
+    const element = await showMap();
+
+    expect(element.querySelectorAll('g.track-car').length).toBe(2);
+
+    signalrService.livePositions.next(null);
+    fixture.detectChanges();
+
+    httpTesting.expectNone(() => true);
+    expect(element.querySelectorAll('g.track-car').length).toBe(0);
+    expect(element.querySelector('path.track-outline')?.getAttribute('d')).toBe('M0 0 L100 0 L100 100 Z');
+  });
+
   it('lists every driver in the legend ordered by position', async () =>
   {
     const element = await showMap();

@@ -1,4 +1,7 @@
+﻿using System.Globalization;
+
 using F1Server.Core.Enumerations;
+using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
@@ -16,62 +19,35 @@ namespace F1Server.Service.Sessions;
 /// </summary>
 public class SessionService
 {
-    #region Methods
+    #region Fields
 
     /// <summary>
-    /// Loads the finished sessions with their track, game version and weather, the races that belong to a sprint
-    /// weekend are reported as sprint race
+    /// Application data whose session list version a removal of a session increments
     /// </summary>
-    /// <returns>Finished sessions ordered by the newest session</returns>
-    public async Task<List<SessionViewData>> GetSessionsAsync()
+    private readonly F1ServerApplicationData _appData;
+
+    #endregion // Fields
+
+    #region Constructors
+
+    /// <summary>
+    /// Constructor
+    /// </summary>
+    /// <param name="appData">Application data holding the change counter of the session list</param>
+    public SessionService(F1ServerApplicationData appData)
     {
-        List<SessionViewData> sessions = [];
-
-        using (var dbFactory = RepositoryFactory.CreateInstance())
-        {
-            var attrQuery = dbFactory.GetRepository<SessionAttributesRepository>()?.GetQuery()?.Select(obj => obj);
-            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
-
-            if (attrQuery != null && sessionQuery != null)
-            {
-                sessions = await sessionQuery.Join(attrQuery,
-                                                   obj => obj.Id,
-                                                   obj => obj.SessionId,
-                                                   (obj1, obj2) => new
-                                                                   {
-                                                                       Session = obj1,
-                                                                       obj2.WeatherStart
-                                                                   })
-                                             .Where(s => s.Session.DbIsFinished == 1)
-                                             .OrderByDescending(s => s.Session.Id)
-                                             .Select(obj => new SessionViewData
-                                                            {
-                                                                SessionDbId = obj.Session.Id,
-                                                                GameVersionId = obj.Session.GameVersionId,
-                                                                GameVersion = obj.Session.GameVersion.Name,
-                                                                Track = obj.Session.Track.Name,
-                                                                TrackId = obj.Session.TrackId,
-                                                                Cars = obj.Session.ActiveCars,
-                                                                FormulaType = obj.Session.FormulaType,
-                                                                SessionType = obj.Session.SessionType,
-                                                                AiDifficulty = obj.Session.AiDifficulty,
-                                                                Weather = obj.WeatherStart
-                                                            })
-                                             .ToListAsync()
-                                             .ConfigureAwait(false);
-
-                AdjustSessionTypes(sessions);
-            }
-        }
-
-        return sessions;
+        _appData = appData;
     }
+
+    #endregion // Constructors
+
+    #region Methods
 
     /// <summary>
     /// Counts the finished sessions
     /// </summary>
     /// <returns>Number of all finished sessions</returns>
-    public async Task<int> GetSessionsCountAsync()
+    public static async Task<int> GetSessionsCountAsync()
     {
         var numSessions = 0;
 
@@ -93,7 +69,7 @@ public class SessionService
     /// Determines the newest finished session
     /// </summary>
     /// <returns>Database id of the newest finished session, or zero when no session is finished</returns>
-    public async Task<long> GetLastFinishedSessionAsync()
+    public static async Task<long> GetLastFinishedSessionAsync()
     {
         var lastFinishedSession = 0L;
 
@@ -122,7 +98,7 @@ public class SessionService
     /// </summary>
     /// <param name="sessionId">Database id of the session</param>
     /// <returns>Session data, or <see langword="null"/> when the session is unknown</returns>
-    public async Task<SessionViewData?> GetSessionAsync(long sessionId)
+    public static async Task<SessionViewData?> GetSessionAsync(long sessionId)
     {
         SessionViewData? session = null;
 
@@ -175,7 +151,7 @@ public class SessionService
     /// </summary>
     /// <param name="trackId">Database id of the track</param>
     /// <returns>Sessions of the track, or <see langword="null"/> when the track carries no sessions</returns>
-    public async Task<List<SessionViewData>?> GetSessionsOfTrackAsync(long? trackId)
+    public static async Task<List<SessionViewData>?> GetSessionsOfTrackAsync(long? trackId)
     {
         List<SessionViewData>? sessions = null;
 
@@ -233,7 +209,7 @@ public class SessionService
     /// </summary>
     /// <param name="sessionId">Database id of the session</param>
     /// <returns>Data of the fastest lap, the data stays empty when the session carries no valid lap</returns>
-    public async Task<FastestLapViewData> GetFastestLapOfSessionAsync(long? sessionId)
+    public static async Task<FastestLapViewData> GetFastestLapOfSessionAsync(long? sessionId)
     {
         FastestLapViewData fastestLapData = new();
 
@@ -268,7 +244,7 @@ public class SessionService
     /// </summary>
     /// <param name="sessionId">Database id of the session</param>
     /// <returns>Laps of the session ordered by their lap time</returns>
-    public async Task<List<FastestLapViewData>> GetFastestLapsOfSessionAsync(long? sessionId)
+    public static async Task<List<FastestLapViewData>> GetFastestLapsOfSessionAsync(long? sessionId)
     {
         List<FastestLapViewData> fastestLapsList = [];
 
@@ -309,7 +285,7 @@ public class SessionService
     /// </summary>
     /// <param name="sessionId">Database id of the session</param>
     /// <returns>Time table of the session</returns>
-    public async Task<SessionTimeTableViewData> GetSessionTimeTableAsync(long? sessionId)
+    public static async Task<SessionTimeTableViewData> GetSessionTimeTableAsync(long? sessionId)
     {
         var sessionTimeTable = new SessionTimeTableViewData();
 
@@ -357,7 +333,7 @@ public class SessionService
                                                            PitStops = dbFinal.PitStops,
                                                            PenaltiesTime = dbFinal.PenaltiesTime,
                                                            TotalRaceTime = RaceTimeFormatter.FormatTotalRaceTime(dbFinal.TotalRaceTime),
-                                                           FastestLapTime = TimeSpan.FromMilliseconds(dbFinal.FastestLapTime).ToString(@"mm\:ss\.fff")
+                                                           FastestLapTime = TimeSpan.FromMilliseconds(dbFinal.FastestLapTime).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture)
                                                        });
                     }
                 }
@@ -365,6 +341,55 @@ public class SessionService
         }
 
         return sessionTimeTable;
+    }
+
+    /// <summary>
+    /// Loads the finished sessions with their track, game version and weather, the races that belong to a sprint
+    /// weekend are reported as sprint race
+    /// </summary>
+    /// <returns>Finished sessions ordered by the newest session</returns>
+    public virtual async Task<List<SessionViewData>> GetSessionsAsync()
+    {
+        List<SessionViewData> sessions = [];
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var attrQuery = dbFactory.GetRepository<SessionAttributesRepository>()?.GetQuery()?.Select(obj => obj);
+            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
+
+            if (attrQuery != null && sessionQuery != null)
+            {
+                sessions = await sessionQuery.Join(attrQuery,
+                                                   obj => obj.Id,
+                                                   obj => obj.SessionId,
+                                                   (obj1, obj2) => new
+                                                                   {
+                                                                       Session = obj1,
+                                                                       obj2.WeatherStart
+                                                                   })
+                                             .Where(s => s.Session.DbIsFinished == 1)
+                                             .OrderByDescending(s => s.Session.Id)
+                                             .Select(obj => new SessionViewData
+                                                            {
+                                                                SessionDbId = obj.Session.Id,
+                                                                GameVersionId = obj.Session.GameVersionId,
+                                                                GameVersion = obj.Session.GameVersion.Name,
+                                                                Track = obj.Session.Track.Name,
+                                                                TrackId = obj.Session.TrackId,
+                                                                Cars = obj.Session.ActiveCars,
+                                                                FormulaType = obj.Session.FormulaType,
+                                                                SessionType = obj.Session.SessionType,
+                                                                AiDifficulty = obj.Session.AiDifficulty,
+                                                                Weather = obj.WeatherStart
+                                                            })
+                                             .ToListAsync()
+                                             .ConfigureAwait(false);
+
+                AdjustSessionTypes(sessions);
+            }
+        }
+
+        return sessions;
     }
 
     /// <summary>
@@ -389,16 +414,24 @@ public class SessionService
 
             if (session != null)
             {
-                var isSessionContentRemoved = await RemoveSessionContentAsync(dbFactory, session.Id).ConfigureAwait(false);
+                try
+                {
+                    var isSessionContentRemoved = await RemoveSessionContentAsync(dbFactory, session.Id).ConfigureAwait(false);
 
-                var isSessionRemoved = sessionRepository != null
-                                       && await sessionRepository.RemoveAsync(s => s.Id == session.Id)
-                                                                 .ConfigureAwait(false);
+                    var isSessionRemoved = sessionRepository != null
+                                           && await sessionRepository.RemoveAsync(s => s.Id == session.Id)
+                                                                     .ConfigureAwait(false);
 
-                // No data of a removed session may stay in the cache
-                FastestLapPerSessionCache.RemoveSession(session.Id);
+                    // No data of a removed session may stay in the cache
+                    FastestLapPerSessionCache.RemoveSession(session.Id);
 
-                isDeleted = isSessionRemoved && isSessionContentRemoved;
+                    isDeleted = isSessionRemoved && isSessionContentRemoved;
+                }
+                finally
+                {
+                    // Even a failing removal can have removed parts of the session
+                    _appData.InvalidateSessionList();
+                }
             }
         }
 

@@ -21,7 +21,7 @@ described here as well.
   | ------- | ---------- | --------- |
   | `IsLiveSession` | every connected client | `isLiveSession` (boolean), `liveSessionId` (number) |
   | `LiveSessionDataUpdated` | every connected client | the live session data (see below) |
-  | `LivePositionsUpdated` | the group `LivePositions` only | one live positions snapshot (see below) |
+  | `LivePositionsUpdated` | the group `LivePositions` only | one live positions snapshot, or `null` once after it was cleared (see below) |
 
 - Group membership belongs to a connection. A client that reconnects gets a new connection and has to call
   `SubscribeLivePositions` again.
@@ -38,6 +38,9 @@ described here as well.
   recorded, when a session ends and when it is invalid).
 - `liveSessionId` is the database id of the live session once it is stored, and `0` from the start of a new session
   until then. It keeps its value after the session ended, until the next session starts.
+- The live session data is cleared together with `liveSessionId` when a new session starts and when an invalid
+  session is removed: `GET api/LiveSessionData` then answers default values and no `LiveSessionDataUpdated` is sent
+  until the data of the next session exists. After a session ended its data stays until the next session starts.
 - A failure to send a message is logged and does not stop the polling.
 
 ### Live session data
@@ -64,6 +67,8 @@ described here as well.
 - The server checks for a new snapshot every **100 ms** and sends each snapshot at most once as
   `LivePositionsUpdated` to the group `LivePositions`. When several snapshots were created between two checks, only
   the latest one is sent. A failure to send is logged; the next snapshot is sent as usual.
+- When the snapshot is cleared (a session ended or started, or an invalid session was removed), the server sends
+  `LivePositionsUpdated` once with `null` instead of a snapshot; it sends nothing while it never had a snapshot.
 - A snapshot has `sessionDbId`, `trackDbId` (the database id of the track, `0` when the track is unknown),
   `gameVersionDbId` (the database id of the game version), `sessionTime` (seconds), `frameIdentifier` and `cars`.
   `trackDbId` and `gameVersionDbId` are the ids to request the learned outline with (see
@@ -100,6 +105,7 @@ described here as well.
   that the outline is learned during the first laps of the session. Any other error shows that the map could not be
   loaded. In both cases the outline is requested again with the first snapshot that arrives at least **30 seconds**
   after the previous request; there is no timer, so while no snapshot arrives the outline is not requested again.
+- A `null` message removes all cars from the map; the outline stays.
 - The map draws the outline closed, with a start/finish line at its first point, using the world X and Z coordinates
   unchanged (Z is not inverted, which would mirror the track). Every car is a dot in its team color, labelled with
   its car number when it is known; a dot moves to its new position within 100 ms. The player's car is drawn above
@@ -122,7 +128,7 @@ described here as well.
 
 ## Related decisions
 
-None recorded yet.
+- [0005: A cleared live positions snapshot is sent as null](../decisions/0005-cleared-live-positions-are-sent-as-null.md)
 
 ## Not here
 

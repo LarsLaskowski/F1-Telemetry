@@ -127,6 +127,40 @@ public class LivePositionsBroadcasterTests
     }
 
     /// <summary>
+    /// Verifies that a cleared snapshot is sent once as null to the group of the subscribed clients
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task LivePositionsBroadcasterBroadcastClearedSnapshotSendsNullOnceAsync()
+    {
+        var appData = new F1ServerApplicationData
+                      {
+                          LivePositions = CreateSnapshot(1)
+                      };
+
+        using (var hub = new RecordingHubContext())
+        {
+            using (var broadcaster = new LivePositionsBroadcaster(appData, hub, NullLogger<LivePositionsBroadcaster>.Instance))
+            {
+                await broadcaster.BroadcastAsync(CancellationToken.None).ConfigureAwait(false);
+
+                appData.LivePositions = null;
+
+                var isClearSent = await broadcaster.BroadcastAsync(CancellationToken.None).ConfigureAwait(false);
+                var isRepeatSent = await broadcaster.BroadcastAsync(CancellationToken.None).ConfigureAwait(false);
+                var messages = hub.GetArguments(LivePositionsBroadcaster.LivePositionsMethod);
+
+                Assert.IsTrue(isClearSent, "A cleared snapshot must be sent!");
+                Assert.IsFalse(isRepeatSent, "A cleared snapshot must not be sent a second time!");
+                Assert.HasCount(2, messages, "The snapshot and its clearing must each be sent exactly once!");
+                Assert.IsNull(messages[1][0], "The cleared snapshot must be sent as null!");
+                Assert.AreEqual(LiveSessionHub.LivePositionsGroup, hub.LastGroupName, "The cleared snapshot must only be sent to the subscribed clients!");
+            }
+        }
+    }
+
+    /// <summary>
     /// Verifies that the started background service sends a published snapshot
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>

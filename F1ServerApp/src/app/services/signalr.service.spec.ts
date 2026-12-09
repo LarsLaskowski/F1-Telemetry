@@ -109,6 +109,16 @@ describe('SignalrService live positions', () =>
     expect(received).toEqual([null, snapshot]);
   });
 
+  // Acceptance criterion AC8
+  it('forwards a cleared snapshot as null', () =>
+  {
+    service.subscribeLivePositions();
+    service.connection.receive('livepositionsupdated', snapshot);
+    service.connection.receive('livepositionsupdated', null);
+
+    expect(received).toEqual([null, snapshot, null]);
+  });
+
   it('leaves the group and clears the snapshot when the last subscriber left', () =>
   {
     service.subscribeLivePositions();

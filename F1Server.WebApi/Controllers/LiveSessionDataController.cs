@@ -51,11 +51,13 @@ public class LiveSessionDataController : ControllerBase
 
         using var currentActivity = AppActivity.ApiSource.StartActivity("GetLiveSessionData");
 
-        _logger?.LogInformation("Requesing live session data...");
+        _logger?.RequestingLiveSessionData();
 
-        if (_appData?.LiveSessionData != null)
+        var currentLiveSessionData = _appData?.LiveSessionData;
+
+        if (currentLiveSessionData != null)
         {
-            liveSessionData = CreateLiveSessionDataViewData(_appData.LiveSessionData);
+            liveSessionData = CreateLiveSessionDataViewData(currentLiveSessionData);
 
             currentActivity?.SetStatus(ActivityStatusCode.Ok);
         }
@@ -63,7 +65,7 @@ public class LiveSessionDataController : ControllerBase
         {
             currentActivity?.SetStatus(ActivityStatusCode.Error);
 
-            _logger?.LogWarning("Live session data is not available.");
+            _logger?.LiveSessionDataUnavailable();
         }
 
         return liveSessionData;
