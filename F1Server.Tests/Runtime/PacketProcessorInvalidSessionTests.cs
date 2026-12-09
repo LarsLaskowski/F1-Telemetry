@@ -2,6 +2,7 @@ using F1Server.Core.Data;
 using F1Server.Data;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
+using F1Server.Db.Entity.Tables;
 using F1Server.Service.Runtime;
 
 namespace F1Server.Tests.Runtime;
@@ -38,6 +39,11 @@ public class PacketProcessorInvalidSessionTests
     /// Unique session identifier of the test checking the live session data, so every test works on an own session
     /// </summary>
     private const ulong LiveSessionTestSessionId = 4915491549154918;
+
+    /// <summary>
+    /// Unique session identifier of the test checking that the data of the removed session is removed too
+    /// </summary>
+    private const ulong DependantsTestSessionId = 4915491549154960;
 
     #endregion // Constants
 
@@ -76,6 +82,63 @@ public class PacketProcessorInvalidSessionTests
     }
 
     /// <summary>
+    /// Adds a lap with telemetry, a final classification and session attributes to the session of a participant
+    /// </summary>
+    /// <param name="sessionDbId">Database id of the session</param>
+    /// <returns>Database id of the added lap</returns>
+    private static long AddSessionDependants(long sessionDbId)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var participantId = dbFactory.GetRepository<ParticipantRepository>()?.GetQuery()?.Where(p => p.SessionId == sessionDbId).Select(p => p.Id).FirstOrDefault() ?? 0;
+
+            Assert.AreNotEqual(0, participantId, "The participants packet must store participants!");
+
+            var lap = new LapEntity
+                      {
+                          SessionId = sessionDbId,
+                          ParticipantId = participantId,
+                          LapNumber = 1
+                      };
+
+            var lapRepository = dbFactory.GetRepository<LapRepository>();
+            var telemetryRepository = dbFactory.GetRepository<CarTelemetryRepository>();
+            var classificationRepository = dbFactory.GetRepository<FinalClassificationRepository>();
+            var attributesRepository = dbFactory.GetRepository<SessionAttributesRepository>();
+
+            Assert.IsNotNull(lapRepository, "Lap repository should be resolvable!");
+            Assert.IsNotNull(telemetryRepository, "Car telemetry repository should be resolvable!");
+            Assert.IsNotNull(classificationRepository, "Final classification repository should be resolvable!");
+            Assert.IsNotNull(attributesRepository, "Session attributes repository should be resolvable!");
+
+            Assert.IsTrue(lapRepository.Add(lap), "Adding the lap should succeed!");
+            Assert.IsTrue(telemetryRepository.Add(new CarTelemetryEntity
+                                                  {
+                                                      LapNumberId = lap.Id,
+                                                      PacketNumber = 1
+                                                  }),
+                          "Adding the telemetry should succeed!");
+            Assert.IsTrue(classificationRepository.Add(new FinalClassificationEntity
+                                                       {
+                                                           SessionId = sessionDbId,
+                                                           ParticipantId = participantId
+                                                       }),
+                          "Adding the final classification should succeed!");
+
+            if (attributesRepository.GetQuery()?.Any(a => a.SessionId == sessionDbId) != true)
+            {
+                Assert.IsTrue(attributesRepository.Add(new SessionAttributesEntity
+                                                       {
+                                                           SessionId = sessionDbId
+                                                       }),
+                              "Adding the session attributes should succeed!");
+            }
+
+            return lap.Id;
+        }
+    }
+
+    /// <summary>
     /// Reads a sample packet file and replaces its unique session identifier
     /// </summary>
     /// <param name="fileName">Name of the sample packet file</param>
@@ -111,6 +174,39 @@ public class PacketProcessorInvalidSessionTests
                 var dbSessionData = dbFactory.GetRepository<SessionRepository>()?.GetQuery()?.FirstOrDefault(s => s.Id == sessionDbId);
 
                 Assert.IsNull(dbSessionData, "Invalid session was not removed from the database!");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removing an invalid session must remove its telemetry, laps, final classifications, participants and
+    /// attributes together with the session
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void PacketProcessorProcessPacketNetworkGameRemovesSessionDependants()
+    {
+        using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(new F1ServerApplicationData()))
+        {
+            var sessionDbId = StartSession(packetProcessor, DependantsTestSessionId);
+
+            Assert.IsTrue(packetProcessor.ProcessPacket(GetPacketData("F1-2025-Participants.packet", DependantsTestSessionId)), "Participants packet not correctly processed!");
+
+            var lapId = AddSessionDependants(sessionDbId);
+
+            ProcessNetworkGameParticipants(packetProcessor, DependantsTestSessionId);
+
+            Assert.IsNull(packetProcessor.Session, "Session runtime data was not cleared after the invalid session was removed!");
+            Assert.IsTrue(string.IsNullOrWhiteSpace(packetProcessor.LastError), $"Removing an invalid session must not report an error: {packetProcessor.LastError}");
+
+            using (var dbFactory = RepositoryFactory.CreateInstance())
+            {
+                Assert.AreEqual(0, dbFactory.GetRepository<CarTelemetryRepository>()?.GetQuery()?.Count(t => t.LapNumberId == lapId), "The telemetry of the removed session must be removed!");
+                Assert.AreEqual(0, dbFactory.GetRepository<LapRepository>()?.GetQuery()?.Count(l => l.SessionId == sessionDbId), "The laps of the removed session must be removed!");
+                Assert.AreEqual(0, dbFactory.GetRepository<FinalClassificationRepository>()?.GetQuery()?.Count(f => f.SessionId == sessionDbId), "The final classifications of the removed session must be removed!");
+                Assert.AreEqual(0, dbFactory.GetRepository<ParticipantRepository>()?.GetQuery()?.Count(p => p.SessionId == sessionDbId), "The participants of the removed session must be removed!");
+                Assert.AreEqual(0, dbFactory.GetRepository<SessionAttributesRepository>()?.GetQuery()?.Count(a => a.SessionId == sessionDbId), "The attributes of the removed session must be removed!");
+                Assert.AreEqual(0, dbFactory.GetRepository<SessionRepository>()?.GetQuery()?.Count(s => s.Id == sessionDbId), "The removed session must be removed from the database!");
             }
         }
     }
