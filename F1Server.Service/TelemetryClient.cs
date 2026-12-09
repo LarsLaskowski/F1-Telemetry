@@ -933,9 +933,9 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                         {
                             CheckAndCreateLoggingPath(pathToLog);
 
-                            WriteSessionStartIfChanged(packetData.PacketHeader);
-
                             File.WriteAllBytes($"{pathToLog}/packet-{packetData.PacketHeader.UniqueSessionId}-{packetData.PacketNumber:D8}", packetData.PacketRawData[..packetData.PacketLength].ToArray());
+
+                            WriteSessionStartIfChanged(packetData.PacketHeader);
 
                             WriteLogProtocol(packetData);
 
