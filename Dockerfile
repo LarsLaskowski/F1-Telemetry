@@ -33,10 +33,10 @@ COPY . .
 
 WORKDIR "/src"
 
-RUN dotnet build "./F1Server/F1Server.csproj" -c Release -o /app/build /p:Version=${VERSION}
+RUN dotnet build "./F1Server/F1Server.csproj" -c Release -o /app/build "/p:Version=${VERSION}"
 
 FROM build AS publish
-RUN dotnet publish "./F1Server/F1Server.csproj" -c Release -o /app /p:UseAppHost=false /p:Version=${VERSION} --no-restore
+RUN dotnet publish "./F1Server/F1Server.csproj" -c Release -o /app /p:UseAppHost=false "/p:Version=${VERSION}" --no-restore
 
 FROM ${BASE_RUNTIME} AS base
 ARG BASE_RUNTIME
@@ -49,6 +49,8 @@ EXPOSE 20777/udp
 EXPOSE 20778/tcp
 EXPOSE 80
 
+# Unpinned on purpose: a version pin breaks the build whenever Alpine replaces the package.
+# hadolint ignore=DL3018
 RUN apk add --no-cache curl
 HEALTHCHECK --interval=5m --timeout=3s --retries=5 CMD curl --fail http://localhost/api/serverhealth || exit 1
 

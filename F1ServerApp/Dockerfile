@@ -5,7 +5,7 @@ ARG BASE_NGINX_DIGEST
 FROM ${BASE_SDK} AS build
 WORKDIR /app
 
-ENV PATH /app/node_modules/.bin:$PATH
+ENV PATH=/app/node_modules/.bin:$PATH
 
 COPY ./package.json ./package-lock.json /app/
 
@@ -20,9 +20,7 @@ COPY . /app
 # written into package.json (read by the footer) only inside the image. Local
 # builds keep the placeholder version from package.json.
 ARG VERSION
-RUN if [ -n "$VERSION" ]; then npm version "$VERSION" --no-git-tag-version --allow-same-version; fi
-
-RUN npm run build
+RUN if [ -n "$VERSION" ]; then npm version "$VERSION" --no-git-tag-version --allow-same-version; fi && npm run build
 
 FROM ${BASE_NGINX}@${BASE_NGINX_DIGEST} AS runtime
 ARG BASE_NGINX
@@ -33,9 +31,9 @@ LABEL org.opencontainers.image.base.digest="${BASE_NGINX_DIGEST}"
 
 COPY ["./conf/default.conf","/etc/nginx/conf.d/default.conf.template"]
 COPY ["docker_entrypoint.sh", "/docker_entrypoint.sh"]
-RUN ["chmod", "+x", "/docker_entrypoint.sh"]
-
-RUN apk add --no-cache curl
+# Unpinned on purpose: a version pin breaks the build whenever Alpine replaces the package.
+# hadolint ignore=DL3018
+RUN chmod +x /docker_entrypoint.sh && apk add --no-cache curl
 HEALTHCHECK --interval=5m --timeout=3s --retries=5 CMD curl --fail http://localhost/api/health || exit 1
 
 WORKDIR /usr/share/nginx/html
