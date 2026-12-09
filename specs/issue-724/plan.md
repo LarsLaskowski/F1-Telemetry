@@ -170,7 +170,10 @@ keyword names.
 `F1Server.Tests/TelemetryWriterTests.cs`. New doubles (Tester): `RecordingActivityProcessor` and
 `RecordingMetricExporter` in `F1Server.Tests/Observability/`; `ImmediateTimeProvider` (records each requested delay,
 fires the timer without waiting) with its `ImmediateTimer` in `F1Server.Tests/Data/`. Tracing tests use target
-`Console`, so no OTLP connection is attempted.
+`Console`, so no OTLP connection is attempted; the metrics test uses a configuration without a metrics endpoint, since
+`ConfigureWebMetrics` adds its OTLP exporter for every target (as before the change), and asserts AC4 as worded:
+`F1-Telemetry.Metrics` absent, the control meter present — not an exact meter list, which the HttpClient
+instrumentation may extend.
 
 Existing test call sites: none call a changed signature. `TelemetryWriterIsConfiguredWithCompleteConfigurationReturnsTrue`
 stays unchanged: its writer now starts the retry loop against `127.0.0.1:1`, which its `using` cancels; it asserts only
