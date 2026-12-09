@@ -170,7 +170,7 @@ version, `0.0.0` in local builds) and a
 `ASPNETCORE_ENVIRONMENT`).
 
 Observability is activated at startup only when `F1SERVER_OTLP_TARGET` is set to
-`1` or `3` **and** at least one signal endpoint is configured. Each signal
+`1` or `3` **and** at least one signal endpoint is configured with a valid value. Each signal
 is then enabled independently, depending on whether its endpoint variable is set
 to a valid value. Any other target value and any endpoint that is not an absolute
 `http` or `https` URL is reported at startup: the target value leaves OpenTelemetry

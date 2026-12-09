@@ -12,7 +12,7 @@ Tempo, Loki or InfluxDB) rely on it.
 ### Activation
 
 - OpenTelemetry is switched on at startup when `F1SERVER_OTLP_TARGET` is `1` or `3` **and** at least one endpoint
-  variable is set. Without an endpoint variable the service prints `Observability not available!` and runs without
+  variable holds a valid endpoint. Without a valid endpoint the service prints `Observability not available!` and runs without
   any signal; it needs no collector to work.
 - `F1SERVER_OTLP_TARGET` must be `1` or `3`. Any other set value (`0`, `2`, `-1`, `abc`, `3.0`) switches OpenTelemetry
   off and the service prints `Observability: F1SERVER_OTLP_TARGET must be 1 (console) or 3 (OpenTelemetry),

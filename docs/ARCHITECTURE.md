@@ -259,7 +259,7 @@ the rates, the hub group and the client behavior are described in
   tracing, metrics and logging — each configured separately in
   `ObservabilityConfiguration`.
 - Activation is **conditional and per-signal**: each signal is enabled
-  independently by its own endpoint variable, and the service runs normally
+  independently by its own valid endpoint variable, and the service runs normally
   without any of them. The application therefore does not require an
   OpenTelemetry collector to function — observability is opt-in infrastructure
   layered on top of a service that works without it, which matters for anyone
