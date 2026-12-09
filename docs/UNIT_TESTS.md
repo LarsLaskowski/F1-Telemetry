@@ -68,6 +68,8 @@ where it lives and what it stands in for; how it behaves is read in its code.
 - `RecordingTelemetryWriter` — `F1Server.Tests/Processors/`; an `ITelemetryWriter` counting the written data.
 - `ThrowingJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` that fails.
 - `RecordingLogger` — `F1Server.Tests/Data/`; an `ILogger` enabled for every level, recording the event names written; `TypedRecordingLogger<T>` beside it is the same for an `ILogger<T>`.
+- `RecordingActivityProcessor` and `RecordingMetricExporter` — `F1Server.Tests/Observability/`; an OpenTelemetry activity processor and metric exporter recording the source and meter names a provider receives.
+- `ImmediateTimeProvider` — `F1Server.Tests/Data/`; a `TimeProvider` recording each requested delay and firing its timer (`ImmediateTimer` beside it) without waiting.
 - In-memory database — `TestInitializer` (`F1SERVER_DATABASE_TYPE=99`, *Testing against the database*).
 - Recorded game packets — `F1Server.Tests/SampleData/*.packet`.
 

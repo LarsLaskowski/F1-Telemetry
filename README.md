@@ -170,8 +170,11 @@ version, `0.0.0` in local builds) and a
 `ASPNETCORE_ENVIRONMENT`).
 
 Observability is activated at startup only when `F1SERVER_OTLP_TARGET` is set to
-a numeric value **and** at least one signal endpoint is configured. Each signal
-is then enabled independently, depending on whether its endpoint variable is set.
+`1` or `3` **and** at least one signal endpoint is configured with a valid value. Each signal
+is then enabled independently, depending on whether its endpoint variable is set
+to a valid value. Any other target value and any endpoint that is not an absolute
+`http` or `https` URL is reported at startup: the target value leaves OpenTelemetry
+off, an invalid endpoint leaves only its signal off.
 
 #### Configuration
 
@@ -185,8 +188,11 @@ is then enabled independently, depending on whether its endpoint variable is set
 | `F1SERVER_TRACE_DB_COMMANDS` | Set to `true` to additionally trace every SQL command through `CommandInterceptor`. Defaults to `false`, since EF Core commands are already traced once via the automatic EF Core instrumentation described below. |
 
 All OTLP exporters use the **gRPC** protocol, so endpoints should point at an
-OTLP/gRPC collector (typically port `4317`), for example
+OTLP/gRPC collector (typically port `4317`), as an absolute URL, for example
 `http://otel-collector:4317`.
+
+InfluxDB readiness (`F1SERVER_TELEMETRY_*`) is checked at startup and repeated every
+10 seconds until InfluxDB answers ready, indefinitely if it never does.
 
 #### Traces
 

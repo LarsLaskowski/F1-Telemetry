@@ -31,8 +31,10 @@ limits, patterns or sequences.
 - File writes: raw packet logs of `F1Server.Telemetry` under `/var/f1-telemetry`; session folders renamed by
   `F1SessionFolderRename` and read by `F1ReplayClient` (`F1Server.Shared/FileFunctions.cs`) —
   [Desktop tools](../docs/ARCHITECTURE.md#desktop-tools-and-f1servershared)
-- Outbound calls: OTLP exporters configured in `F1Server.Observability/ObservabilityConfiguration.cs`
-  (`F1SERVER_OTLP_*`) — [Observability](../docs/ARCHITECTURE.md#observability)
+- Outbound calls: OTLP exporters configured in `F1Server.Observability/ObservabilityConfiguration.cs` and
+  `F1Server.WebApi/WebHosting.cs` (`F1SERVER_OTLP_*`, endpoints validated in
+  `F1Server.Observability/ObservabilitySettings.cs`); InfluxDB readiness requests in
+  `F1Server.Telemetry/TelemetryWriter.cs` — [Observability](../docs/ARCHITECTURE.md#observability)
 - Web app container: `F1ServerApp/docker_entrypoint.sh` substitutes `F1SERVER_HOST`, `F1SERVER_PORT` and `F1SERVER_URL`
   into the nginx proxy config and `env.js` — [Deployment](../docs/ARCHITECTURE.md#deployment)
 - Logging of external data: packet values and SQL commands (`F1SERVER_TRACE_DB_COMMANDS`, `CommandInterceptor`) in logs
@@ -60,10 +62,11 @@ change with it.
 
 **A new or changed configuration option** touches:
 - the `F1SERVER_*` read in `F1Server/Program.cs` (database: `F1Server.Db/Entity/F1ServerDbContext.cs`,
-  observability: `F1Server.Observability/ObservabilityConfiguration.cs`)
+  observability: `F1Server.Observability/ObservabilitySettings.cs`)
 - the `ENV` defaults of `Dockerfile` (web app: `F1ServerApp/docker_entrypoint.sh` and its templates)
 - the configuration tables and the `docker-compose` example in `README.md`
-- the test that pins the reading (`F1Server.Tests/ServerProgramTests.cs`, `TelemetryConfigurationTests.cs`)
+- the test that pins the reading (`F1Server.Tests/ServerProgramTests.cs`, `TelemetryConfigurationTests.cs`,
+  `Observability/ObservabilitySettingsTests.cs`)
 
 **A new or changed service / processor** touches:
 - its interface in `F1Server.Core` or `F1Server.Service`

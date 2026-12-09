@@ -233,34 +233,21 @@ public static class Program
     /// <param name="serviceProvider">A <see cref="IServiceProvider"/> containing the configured services</param>
     private static void CheckObservability(IServiceProvider serviceProvider)
     {
-        var otlpTracesEndpoint = Environment.GetEnvironmentVariable("F1SERVER_OTLP_TRACES_URL");
-        var otlpMetricsEndpoint = Environment.GetEnvironmentVariable("F1SERVER_OTLP_METRICS_URL");
-        var otlpLoggingEndpoint = Environment.GetEnvironmentVariable("F1SERVER_OTLP_LOGGING_URL");
-
-        // If no set, check the old environment variable
-        if (string.IsNullOrEmpty(otlpTracesEndpoint))
-        {
-            otlpTracesEndpoint = Environment.GetEnvironmentVariable("F1SERVER_OTLP_URL");
-        }
+        var settings = ObservabilitySettings.Read(Environment.GetEnvironmentVariable, Console.Error);
 
         var observabilityConfig = serviceProvider.GetRequiredService<Observability.ObservabilityConfiguration>();
         var applicationData = serviceProvider.GetRequiredService<F1ServerApplicationData>();
 
-        var isSucceeded = int.TryParse(Environment.GetEnvironmentVariable("F1SERVER_OTLP_TARGET"), out var telemetryTarget)
-                          && (string.IsNullOrEmpty(otlpTracesEndpoint) == false
-                              || string.IsNullOrEmpty(otlpMetricsEndpoint) == false
-                              || string.IsNullOrEmpty(otlpLoggingEndpoint) == false);
-
-        if (isSucceeded
+        if (settings.IsEnabled
             && applicationData != null)
         {
             Console.WriteLine("Observability enabled:");
-            Console.WriteLine("   Target          : " + (TracingTarget)telemetryTarget);
-            Console.WriteLine("   Traces endpoint : " + otlpTracesEndpoint);
-            Console.WriteLine("   Metrics endpoint: " + otlpMetricsEndpoint);
-            Console.WriteLine("   Logging endpoint: " + otlpLoggingEndpoint);
+            Console.WriteLine("   Target          : " + settings.Target);
+            Console.WriteLine("   Traces endpoint : " + settings.TracesEndpoint);
+            Console.WriteLine("   Metrics endpoint: " + settings.MetricsEndpoint);
+            Console.WriteLine("   Logging endpoint: " + settings.LoggingEndpoint);
 
-            observabilityConfig.ConfigureObservability(otlpTracesEndpoint, otlpMetricsEndpoint, otlpLoggingEndpoint, (TracingTarget)telemetryTarget);
+            observabilityConfig.ConfigureObservability(settings);
 
             Console.Write("Configuring tracing...");
 

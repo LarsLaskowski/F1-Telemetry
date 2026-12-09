@@ -22,7 +22,7 @@ public sealed class ObservabilityConfiguration : IDisposable
 
     private TracerProvider? _traceProvider;
     private MeterProvider? _meterProvider;
-    private string _instanceName;
+    private string? _instanceName;
 
     #endregion // Fields
 
@@ -31,17 +31,17 @@ public sealed class ObservabilityConfiguration : IDisposable
     /// <summary>
     /// OpenTelemetry endpoint for traces
     /// </summary>
-    public string? OpenTelemetryTracesEndpoint { get; set; }
+    public Uri? OpenTelemetryTracesEndpoint { get; set; }
 
     /// <summary>
     /// OpenTelemetry endpoint for logging
     /// </summary>
-    public string? OpenTelemetryLoggingEndpoint { get; set; }
+    public Uri? OpenTelemetryLoggingEndpoint { get; set; }
 
     /// <summary>
     /// OpenTelemetry endpoint for metrics
     /// </summary>
-    public string? OpenTelemetryMetricsEndpoint { get; set; }
+    public Uri? OpenTelemetryMetricsEndpoint { get; set; }
 
     /// <summary>
     /// Target framework receiving traces and metrics
@@ -51,7 +51,7 @@ public sealed class ObservabilityConfiguration : IDisposable
     /// <summary>
     /// Gets the application metrics used to monitor and analyze the performance and behavior of the application
     /// </summary>
-    public IAppMetrics AppMetrics { get; private set; }
+    public IAppMetrics? AppMetrics { get; private set; }
 
     #endregion // Properties
 
@@ -60,16 +60,13 @@ public sealed class ObservabilityConfiguration : IDisposable
     /// <summary>
     /// Enable OpenTelemetry
     /// </summary>
-    /// <param name="tracesEndpoint">Target endpoint for traces</param>
-    /// <param name="metricsEndpoint">Target endpoint for metrics</param>
-    /// <param name="loggingEndpoint">Target endpoint for logging</param>
-    /// <param name="telemetryTarget">Target</param>
-    public void ConfigureObservability(string? tracesEndpoint, string? metricsEndpoint, string? loggingEndpoint, TracingTarget telemetryTarget)
+    /// <param name="settings">The validated observability settings</param>
+    public void ConfigureObservability(ObservabilitySettings settings)
     {
-        OpenTelemetryTracesEndpoint = tracesEndpoint;
-        OpenTelemetryMetricsEndpoint = metricsEndpoint;
-        OpenTelemetryLoggingEndpoint = loggingEndpoint;
-        OpenTelemetryTarget = telemetryTarget;
+        OpenTelemetryTracesEndpoint = settings.TracesEndpoint;
+        OpenTelemetryMetricsEndpoint = settings.MetricsEndpoint;
+        OpenTelemetryLoggingEndpoint = settings.LoggingEndpoint;
+        OpenTelemetryTarget = settings.Target;
 
         var isDevelopment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")?.Equals("Development", StringComparison.OrdinalIgnoreCase) ?? false;
 
@@ -84,7 +81,7 @@ public sealed class ObservabilityConfiguration : IDisposable
     {
         var isConfigured = false;
 
-        if (string.IsNullOrEmpty(OpenTelemetryTracesEndpoint) == false)
+        if (OpenTelemetryTracesEndpoint is not null)
         {
             // Replace the problematic line with the correct method call
             var otlpProvider = Sdk.CreateTracerProviderBuilder()
@@ -97,7 +94,7 @@ public sealed class ObservabilityConfiguration : IDisposable
             {
                 otlpProvider.AddOtlpExporter(o =>
                                              {
-                                                 o.Endpoint = new Uri(OpenTelemetryTracesEndpoint);
+                                                 o.Endpoint = OpenTelemetryTracesEndpoint;
                                                  o.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
                                              });
             }
@@ -126,7 +123,7 @@ public sealed class ObservabilityConfiguration : IDisposable
 
         var applicationData = serviceProvider?.GetRequiredService<F1ServerApplicationData>();
 
-        if (string.IsNullOrEmpty(OpenTelemetryMetricsEndpoint) == false)
+        if (OpenTelemetryMetricsEndpoint is not null)
         {
             var otlpProvider = Sdk.CreateMeterProviderBuilder()
                                   .ConfigureResource(r => r.AddService(ServiceInformation.ServiceName, serviceVersion: ServiceInformation.ServiceVersion, serviceInstanceId: _instanceName))
@@ -140,7 +137,7 @@ public sealed class ObservabilityConfiguration : IDisposable
                                                                    })
                                   .AddOtlpExporter(o =>
                                                    {
-                                                       o.Endpoint = new Uri(OpenTelemetryMetricsEndpoint);
+                                                       o.Endpoint = OpenTelemetryMetricsEndpoint;
                                                        o.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
                                                    });
 
@@ -167,7 +164,7 @@ public sealed class ObservabilityConfiguration : IDisposable
 
         var applicationData = serviceProvider?.GetRequiredService<F1ServerApplicationData>();
 
-        if (string.IsNullOrEmpty(OpenTelemetryLoggingEndpoint) == false
+        if (OpenTelemetryLoggingEndpoint is not null
             && applicationData != null)
         {
             applicationData.LoggerFactory = LoggerFactory.Create(builder =>
@@ -183,7 +180,7 @@ public sealed class ObservabilityConfiguration : IDisposable
 
                                                                                                   options.AddOtlpExporter(otlpOptions =>
                                                                                                                           {
-                                                                                                                              otlpOptions.Endpoint = new Uri(OpenTelemetryLoggingEndpoint);
+                                                                                                                              otlpOptions.Endpoint = OpenTelemetryLoggingEndpoint;
                                                                                                                               otlpOptions.Protocol = OpenTelemetry.Exporter.OtlpExportProtocol.Grpc;
                                                                                                                           });
                                                                                               });
@@ -193,7 +190,7 @@ public sealed class ObservabilityConfiguration : IDisposable
 
             applicationData.Logger = applicationData.LoggerFactory.CreateLogger<ITelemetryClient>();
 
-            applicationData.Logger.LogInformation("OpenTelemetry logging configured successfully.");
+            applicationData.Logger.OpenTelemetryLoggingConfigured();
 
             isConfigured = true;
         }
