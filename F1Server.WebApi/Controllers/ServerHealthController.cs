@@ -75,7 +75,7 @@ public class ServerHealthController : ControllerBase
         }
         else
         {
-            _logger?.LogError("Database is not initialized!");
+            _logger?.DatabaseNotInitialized();
         }
 
         return isOk;
@@ -107,7 +107,7 @@ public class ServerHealthController : ControllerBase
         }
         else
         {
-            _logger?.LogError("Server is not receiving data!");
+            _logger?.ServerNotReceiving();
         }
 
         return isReceiving && isTelemetryWriterReady && isMetricsInitialized && isTracingEnabled && isLoggingEnabled;
@@ -126,7 +126,7 @@ public class ServerHealthController : ControllerBase
 
         if (telemetryWriter == null)
         {
-            _logger?.LogWarning("Telemetry writer is not available!");
+            _logger?.TelemetryWriterNotAvailable();
 
             return false;
         }
@@ -141,7 +141,7 @@ public class ServerHealthController : ControllerBase
             return true;
         }
 
-        _logger?.LogWarning("Telemetry writer is not ready to receive data!");
+        _logger?.TelemetryWriterNotReady();
 
         return false;
     }
@@ -162,7 +162,7 @@ public class ServerHealthController : ControllerBase
 
                 if (isMetricsEnabled == false)
                 {
-                    _logger?.LogWarning("Application metrics are not initialized!");
+                    _logger?.MetricsNotInitialized();
                 }
             }
             else
@@ -173,7 +173,7 @@ public class ServerHealthController : ControllerBase
         }
         else
         {
-            _logger?.LogError("Application data is not available for metrics check!");
+            _logger?.MetricsCheckWithoutApplicationData();
         }
 
         return isMetricsEnabled;
@@ -197,7 +197,7 @@ public class ServerHealthController : ControllerBase
 
                 if (isTracingEnabled == false)
                 {
-                    _logger?.LogWarning("No listeners are attached to the activity source.");
+                    _logger?.NoActivitySourceListeners();
                 }
             }
             else
@@ -229,7 +229,7 @@ public class ServerHealthController : ControllerBase
 
                 if (isLoggingConfigured == false)
                 {
-                    _logger.LogWarning("No logger factory is configured for logging.");
+                    _logger.NoLoggerFactory();
                 }
             }
             else

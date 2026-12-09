@@ -197,7 +197,7 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
         {
             var writeData = new StringBuilder(512);
 
-            writeData.Append($"SessionData,session={sessionRuntimeData.CurrentSessionId.ToString(_cultureInfo)},type={sessionRuntimeData.CurrentSessionType.ToString()}");
+            writeData.Append(_cultureInfo, $"SessionData,session={sessionRuntimeData.CurrentSessionId.ToString(_cultureInfo)},type={sessionRuntimeData.CurrentSessionType.ToString()}");
 
             var fields = new[]
                          {
@@ -233,7 +233,7 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
 
             var lapDistance = lapInfo.LapDistance < 0 ? 0 : lapInfo.LapDistance;
 
-            writeData.Append($"LapData,lapNumber={lapInfo.CurrentLapNumber.ToString(_cultureInfo)},session={sessionRuntimeData.CurrentSessionId.ToString(_cultureInfo)},type={sessionRuntimeData.CurrentSessionType.ToString()}");
+            writeData.Append(_cultureInfo, $"LapData,lapNumber={lapInfo.CurrentLapNumber.ToString(_cultureInfo)},session={sessionRuntimeData.CurrentSessionId.ToString(_cultureInfo)},type={sessionRuntimeData.CurrentSessionType.ToString()}");
 
             var fields = new[]
                          {
@@ -267,7 +267,7 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
         {
             var writeData = new StringBuilder(512);
 
-            writeData.Append($"CarTelemetry,lapNumber={currentLapNumber.ToString(_cultureInfo)},session={sessionRuntimeData.CurrentSessionId.ToString(_cultureInfo)},type={sessionRuntimeData.CurrentSessionType.ToString()}");
+            writeData.Append(_cultureInfo, $"CarTelemetry,lapNumber={currentLapNumber.ToString(_cultureInfo)},session={sessionRuntimeData.CurrentSessionId.ToString(_cultureInfo)},type={sessionRuntimeData.CurrentSessionType.ToString()}");
 
             var fields = new[]
                          {
@@ -313,7 +313,7 @@ public sealed class TelemetryWriter : ITelemetryWriter, IDisposable
         {
             var writeData = new StringBuilder(512);
 
-            writeData.Append($"CarStatus,lapNumber={currentLapNumber.ToString(_cultureInfo)},session={sessionRuntimeData.CurrentSessionId.ToString(_cultureInfo)},type={sessionRuntimeData.CurrentSessionType.ToString()}");
+            writeData.Append(_cultureInfo, $"CarStatus,lapNumber={currentLapNumber.ToString(_cultureInfo)},session={sessionRuntimeData.CurrentSessionId.ToString(_cultureInfo)},type={sessionRuntimeData.CurrentSessionType.ToString()}");
 
             var fields = new[]
                          {
