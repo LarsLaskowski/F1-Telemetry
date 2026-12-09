@@ -35,3 +35,9 @@ using System.Diagnostics.CodeAnalysis;
 // StartWebHosting; the Production branch takes the other path and calls UseHsts()/
 // UseHttpsRedirection() instead, so this binding never applies to a production deployment.
 [assembly: SuppressMessage("Vulnerability", "S5332:Using clear-text protocols is security-sensitive", Justification = "The plain HTTP URL binding only executes in the Development branch of StartWebHosting for local convenience; the Production branch takes the other path and enforces HTTPS via UseHsts and UseHttpsRedirection", Scope = "member", Target = "~M:F1Server.WebApi.WebHosting.StartWebHosting(System.IServiceProvider)")]
+
+// CA1716 is scoped to the test namespace that mirrors the production namespace F1Server.Shared (the
+// desktop tools' helpers). The test folder and namespace follow the type under test by convention,
+// so renaming it would break that mapping for the three test classes; the production namespace is
+// the one callers see. Everywhere else the rule stays as the template sets it.
+[assembly: SuppressMessage("Naming", "CA1716:Identifiers should not match keywords", Justification = "The test namespace mirrors the production namespace F1Server.Shared of the types under test, as every test folder does; renaming it would break that folder-to-namespace mapping", Scope = "namespace", Target = "~N:F1Server.Tests.Shared")]
