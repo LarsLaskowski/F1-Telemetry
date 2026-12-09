@@ -2,31 +2,22 @@
 
 Source: Issue #725
 Tier: standard — five behavior fixes in the Web API, the packet processing and the web app; no security control is created, changed or removed.
-Security areas touched: Anonymous Web API and `/live` hub (a new `null` payload of `LivePositionsUpdated`, a changed status code of `GET api/Tracks/Track/{trackId}`, the `SessionsController` DELETE action gains a cache invalidation; verbs, CORS and routes unchanged)
+Security areas touched: Anonymous Web API and `/live` hub (a new `null` payload of `LivePositionsUpdated`, a changed status code of `GET api/Tracks/Track/{trackId}`, a cache of the anonymous `GET api/Sessions` bounded to one entry; verbs, CORS and routes unchanged)
 
 ## Problem / root cause
 
-1. `SessionsController.GetSessions` (`F1Server.WebApi/Controllers/SessionsController.cs:68-91`) catches a load failure
-   and still calls `_cache.Set(..., sessions = [], 5 min)` at line 90; nothing removes the entry when the set of
-   finished sessions changes.
-2. `AddHybridCache` (`F1Server.WebApi/WebHosting.cs:291-298`) has no consumer; the controller injects `IMemoryCache`.
-3. `PacketProcessor` resets `LiveSessionId` and `LivePositions` but never `LiveSessionData` in
-   `RemoveInvalidSessionFromDatabase` (`F1Server.Service/Runtime/PacketProcessor.cs:713-718`) and `CheckNewSession`
-   (`:744-750`); it is only replaced once the new session is stored (`:476-480`).
-4. `LivePositionsBroadcaster.BroadcastAsync` (`F1Server.WebApi/Core/LivePositionsBroadcaster.cs:81`) returns early on a
-   `null` snapshot, so a clear is never sent.
-5. `TracksController.GetTrack` (`F1Server.WebApi/Controllers/TracksController.cs:81`) returns `Ok(trackData)`; ASP.NET
-   Core answers `Ok(null)` with `204 No Content`.
+The five causes are facts 1 (failed load cached, no invalidation), 4 (HybridCache unused), 6 (`LiveSessionData` never
+cleared), 8 (broadcaster skips `null`) and 10 (`Ok(null)` answers `204`) below, with file and line.
 
 ## Verified facts
 
 | # | Claim | Evidence | Status |
 | - | ----- | -------- | ------ |
-| 1 | The failed list load is cached for 5 minutes | `SessionsController.cs:70-90`: `sessions = []`, catch, unconditional `_cache.Set` | confirmed |
+| 1 | The failed list load is cached for 5 minutes; nothing removes the entry on a change | `SessionsController.cs:70-90`: `sessions = []`, catch, unconditional `_cache.Set` | confirmed |
 | 2 | The list holds finished sessions only, so a session enters it when it finishes, not when it starts | `SessionService.cs:45` `Where(s => s.Session.DbIsFinished == 1)`; finishing in `SessionRuntimeData.FinishSession` (`:189-191`), called only from `PacketProcessor.cs:428` | confirmed |
-| 3 | Sessions leave the list by `DELETE api/Sessions/DeleteSession` and by the invalid-session removal; the delete removes `SessionAttributes` (joined by the list) before the session row, so even a failing delete can change the list | `SessionService.cs:376-405`, `PacketProcessor.cs:688-719` | confirmed |
+| 3 | Sessions leave the list by the delete endpoint and the invalid-session removal; the delete removes the joined `SessionAttributes` first, so a failing delete can still change the list | `SessionService.cs:376-405`, `PacketProcessor.cs:688-719` | confirmed |
 | 4 | `HybridCache` is registered and has no consumer; `IMemoryCache` is used only by `SessionsController` | grep `HybridCache`/`IMemoryCache` over `*.cs` | confirmed |
-| 5 | The packet processing and the web host have separate service providers and share the `F1ServerApplicationData` instance | `WebHosting.StartWebHosting` builds its own `WebApplication` and registers the instance from the service provider (`WebHosting.cs:279-281`); `PacketProcessor` resolves it from the service's provider (`:62`) | confirmed |
+| 5 | Packet processing and web host have separate service providers sharing the `F1ServerApplicationData` instance | `WebHosting.cs:279-281`; `PacketProcessor.cs:62` | confirmed |
 | 6 | `LiveSessionData` is never cleared; the tick sends it whenever it is not null, `GET api/LiveSessionData` maps it | grep `LiveSessionData =`: only `PacketProcessor.cs:479`; `LiveSessionController.cs:67-71`; `LiveSessionDataController.cs:56-58` | confirmed |
 | 7 | Both live readers read `_appData.LiveSessionData` twice (check, then use), so a clear between the reads sends or maps `null` | `LiveSessionController.cs:67-69`, `LiveSessionDataController.cs:56-58` | confirmed |
 | 8 | The broadcaster skips a `null` snapshot | `LivePositionsBroadcaster.cs:81` | confirmed |
@@ -35,7 +26,7 @@ Security areas touched: Anonymous Web API and `/live` hub (a new `null` payload 
 | 11 | The web app loads `api/tracks/track/{id}` per championship track; its error handler neither counts the track nor resolves, so with a `404` the championship's tracks never finish loading | `championshipviewdata.ts:80-115` (`error: (err) => { console.error(err); }`) | confirmed |
 | 12 | HybridCache does not store a value above `MaximumPayloadBytes` (default 1 MiB) and logs it | package XML doc, `HybridCacheOptions.MaximumPayloadBytes` (Microsoft.Extensions.Caching.Hybrid 11.0.1) | confirmed |
 | 13 | HybridCache's `GetOrCreateAsync` rethrows a factory exception and stores nothing; a hit of a mutable type returns a deserialized copy with all `SessionViewData` properties | to verify: the Tester's AC1 and AC2 tests (step 5) measure it with the real `HybridCache` from `AddHybridCache()` | unverified |
-| 14 | Related defect (follow-up 2): when the invalid-session removal fails, `LiveSessionId` is set to `0` and the same `ProcessPacket` call restores id and data of the not-removed session (`:476-480`); the session is not retried | `PacketProcessor.cs:460-480,688-719` | confirmed |
+| 15 | Version-keyed entries are unbounded (no `SizeLimit`; 200 versions of ~1 MiB retained 203 MiB) | Security's measurement, step 3 | confirmed |
 
 ## Acceptance criteria
 
@@ -43,9 +34,9 @@ Security areas touched: Anonymous Web API and `/live` hub (a new `null` payload 
   (as documented today), and the next request loads again and returns the finished sessions.
 - AC2: `GET api/Sessions` serves the list from `HybridCache` while `F1ServerApplicationData.SessionListVersion` is
   unchanged (one load for two requests) and loads again after `InvalidateSessionList()`, then containing a session
-  finished in between.
-- AC3: `DELETE api/Sessions/DeleteSession/...` increments `SessionListVersion` once per request, for a deleted session
-  and for a request that matches no session (the increment sits in a `finally`, so a throwing call increments too).
+  finished in between; the cache holds one session list entry at a time, whatever the number of invalidations.
+- AC3: `SessionService.DeleteSessionAsync` increments `SessionListVersion` once when id and session code match a
+  session (in a `finally`, so a failing removal increments too), and not when they match none.
 - AC4: The packet processing increments `SessionListVersion` when finishing a session sets it finished and when an
   invalid session was removed from the database.
 - AC5: `F1Server.WebApi` uses no `IMemoryCache`; the HybridCache registration stays and is used by the session list.
@@ -66,8 +57,8 @@ Security areas touched: Anonymous Web API and `/live` hub (a new `null` payload 
 | AC | Test(s) | Test file |
 | -- | ------- | --------- |
 | AC1 | `SessionsControllerGetSessionsAfterFailedLoadLoadsAgain` | `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs` |
-| AC2 | `SessionsControllerGetSessionsTwiceLoadsOnce`, `SessionsControllerGetSessionsAfterInvalidationReturnsFinishedSession` | `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs` |
-| AC3 | `SessionsControllerDeleteSessionInvalidatesSessionList` (`DataRow`: matching and wrong session code) | `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs` |
+| AC2 | `SessionsControllerGetSessionsTwiceLoadsOnce`, `SessionsControllerGetSessionsAfterInvalidationReturnsFinishedSession`, `SessionsControllerGetSessionsAfterInvalidationsHoldsOneEntry` (several `InvalidateSessionList()` + `GetSessions` rounds; the `MemoryCache` resolved from the same `AddHybridCache()` provider has `Count == 1`) | `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs` |
+| AC3 | `SessionsControllerDeleteSessionInvalidatesSessionList`, `SessionsControllerDeleteSessionWithWrongCodeKeepsSessionListVersion` | `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs` |
 | AC4 | `PacketProcessorProcessPacketFinishedSessionInvalidatesSessionList`, `PacketProcessorProcessPacketInvalidSessionInvalidatesSessionList` | `F1Server.Tests/Runtime/PacketProcessorSessionChangeTests.cs`, `F1Server.Tests/Runtime/PacketProcessorInvalidSessionTests.cs` |
 | AC5 | check: Reviewer — no `IMemoryCache` in `F1Server.WebApi` (`git grep`); AC1/AC2 tests construct the controller with the HybridCache of `AddHybridCache()` | — |
 | AC6 | `F1ServerApplicationDataClearLiveSessionClearsLiveState`, `PacketProcessorProcessPacketInvalidSessionClearsLiveSessionData`, `PacketProcessorProcessPacketNewSessionReplacesLiveSessionData` | `F1Server.Tests/Data/F1ServerApplicationDataTests.cs`, `F1Server.Tests/Runtime/PacketProcessorInvalidSessionTests.cs`, `F1Server.Tests/Runtime/PacketProcessorSessionChangeTests.cs` |
@@ -76,23 +67,33 @@ Security areas touched: Anonymous Web API and `/live` hub (a new `null` payload 
 | AC9 | `TracksControllerGetUnknownTrackReturnsNotFound` (renamed and adapted from `TracksControllerGetUnknownTrackReturnsNull`) | `F1Server.Tests/WebApi/Controllers/TracksControllerTests.cs` |
 | AC10 | Vitest `finishes loading the tracks when a track is not found`, `finishes loading the tracks when a track request fails` | `F1ServerApp/src/app/data/championshipviewdata.spec.ts` |
 
-The Vitest specs run with *Frontend test* (`.squad/stack.md`), by the Tester before handing back and in CI's *Build
-Angular app* job; they are outside the .NET coverage gate.
+Vitest specs: *Frontend test*, run by the Tester and in CI, outside the .NET coverage gate.
 
 ## Approach
 
 **Session list (AC1–AC5, [decision 0004](../../docs/decisions/0004-session-list-cache-keyed-by-a-change-counter.md)).**
 `F1ServerApplicationData` gets a private `long` counter: `SessionListVersion` reads it with `Interlocked.Read`,
 `InvalidateSessionList()` increments it with `Interlocked.Increment`. `SessionsController` takes `HybridCache` and
-`F1ServerApplicationData` instead of `IMemoryCache`; `GetSessions` builds the key `Sessions/{version}`
-(invariant culture) **before** loading, then `await _cache.GetOrCreateAsync(key, factory)` around
-`_sessionService.GetSessionsAsync()` inside the existing try/catch: on an exception it logs, sets the activity error
-and pages an empty list (nothing is stored). Expiration stays the registered 5-minute default. `DeleteSession` calls
-`_appData.InvalidateSessionList()` in a `finally` after the service call. `PacketProcessor`: after `Session.FinishSession()`
+`F1ServerApplicationData` instead of `IMemoryCache`. The cache has **one fixed key** `Sessions`, and its value is a
+`SessionListCacheData` holding the `Version` it was loaded under and the `Sessions` (bound: one entry, Security
+review). `GetSessions` reads the version **before** loading, calls `GetOrCreateAsync("Sessions", factory)` whose
+factory loads under that version; when the returned `Version` is lower than the version read, it loads again and
+overwrites the same key with `SetAsync`. Both loads sit inside the existing try/catch: on an exception it logs, sets
+the activity error and pages an empty list, and nothing is stored (a stale entry left by a failed reload is reloaded by
+the next request). A newer `Version` than the one read is served as it is; a stale overwrite by a slower request costs
+one extra reload. Expiration stays the registered 5-minute default. `SessionService` takes `F1ServerApplicationData`
+in its constructor (registered in the web host; the one `new SessionService()` is in `SessionsControllerTests`);
+`DeleteSessionAsync` calls `InvalidateSessionList()` in a `finally` inside `if (session != null)`, so a request that
+matches no session changes nothing. `PacketProcessor`: after `Session.FinishSession()`
 (`:428`) it invalidates when `Session.IsFinished` is true (a private helper keeps `ProcessPacketInternal` short); in
 `RemoveInvalidSessionFromDatabase` it invalidates inside the `isRemoved` branch beside
 `FastestLapPerSessionCache.RemoveSession`. `SessionService.GetSessionsAsync` becomes `virtual` so the test double can
 fail it.
+
+**Payload limit (Devil's Advocate note 2).** The Dev checks at which level HybridCache logs
+`MaximumPayloadBytesExceeded`; if it is warning or error (logged on every request of a list over the limit), the Dev
+sets `MaximumPayloadBytes = 16 MiB` in the `AddHybridCache` options of `WebHosting.cs` (one entry bounds the memory to
+that) and `sessions.md` names that value instead of 1 MiB; check: Reviewer reads the option and the level found.
 
 **Live session data (AC6).** `F1ServerApplicationData.ClearLiveSession()` is the one home of the shared reset;
 `CheckNewSession` replaces its `LiveSessionId = 0` / `LivePositions = null` lines by the call (keeping
@@ -117,25 +118,22 @@ Early draft PR: no
 
 ## Options considered
 
-1. Use `HybridCache` for the session list (chosen) vs. remove its registration and keep `IMemoryCache` — the issue
-   offers both; removing loses the documented distributed-cache path and the shared load on concurrent misses, and
-   needs an explicit `AddMemoryCache` (decision 0004).
-2. Change counter in `F1ServerApplicationData` (chosen) vs. removing the cache entry at each change point — the packet
-   processing cannot reach the web host's cache, and a removal during a running load is undone (decision 0004).
-3. No session list cache — every page request would load and sort all finished sessions (decision 0004).
-4. `LivePositionsUpdated` with `null` (chosen) vs. a new message `LivePositionsCleared` — a second message and handler
-   for the same state (decision 0005).
-5. Announcing cleared live session data to open live views now — needs a client-side reset of the live view, a
-   separate behavior; split into a follow-up (below).
+1. `HybridCache` (chosen) vs. removing its registration and keeping `IMemoryCache` (the issue offers both); counter in
+   the cached value under one key (chosen) vs. removing the entry at each change point, vs. the counter in the key, vs.
+   no cache — reasons in decision 0004.
+2. `LivePositionsUpdated` with `null` (chosen) vs. a new message `LivePositionsCleared` — decision 0005.
+3. Announcing cleared live session data to open live views now — a client-side reset of the live view, a separate
+   behavior; split into a follow-up (below).
 
 ## Affected projects and types
 
 | Project | Type / file | Change |
 | ------- | ----------- | ------ |
 | F1Server.Data | `F1ServerApplicationData.cs` | counter, `SessionListVersion`, `InvalidateSessionList`, `ClearLiveSession` |
-| F1Server.Service | `Sessions/SessionService.cs` | `GetSessionsAsync` virtual |
+| F1Server.Service | `Sessions/SessionService.cs` | constructor with `F1ServerApplicationData`; `GetSessionsAsync` virtual; delete of a matched session invalidates |
 | F1Server.Service | `Runtime/PacketProcessor.cs` | invalidation after finish and removal; `ClearLiveSession` at both resets |
-| F1Server.WebApi | `Controllers/SessionsController.cs` | HybridCache, versioned key, no caching on failure, delete invalidates |
+| F1Server.WebApi | `Controllers/SessionsController.cs` | HybridCache, one key with versioned value, no caching on failure |
+| F1Server.WebApi | `Core/SessionListCacheData.cs` (new) | cached value: version and sessions |
 | F1Server.WebApi | `Controllers/TracksController.cs` | `404` for unknown track |
 | F1Server.WebApi | `Controllers/LiveSessionController.cs`, `Controllers/LiveSessionDataController.cs` | single read of `LiveSessionData` |
 | F1Server.WebApi | `Core/LivePositionsBroadcaster.cs` | sends a cleared snapshot once; XML doc updated |
@@ -146,6 +144,8 @@ Early draft PR: no
 - `public long SessionListVersion { get; }` (F1ServerApplicationData)
 - `public void InvalidateSessionList()` (F1ServerApplicationData)
 - `public void ClearLiveSession()` (F1ServerApplicationData)
+- `public SessionService(F1ServerApplicationData appData)` (new; SessionService had only the implicit constructor)
+- `public sealed class SessionListCacheData` (F1Server.WebApi/Core) with `public long Version { get; set; }` and `public List<SessionViewData> Sessions { get; set; } = [];` (settable for HybridCache's JSON round trip)
 - `public SessionsController(ILogger<SessionsController> logger, HybridCache cache, SessionService sessionService, F1ServerApplicationData appData)` — replaces the `IMemoryCache` constructor
 - `public virtual async Task<List<SessionViewData>> GetSessionsAsync()` (SessionService; was not virtual)
 
@@ -155,8 +155,9 @@ Early draft PR: no
 ## Test files
 
 - `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs` (new tests; `CreateController` adapted)
-- `F1Server.Tests/WebApi/Controllers/FailingSessionService.cs` (new double: a `SessionService` whose `GetSessionsAsync`
-  counts its calls and throws for the first given number of them, then delegates to the base)
+- `F1Server.Tests/WebApi/Controllers/FailingSessionService.cs` (new double: a `SessionService` built with the test's
+  `F1ServerApplicationData`, whose `GetSessionsAsync` counts its calls and throws for the first given number of them,
+  then delegates to the base)
 - `F1Server.Tests/Runtime/PacketProcessorSessionChangeTests.cs` (new)
 - `F1Server.Tests/Runtime/PacketProcessorInvalidSessionTests.cs` (new tests)
 - `F1Server.Tests/Runtime/PacketProcessorTestPackets.cs` (new shared helper: `CreatePacketProcessor(appData)` and
@@ -168,7 +169,8 @@ Early draft PR: no
   `F1ServerApp/src/app/data/championshipviewdata.spec.ts` (new)
 
 Existing test code that calls a changed signature: `SessionsControllerTests.CreateController` (`IMemoryCache` →
-`HybridCache` from `new ServiceCollection().AddHybridCache()`, plus an `F1ServerApplicationData`; the `out MemoryCache`
+`HybridCache` from `new ServiceCollection().AddHybridCache()` with the provider kept for AC2's entry count, plus an
+`F1ServerApplicationData` passed to the controller and to `new SessionService(appData)`; the `out MemoryCache`
 parameter and the `using (cache)` blocks go) — Tester. `TracksControllerGetUnknownTrackReturnsNull` asserts the old
 `Ok(null)` — Tester renames and adapts it (AC9). `LivePositionsBroadcasterBroadcastWithoutSnapshotSendsNothingAsync`
 keeps its input (no snapshot ever), which the change handles the same.
@@ -177,8 +179,10 @@ Files of the change no unit test can cover: none.
 
 ## Areas
 
-- `docs/areas/sessions.md` (+45 words): the list shows a finished, removed or deleted session from the next request
-  on; after a failed read (*Limits and errors*) the next request reads again; *Related decisions* links 0004.
+- `docs/areas/sessions.md` (+70 words): the list shows a finished, removed or deleted session from the next request
+  on; after a failed read (*Limits and errors*) the next request reads again; *Limits and errors*: a list larger than
+  the cache's payload limit (1 MiB of JSON by default, a few thousand sessions at about 200 bytes each; or the raised
+  value, *Payload limit*) is not cached and is read on every request; *Related decisions* links 0004.
 - `docs/areas/live-session.md` (+80 words): live session data is cleared together with `liveSessionId` (new session,
   invalid removal), `GET api/LiveSessionData` then answers defaults and no `LiveSessionDataUpdated` is sent; the
   message table and *Live positions* say `LivePositionsUpdated` carries `null` once after a clear; the live view's track
@@ -187,28 +191,47 @@ Files of the change no unit test can cover: none.
   answers `404 Not Found`.
 - `docs/areas/web-app.md` (+20 words): *Championships*: a track that cannot be loaded is left out of the table.
 
-All four stay far below `AREA_MAX_WORDS` (largest today: `sessions.md`, about 2,200 words).
+All four stay far below `AREA_MAX_WORDS`.
 
 ## Documentation updates
 
 Dev, against the code as built: the four area documents above; `docs/ARCHITECTURE.md`, *Web API & real-time
-updates*: the `HybridCache` bullet says the session list uses it under a change counter and links decision 0004,
+updates*: the `HybridCache` bullet says the session list uses it as one entry carrying the change counter it was loaded under
+and links decision 0004,
 dropping "No code uses it yet" and the #725 link; *Live positions*: one sentence that a clear is sent as `null`,
 linking decision 0005. Tester: `docs/UNIT_TESTS.md (Test doubles +20 words)`, one line for `FailingSessionService`.
-Sweep: `README.md`, `web-api.md` (no caching statement about the server's own cache) and `.squad/project.md` need no
-change. No changelog exists; the PR carries its release-notes label.
+Sweep: `README.md`, `web-api.md` and `.squad/project.md` need no change. No changelog exists; the PR carries its release-notes label.
 
 ## Architecture check
 
 The `/live` guarantee holds: the `null` message goes to the same group by the same broadcaster, the hub stays without
-RPC. Controllers stay thin: the controller keeps only its cache key and invalidation; persistence and multi-database
+RPC. Controllers stay thin: the controller keeps only its cache handling, the invalidation sits in the service and the packet processing; persistence and multi-database
 support are untouched.
 
 ## Security considerations
 
-- [x] No limits.
+- [x] Limits: the session list cache holds **one** entry (fixed key `Sessions`), whatever the number of invalidations,
+  so its memory is bounded by one list (at most `MaximumPayloadBytes`, *Payload limit*); an anonymous delete that
+  matches no session does not invalidate it. Pinned by AC2's entry-count test and AC3.
 - [x] Exceptions: a session list load failure is logged and answered with an empty page (no exception text in the
   response, as today); `404` for an unknown track carries no exception text.
+
+## Challenge
+
+- Minor 1 (counter per process, L2 reads an older list): accepted — decision 0004 *Consequences* states that the
+  counter is per process and starts at 0, so a distributed L2 cache needs a version unique per process or start.
+- Minor 2 (payload limit): accepted — `sessions.md` states the limit (*Areas*), and the Dev checks the log level and
+  raises `MaximumPayloadBytes` when it logs at warning or error (*Approach*, *Payload limit*).
+
+## Security review
+
+- Blocking (version-keyed entries grow without limit under an anonymous DELETE/GET loop): accepted as proposed — one
+  fixed key `Sessions` whose value `SessionListCacheData` carries the version; an older version is reloaded and
+  overwritten with `SetAsync`, a failed load stores nothing (*Approach*, *Signatures*). AC2 now pins one entry
+  (`MemoryCache.Count == 1` after several invalidation rounds); fact 15 records the measurement; decision 0004 updated.
+- Counter only on a match: accepted — the increment moves into `SessionService.DeleteSessionAsync` inside
+  `if (session != null)` with a `finally`; AC3 drops the no-match case and asserts the version stays unchanged for it.
+- *Security considerations* states the bound.
 
 ## Decision records
 
