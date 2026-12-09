@@ -631,5 +631,62 @@ public class SessionsControllerTests
         }
     }
 
+    /// <summary>
+    /// Verifies that a delete matching no session leaves the session list version unchanged
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task SessionsControllerDeleteSessionWithWrongCodeKeepsSessionListVersion()
+    {
+        var appData = new F1ServerApplicationData();
+
+        using (var provider = CreateProvider())
+        {
+            var controller = CreateController(provider, appData, new SessionService(appData));
+
+            var result = await controller.DeleteSession(ControllerTestData.SessionId, ControllerTestData.SessionCode + 1UL).ConfigureAwait(false);
+
+            Assert.IsFalse((result as OkObjectResult)?.Value as bool?, "A session code that does not match must not delete the session!");
+            Assert.AreEqual(0L, appData.SessionListVersion, "A delete matching no session must not change the session list version!");
+        }
+    }
+
+    /// <summary>
+    /// Verifies that a failed load does not store an entry and that a cache hit returns a copy of the list
+    /// (plan facts 13 and 15)
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task SessionsControllerHybridCacheFailedLoadStoresNothingAndHitReturnsCopy()
+    {
+        var appData = new F1ServerApplicationData();
+        var sessionService = new FailingSessionService(appData, 1);
+
+        using (var provider = CreateProvider())
+        {
+            var controller = CreateController(provider, appData, sessionService);
+            var memoryCache = (MemoryCache)provider.GetRequiredService<IMemoryCache>();
+
+            await GetPageAsync(controller, 0).ConfigureAwait(false);
+
+            Assert.AreEqual(0, memoryCache.Count, "A failed load must store nothing!");
+
+            var loadedPage = await GetPageAsync(controller, 0).ConfigureAwait(false);
+            var hitPage = await GetPageAsync(controller, 0).ConfigureAwait(false);
+
+            Assert.AreEqual(1, memoryCache.Count, "The loaded list must be stored as one entry!");
+            Assert.AreEqual(2, sessionService.LoadCount, "The hit must not load again!");
+            Assert.AreNotSame(loadedPage.Items[0], hitPage.Items[0], "A hit must return a copy, not the loaded instance!");
+            Assert.AreEqual(loadedPage.Items[0].SessionDbId, hitPage.Items[0].SessionDbId, "The copy must keep the session id!");
+            Assert.AreEqual(loadedPage.Items[0].Track, hitPage.Items[0].Track, "The copy must keep the track!");
+            Assert.AreEqual(loadedPage.Items[0].GameVersion, hitPage.Items[0].GameVersion, "The copy must keep the game version!");
+            Assert.AreEqual(loadedPage.Items[0].Cars, hitPage.Items[0].Cars, "The copy must keep the number of cars!");
+            Assert.AreEqual(loadedPage.Items[0].SessionType, hitPage.Items[0].SessionType, "The copy must keep the session type!");
+            Assert.AreEqual(loadedPage.Items[0].Weather, hitPage.Items[0].Weather, "The copy must keep the weather!");
+        }
+    }
+
     #endregion // Methods
 }
