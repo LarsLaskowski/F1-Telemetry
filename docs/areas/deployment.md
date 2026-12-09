@@ -84,8 +84,9 @@ The web app image is configured with three environment variables, applied every 
 
 ### Time zone
 
-- The service image sets `TZ` empty. The service stores its timestamps in UTC and returns none through the API, so
-  `TZ` changes neither stored nor displayed data.
+- The service image sets `TZ` empty. The service stores its timestamps in UTC, and the one time the API returns (the
+  last use of a game, see [Sessions](sessions.md)) is that UTC time as well, so `TZ` changes neither stored nor
+  returned data.
 
 ## Limits and errors
 
