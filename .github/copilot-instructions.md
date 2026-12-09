@@ -254,10 +254,7 @@ Frontend (`F1ServerApp`): the app mixes modern Angular bootstrap APIs with a mod
 surrounding pattern in the files you touch. File names in kebab-case, component and service classes in PascalCase;
 avoid `any` in favor of explicit types and shared interfaces; reuse the existing SignalR service for live updates.
 
-Commits and pull requests: never mention Claude, Codex, Copilot, Anthropic, OpenAI or any other AI assistance in a
-commit message, PR title or PR description — no `Co-Authored-By` trailer, no "Generated with …" footer, no session
-link —, even when a tool adds one by default: check the stored PR body after creating it and remove such a line. A PR
-description follows the sections of `.github/pull_request_template.md` and adds no "Validation" or "Testing" section
+Pull requests: a PR description follows the sections of `.github/pull_request_template.md` and adds no "Validation" or "Testing" section
 that lists build or test commands; CI runs them as checks.
 <!-- project:end code-style -->
 
