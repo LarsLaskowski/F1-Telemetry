@@ -1,6 +1,6 @@
 # 0006: Raw packet logging runs only in the container
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Telemetry ingestion
 - **Source:** Issue #726

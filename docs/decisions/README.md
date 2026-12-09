@@ -72,7 +72,7 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0003](0003-web-host-exports-only-its-http-instrumentation.md) | The web host exports only its HTTP instrumentation | Accepted | 2026-12-09 |
 | [0004](0004-session-list-cache-keyed-by-a-change-counter.md) | The session list is cached in HybridCache under a change counter | Accepted | 2026-12-09 |
 | [0005](0005-cleared-live-positions-are-sent-as-null.md) | A cleared live positions snapshot is sent as null | Accepted | 2026-12-09 |
-| [0006](0006-raw-packet-logging-only-in-the-container.md) | Raw packet logging runs only in the container | Proposed | 2026-12-09 |
-| [0007](0007-packets-of-unsupported-game-versions-are-ignored.md) | Packets of unsupported game versions are ignored before session tracking | Proposed | 2026-12-09 |
-| [0008](0008-time-trial-processor-removed.md) | Time trial sessions stay unrecorded and the time trial processor is removed | Proposed | 2026-12-09 |
+| [0006](0006-raw-packet-logging-only-in-the-container.md) | Raw packet logging runs only in the container | Accepted | 2026-12-09 |
+| [0007](0007-packets-of-unsupported-game-versions-are-ignored.md) | Packets of unsupported game versions are ignored before session tracking | Accepted | 2026-12-09 |
+| [0008](0008-time-trial-processor-removed.md) | Time trial sessions stay unrecorded and the time trial processor is removed | Accepted | 2026-12-09 |
 <!-- project:end index -->

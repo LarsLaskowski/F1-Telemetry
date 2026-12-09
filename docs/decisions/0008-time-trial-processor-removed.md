@@ -1,6 +1,6 @@
 # 0008: Time trial sessions stay unrecorded and the time trial processor is removed
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Telemetry ingestion
 - **Source:** Issue #726

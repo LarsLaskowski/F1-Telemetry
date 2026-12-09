@@ -1,6 +1,6 @@
 # 0007: Packets of unsupported game versions are ignored before session tracking
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Telemetry ingestion
 - **Source:** Issue #726
