@@ -3,6 +3,7 @@ using F1Server.Db.Entity.Repositories.Base;
 using F1Server.Db.Entity.Tables;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace F1Server.Db.Entity.Repositories;
 
@@ -23,6 +24,23 @@ public class CarTelemetryRepository : RepositoryBase<CarTelemetryQueryable, CarT
     }
 
     #endregion // Constructors
+
+    #region Static methods
+
+    /// <summary>
+    /// Creates the relational statement that removes all car telemetry rows belonging to laps of a session
+    /// </summary>
+    /// <param name="sqlGenerationHelper">SQL generation helper of the provider, delimits the identifiers</param>
+    /// <param name="invalidLapTimesOnly">Restrict the delete to laps with an invalid lap time?</param>
+    /// <returns>SQL statement with the session id as parameter <c>@p0</c></returns>
+#pragma warning disable RH2003, S1172 // Skeleton: removed with the implementation
+    internal static string CreateRemoveBySessionIdStatement(ISqlGenerationHelper sqlGenerationHelper, bool invalidLapTimesOnly)
+    {
+        throw new NotImplementedException();
+    }
+#pragma warning restore RH2003, S1172
+
+    #endregion // Static methods
 
     #region Methods
 
