@@ -34,6 +34,16 @@ public class PacketProcessorSessionEndTests
     private const ulong ReleaseSecondSessionId = 4915491549154943;
 
     /// <summary>
+    /// Unique session identifier of the test whose held back packets are released by the final classification
+    /// </summary>
+    private const ulong FinalClassificationReleaseSessionId = 4915491549154944;
+
+    /// <summary>
+    /// Unique session identifier of the test sending a final classification without a running session
+    /// </summary>
+    private const ulong NoSessionClassificationSessionId = 4915491549154945;
+
+    /// <summary>
     /// Offset of the car index inside a F1 2025 session history packet
     /// </summary>
     private const int HistoryCarIndexOffset = 29;
@@ -157,6 +167,53 @@ public class PacketProcessorSessionEndTests
             Assert.IsNotNull(packetProcessor.Session, "The new session must provide runtime data!");
             Assert.AreNotEqual(0, packetProcessor.Session.SessionDbId, "The new session must be recorded!");
             Assert.AreNotEqual(finishedSessionDbId, packetProcessor.Session.SessionDbId, "The new session must not be the finished one!");
+        }
+    }
+
+    /// <summary>
+    /// Packets held back after a session end event must be evaluated by the final classification packet of the same session
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void PacketProcessorProcessPacketFinalClassificationAfterSessionEndEvaluatesHeldBackPackets()
+    {
+        using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(new F1ServerApplicationData()))
+        {
+            PacketProcessorTestPackets.StartSession(packetProcessor, FinalClassificationReleaseSessionId);
+
+            ProcessParticipants(packetProcessor, FinalClassificationReleaseSessionId);
+
+            var liveData = packetProcessor.Session!.Participants[ParticipantCarIndex].LiveData;
+
+            Assert.IsNotNull(liveData, "The stored participant must provide live data!");
+
+            packetProcessor.ProcessPacket(PacketProcessorTestPackets.GetSessionEndPacket(FinalClassificationReleaseSessionId));
+            packetProcessor.ProcessPacket(PacketProcessorTestPackets.GetPacketData("F1-2025-SessionHistory.packet", FinalClassificationReleaseSessionId, raw => raw[HistoryCarIndexOffset] = ParticipantCarIndex));
+
+            Assert.AreEqual(1, packetProcessor.QueuedPackets, "The session history packet after the session end event must be held back!");
+            Assert.AreEqual(0, liveData.LapsDriven, "A held back packet must not be evaluated before it is released!");
+
+            var isProcessed = packetProcessor.ProcessPacket(PacketProcessorTestPackets.GetPacketData("F1-2025-FinalClassification.packet", FinalClassificationReleaseSessionId));
+
+            Assert.IsTrue(isProcessed, "The final classification packet must be processed!");
+            Assert.AreEqual(0, packetProcessor.QueuedPackets, "The final classification packet must end the hold-back!");
+            Assert.IsGreaterThan(0, liveData.LapsDriven, "The held back packet must be evaluated once the final classification arrives!");
+        }
+    }
+
+    /// <summary>
+    /// A final classification packet without a running session must be ignored without an error
+    /// </summary>
+    [TestMethod]
+    public void PacketProcessorProcessPacketFinalClassificationWithoutSessionReportsNoError()
+    {
+        using (var packetProcessor = PacketProcessorTestPackets.CreatePacketProcessor(new F1ServerApplicationData()))
+        {
+            packetProcessor.ProcessPacket(PacketProcessorTestPackets.GetPacketData("F1-2025-FinalClassification.packet", NoSessionClassificationSessionId));
+
+            Assert.IsNull(packetProcessor.Session, "A final classification must not create a session!");
+            Assert.AreEqual(0, packetProcessor.QueuedPackets, "A final classification without a session must not hold packets back!");
+            Assert.IsTrue(string.IsNullOrWhiteSpace(packetProcessor.LastError), $"A final classification without a session must not report an error: {packetProcessor.LastError}");
         }
     }
 

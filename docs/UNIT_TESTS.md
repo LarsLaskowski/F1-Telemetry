@@ -92,7 +92,8 @@ where it lives and what it stands in for; how it behaves is read in its code.
   packet type has version-specific behavior, split by game version instead of growing
   one file indefinitely (for example `PacketCarStatus2025Tests.cs`).
 - `TestInitializer.cs` runs once per test assembly via `[AssemblyInitialize]`; it
-  configures the in-memory database and calls `TestData.PrepareDatabase()` to seed
+  configures the in-memory database, adds the tracks 0 to 42 (a session is recorded only on a track of the track
+  list, and the in-memory database holds none of the seeded ones) and calls `TestData.PrepareDatabase()` to seed
   baseline data. Do not duplicate that setup in individual test classes.
 
 ## Naming your tests
@@ -268,8 +269,12 @@ using (var dbFactory = RepositoryFactory.CreateInstance())
 ```
 
 `TestInitializer` already points `RepositoryFactory` at the in-memory provider for the
-whole test run; individual tests only need to seed the specific rows they depend on
-(see `TestData` in the `Data` folder for existing seed helpers before adding new ones).
+whole test run and adds the tracks 0 to 42, so a test needs no track of its own and uses a track number outside that
+range (for example 99) for a session on an unknown track. The in-memory provider enforces no foreign key and runs no
+raw SQL (`ExecuteRawSql`): a test of the SQL text builds it with the provider's `ISqlGenerationHelper`, and one that
+needs the real relational constraints is run once against a scratch database by the Tester.
+Individual tests only need to seed the specific rows they depend on (see `TestData` in the `Data` folder for existing
+seed helpers before adding new ones).
 
 ## XML documentation on tests
 
