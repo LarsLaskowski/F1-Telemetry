@@ -117,6 +117,9 @@ Tempo, Loki or InfluxDB) rely on it.
 - Points carry no timestamp of their own; InfluxDB stamps them when they arrive, at millisecond precision. They are
   sent in batches of up to 1000 points, a batch as soon as no more points are waiting.
 - A batch that cannot be written is dropped; the service keeps receiving and storing telemetry either way.
+- InfluxDB readiness is checked once, at startup. Until InfluxDB answered ready nothing is written and
+  `GET api/serverhealth` answers `400` ([Web API](web-api.md)), also when InfluxDB becomes ready later; a restart of
+  the service checks again.
 
 ### Console output
 

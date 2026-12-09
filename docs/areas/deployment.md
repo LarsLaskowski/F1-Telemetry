@@ -31,8 +31,8 @@ both. Operators who run the images (with Docker Compose, `docker run` or behind 
   If the telemetry ports cannot be opened at startup, the service process ends and the container stops. An
   incomplete database configuration or a failed database start-up ends the process with exit code 1 and stops the
   container; a restart policy starts it again.
-- The image declares two volumes: `/var/f1-telemetry`, where the raw packet log is written (see
-  [Telemetry ingestion](telemetry-ingestion.md)), and `/root/.aspnet`, the key storage of the ASP.NET Core runtime.
+- The image declares one volume, `/var/f1-telemetry`, where the raw packet log is written (see
+  [Telemetry ingestion](telemetry-ingestion.md)).
 - The image sets defaults for variables owned by other areas: the HTTP API switch `F1SERVER_WEB`
   ([Web API](web-api.md)), the OTLP target `F1SERVER_OTLP_TARGET` ([Observability](observability.md)), the database
   type ([Storage](storage.md)) and raw packet logging ([Telemetry ingestion](telemetry-ingestion.md)).
@@ -44,7 +44,7 @@ The web app image is configured with three environment variables, applied every 
 | Variable | Meaning |
 | -------- | ------- |
 | `F1SERVER_HOST` | Required. Host name or address of the service as seen from the web app container. |
-| `F1SERVER_PORT` | Port of the service's HTTP API as seen from the web app container: `80` when both containers share a Docker network, the published port when the service is reached through the Docker host. |
+| `F1SERVER_PORT` | Port of the service's HTTP API as seen from the web app container: `80` when both containers share a Docker network, the published port when the service is reached through the Docker host. Default `80`. |
 | `F1SERVER_URL` | Optional, empty by default. Base URL under which the **browser** calls the service, without a trailing slash. |
 
 - With `F1SERVER_URL` empty (recommended), the browser calls `/api/...` and `/live` on the web app's own origin and
@@ -63,6 +63,8 @@ The web app image is configured with three environment variables, applied every 
   `X-Real-IP`, `X-Forwarded-For` and `X-Forwarded-Host` on.
 - For `/live` it also forwards WebSocket upgrades (`Upgrade` and `Connection` headers), does not buffer responses and
   keeps a connection open for up to 1 hour without data from the service.
+- A service that refuses the connection is answered with `502`, one that does not answer in time with `504`, each with
+  nginx's built-in error page; the service's own error responses pass through unchanged.
 - Every other path is answered from the web app's files; a path that is not a file answers with the web app's
   `index.html`. `index.html` and `/assets/env.js` are sent with `Cache-Control: no-cache`, so a browser picks up a new
   version or a changed `F1SERVER_URL` on its next load.
@@ -93,7 +95,7 @@ The web app image is configured with three environment variables, applied every 
 
 - A missing or unresolvable `F1SERVER_HOST` stops the web app container at startup (see above).
 - While the service is not reachable, the web app container stays up and serves the web app, but every `/api` and
-  `/live` request fails.
+  `/live` request fails with `502` or `504`.
 - A service started without `F1SERVER_WEB=true` or without a complete database configuration answers no HTTP at all (see
   [Web API](web-api.md)); the web app's proxied calls and both health checks then fail.
 

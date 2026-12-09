@@ -65,6 +65,5 @@ ENV F1SERVER_OTLP_TARGET=3
 ENV TZ=
 
 VOLUME ["/var/f1-telemetry"]
-VOLUME ["/root/.aspnet"]
 
 ENTRYPOINT ["dotnet", "F1Server.dll"]
