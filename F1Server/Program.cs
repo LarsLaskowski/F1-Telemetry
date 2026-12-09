@@ -22,6 +22,15 @@ namespace F1Server;
 /// </summary>
 public static class Program
 {
+    #region Constants
+
+    /// <summary>
+    /// Root directory of the raw packet logs in the container
+    /// </summary>
+    private const string PacketLoggingRoot = "/var/f1-telemetry";
+
+    #endregion // Constants
+
     #region Fields
 
     private static int _currentGameVersion;
@@ -116,10 +125,38 @@ public static class Program
     /// <returns>Whether the packet logging is switched on</returns>
     internal static bool ConfigurePacketLogging(TelemetryClient telemetryClient, bool runInDocker, string? loggingSetting, string loggingRoot)
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable S1172, RH2003
-        throw new NotImplementedException();
-#pragma warning restore S1172, RH2003
+        if (runInDocker == false)
+        {
+            if (loggingSetting == "true")
+            {
+                Console.WriteLine("Telemetry logging is only available in the container!");
+            }
+
+            return false;
+        }
+
+        if (loggingSetting != "true")
+        {
+            Console.WriteLine("Logging is not enabled!");
+
+            return false;
+        }
+
+        if (Directory.Exists(loggingRoot) == false)
+        {
+            Console.WriteLine($"Telemetry logging not activated: {loggingRoot} does not exist!");
+
+            return false;
+        }
+
+        telemetryClient.UsePacketLogging = true;
+        telemetryClient.PacketLoggingPath = $"{loggingRoot}/#Version/#Session/#PacketType";
+        telemetryClient.PacketLoggingProtocolName = $"{loggingRoot}/#Version/#Session/received-packets.log";
+
+        Console.WriteLine("Activating telemetry logging");
+        Console.WriteLine($"Set logging path to {telemetryClient.PacketLoggingPath}");
+
+        return true;
     }
 
     /// <summary>
@@ -380,35 +417,13 @@ public static class Program
         if (runInDocker)
         {
             Console.WriteLine("Runs in docker...");
-
-            if (Environment.GetEnvironmentVariable("F1SERVER_RUN_TELEMETRY_LOGGING") == "true")
-            {
-                Console.WriteLine("Activating telemetry logging");
-
-                telemetryClient.UsePacketLogging = true;
-
-                _useLogging = true;
-
-                if (Directory.Exists("/var/f1-telemetry") == true)
-                {
-                    telemetryClient.PacketLoggingPath = "/var/f1-telemetry/#Version/#Session/#PacketType";
-                    telemetryClient.PacketLoggingProtocolName = "/var/f1-telemetry/#Version/#Session/received-packets.log";
-
-                    Console.WriteLine($"Set logging path to {telemetryClient.PacketLoggingPath}");
-                }
-            }
-            else
-            {
-                Console.WriteLine("Logging is not enabled!");
-            }
         }
         else
         {
             Console.WriteLine("Runs on local machine...");
-
-            telemetryClient.UsePacketLogging = Environment.GetEnvironmentVariable("F1SERVER_RUN_TELEMETRY_LOGGING") == "true";
-            telemetryClient.PacketLoggingPath = @"---path to directory---\#Version\#Session\#PacketType";
         }
+
+        _useLogging = ConfigurePacketLogging(telemetryClient, runInDocker, Environment.GetEnvironmentVariable("F1SERVER_RUN_TELEMETRY_LOGGING"), PacketLoggingRoot);
 
         var result = telemetryClient.StartReceiving();
 

@@ -81,13 +81,10 @@ public sealed class ReceivedPacketData
     /// </summary>
     public ushort ReportedGameVersion { get; private set; }
 
-    // Skeleton: removed with the implementation
     /// <summary>
     /// Whether the session id of the header was inherited from a previously received packet
     /// </summary>
-#pragma warning disable S1144
     public bool IsSessionIdInherited { get; private set; }
-#pragma warning restore S1144
 
     #endregion // Properties
 
@@ -99,10 +96,9 @@ public sealed class ReceivedPacketData
     /// <param name="sessionId">Session id to inherit</param>
     public void InheritSessionId(ulong sessionId)
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable S1172, RH2003
-        throw new NotImplementedException();
-#pragma warning restore S1172, RH2003
+        PacketHeader?.UniqueSessionId = sessionId;
+
+        IsSessionIdInherited = true;
     }
 
     /// <summary>
@@ -116,6 +112,7 @@ public sealed class ReceivedPacketData
         HeaderRejectionCode = HeaderRejectionCode.None;
         HeaderParseException = null;
         ReportedGameVersion = 0;
+        IsSessionIdInherited = false;
 
         _rawData = rawData;
 

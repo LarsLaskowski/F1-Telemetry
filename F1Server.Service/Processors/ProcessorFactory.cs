@@ -73,7 +73,6 @@ public sealed class ProcessorFactory : IDisposable
                             PacketTypes.CarStatus => GetOrCreateProcessor(() => new CarStatusProcessor(_serviceProvider, packetHeader, gameInfo)),
                             PacketTypes.CarTelemetry => GetOrCreateProcessor(() => new CarTelemetryProcessor(_serviceProvider, packetHeader, gameInfo)),
                             PacketTypes.FinalClassification => GetOrCreateProcessor(() => new FinalClassificationProcessor(_serviceProvider, packetHeader, gameInfo)),
-                            PacketTypes.TimeTrial => GetOrCreateProcessor(() => new TimeTrialProcessor(_serviceProvider, packetHeader, gameInfo)),
                             PacketTypes.LapPositions => GetOrCreateProcessor(() => new LapPositionsProcessor(_serviceProvider, packetHeader, gameInfo)),
                             PacketTypes.Motion => GetOrCreateProcessor(() => new MotionProcessor(_serviceProvider, packetHeader, gameInfo)),
                             _ => null
