@@ -21,7 +21,7 @@ described here as well.
   | ------- | ---------- | --------- |
   | `IsLiveSession` | every connected client | `isLiveSession` (boolean), `liveSessionId` (number) |
   | `LiveSessionDataUpdated` | every connected client | the live session data (see below) |
-  | `LivePositionsUpdated` | the group `LivePositions` only | one live positions snapshot (see below) |
+  | `LivePositionsUpdated` | the group `LivePositions` only | one live positions snapshot, or `null` once after it was cleared (see below) |
 
 - Group membership belongs to a connection. A client that reconnects gets a new connection and has to call
   `SubscribeLivePositions` again.
