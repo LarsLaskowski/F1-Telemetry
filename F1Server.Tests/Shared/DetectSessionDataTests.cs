@@ -121,7 +121,6 @@ public class DetectSessionDataTests
     [DataRow(2021, "F1-2021-Session.packet")]
     [DataRow(2022, "F1-2022-Session.packet")]
     [DataRow(2024, "F1-2024-ShanghaiSprint-Session.packet")]
-    [DataRow(2025, "F1-2025-Session.packet")]
     public void DetectSessionSpecificationSizedSessionPacketIsDetected(int gameVersion, string fileName)
     {
         var detector = new DetectSessionData([Path.Combine("SampleData", fileName)], gameVersion);

@@ -154,7 +154,7 @@ Common change patterns:
 - `LangVersion` `latest`; assembly metadata and the placeholder version `0.0.0` are set in `Directory.Build.props`.
   The real version is injected from the `vX.Y.Z` git tag by the release workflow, so never bump versions in the
   repository (see [`ARCHITECTURE.md`](/docs/ARCHITECTURE.md#cicd--releases)).
-- `GlobalSuppressions.cs` is linked into every project and holds only SonarQube suppressions scoped to a namespace or
+- `GlobalSuppressions.cs` is linked into every project and holds only analyzer suppressions scoped to a namespace or
   member, each with its own justification; its `.editorconfig` section switches off IDE0076 for it, since an entry
   resolves only in the assembly that contains its target. Generated EF Core migrations get their exemptions from the
   `[**/Migrations/*.cs]` section after the template's blocks, the seed data from `[**/Seed/*.cs]`.
