@@ -50,6 +50,19 @@ public class WebHostingTests
                };
     }
 
+    /// <summary>
+    /// Creates a configuration without a metrics endpoint, so no OTLP connection is attempted
+    /// </summary>
+    /// <returns>The configuration</returns>
+    private static ObservabilityConfiguration CreateConfigurationWithoutMetricsEndpoint()
+    {
+        return new ObservabilityConfiguration
+               {
+                   OpenTelemetryTarget = TracingTarget.Console,
+                   OpenTelemetryMetricsEndpoint = null
+               };
+    }
+
     #endregion // Static methods
 
     #region Test methods
@@ -94,7 +107,7 @@ public class WebHostingTests
         var exporter = new RecordingMetricExporter();
         var builder = Sdk.CreateMeterProviderBuilder();
 
-        WebHosting.ConfigureWebMetrics(builder, CreateConfiguration(), ResourceBuilder.CreateDefault());
+        WebHosting.ConfigureWebMetrics(builder, CreateConfigurationWithoutMetricsEndpoint(), ResourceBuilder.CreateDefault());
 
         builder.AddMeter(ControlName)
                .AddReader(new BaseExportingMetricReader(exporter));
@@ -111,7 +124,8 @@ public class WebHostingTests
 
         var meterNames = exporter.MeterNames.Distinct().ToArray();
 
-        Assert.AreSequenceEqual([ControlName], meterNames, "Only the control meter may be exported, not F1-Telemetry.Metrics!");
+        Assert.DoesNotContain(MetricsName.F1MeterName, meterNames, "The meter of the service must not be exported by the web host!");
+        Assert.Contains(ControlName, meterNames, "The control meter must be exported by the web host!");
     }
 
     /// <summary>

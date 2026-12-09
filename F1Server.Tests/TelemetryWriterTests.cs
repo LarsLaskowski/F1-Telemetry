@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Threading.Channels;
 
@@ -18,6 +20,15 @@ namespace F1Server.Tests;
 [TestClass]
 public class TelemetryWriterTests
 {
+    #region Properties
+
+    /// <summary>
+    /// Gets or sets the test context of the running test
+    /// </summary>
+    public TestContext TestContext { get; set; }
+
+    #endregion // Properties
+
     #region Static methods
 
     /// <summary>
@@ -346,6 +357,62 @@ public class TelemetryWriterTests
                 Assert.AreEqual(1, calls[0], "No check may follow the cancellation!");
                 Assert.IsFalse(writer.IsReady, "A cancelled wait must not set IsReady!");
             }
+    }
+
+    /// <summary>
+    /// A configured writer becomes ready once InfluxDB answers its ready endpoint with status ready
+    /// </summary>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TelemetryWriterConfiguredInfluxAnswersReadyBecomesReady()
+    {
+        int port;
+
+        using (var probe = new TcpListener(IPAddress.Loopback, 0))
+        {
+            probe.Start();
+            port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        }
+
+        var host = $"http://127.0.0.1:{port}/";
+        var configuration = new TelemetryConfiguration();
+
+        configuration.SetConfigurationData(host, "bucket", "org", "token");
+
+        using (var listener = new HttpListener())
+        {
+            listener.Prefixes.Add(host);
+            listener.Start();
+
+            var cancellationToken = TestContext.CancellationToken;
+            var serving = Task.Run(async () =>
+                                   {
+                                       var context = await listener.GetContextAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+                                       var body = System.Text.Encoding.UTF8.GetBytes("{\"status\":\"ready\"}");
+
+                                       context.Response.ContentType = "application/json";
+                                       context.Response.ContentLength64 = body.Length;
+                                       await context.Response.OutputStream.WriteAsync(body, cancellationToken).ConfigureAwait(false);
+                                       context.Response.Close();
+                                   },
+                                   cancellationToken);
+
+            using (var writer = CreateWriter(configuration))
+            {
+                var deadline = DateTime.UtcNow.AddSeconds(8);
+
+                while (writer.IsReady == false && DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(20, TestContext.CancellationToken).ConfigureAwait(false);
+                }
+
+                Assert.IsTrue(writer.IsReady, "The writer must be ready after InfluxDB answered with status ready!");
+            }
+
+            listener.Stop();
+            await serving.WaitAsync(TimeSpan.FromSeconds(2), TestContext.CancellationToken).ConfigureAwait(false);
+        }
     }
 
     #endregion // Test methods
