@@ -43,8 +43,8 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     private UdpClient? _udpClient;
     private TcpListener? _tcpServer;
     private IPEndPoint? _ipEndpoint;
-    private CancellationTokenSource _cts;
-    private CancellationTokenSource _ctsLog;
+    private CancellationTokenSource _cts = new();
+    private CancellationTokenSource _ctsLog = new();
     private int _packetWorkerStarted;
     private int _loggingWorkerStarted;
     private bool _statisticsTimerRunning;
@@ -165,12 +165,12 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     /// <summary>
     /// Path for packet logging
     /// </summary>
-    public string PacketLoggingPath { get; set; }
+    public string PacketLoggingPath { get; set; } = string.Empty;
 
     /// <summary>
     /// Protocol file name for packet logging
     /// </summary>
-    public string PacketLoggingProtocolName { get; set; }
+    public string PacketLoggingProtocolName { get; set; } = string.Empty;
 
     /// <summary>
     /// Is connected?
