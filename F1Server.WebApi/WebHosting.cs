@@ -124,44 +124,13 @@ public class WebHosting : IWebHosting
         return webApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger<WebHosting>();
     }
 
-    #endregion // Static methods
-
-    #region Private methods
-
-    /// <summary>
-    /// Set observability capabilities
-    /// </summary>
-    /// <param name="serviceProvider">A <see cref="IServiceProvider"/> containing the configured services</param>
-    /// <param name="builder">Builder object</param>
-    private void SetObservability(IServiceProvider serviceProvider, WebApplicationBuilder builder)
-    {
-        var isDevelopment = builder.Environment.IsDevelopment();
-        var instanceName = isDevelopment ? "Development" : "Production";
-
-        var otl = builder.Services.AddOpenTelemetry()
-                                  .ConfigureResource(c => c.AddService(ServiceInformation.ServiceName,
-                                                                       serviceVersion: ServiceInformation.ServiceVersion,
-                                                                       serviceInstanceId: instanceName));
-
-        var observabilityConfiguration = serviceProvider?.GetRequiredService<Observability.ObservabilityConfiguration>();
-
-        if (observabilityConfiguration != null)
-        {
-            var resourceBuilder = ResourceBuilder.CreateDefault().AddService(ServiceInformation.ServiceName, serviceVersion: ServiceInformation.ServiceVersion, serviceInstanceId: instanceName);
-
-            ActivateTracing(observabilityConfiguration, otl, resourceBuilder);
-            ActivateLogging(observabilityConfiguration, builder, resourceBuilder);
-            ActivateMetrics(observabilityConfiguration, otl, resourceBuilder);
-        }
-    }
-
     /// <summary>
     /// Configures and activates OpenTelemetry tracing for the application
     /// </summary>
     /// <param name="observabilityConfiguration">The configuration object containing observability settings</param>
     /// <param name="otl">The <see cref="OpenTelemetry.OpenTelemetryBuilder"/> used to configure OpenTelemetry tracing</param>
     /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for tracing</param>
-    private void ActivateTracing(ObservabilityConfiguration observabilityConfiguration, OpenTelemetry.OpenTelemetryBuilder? otl, ResourceBuilder resourceBuilder)
+    private static void ActivateTracing(ObservabilityConfiguration observabilityConfiguration, OpenTelemetry.OpenTelemetryBuilder? otl, ResourceBuilder resourceBuilder)
     {
         if (observabilityConfiguration.OpenTelemetryTracesEndpoint is not null)
         {
@@ -175,7 +144,7 @@ public class WebHosting : IWebHosting
     /// <param name="observabilityConfiguration">The configuration object containing observability settings</param>
     /// <param name="builder">The <see cref="WebApplicationBuilder"/> used to configure the application's logging services</param>
     /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for logging</param>
-    private void ActivateLogging(ObservabilityConfiguration observabilityConfiguration, WebApplicationBuilder builder, ResourceBuilder resourceBuilder)
+    private static void ActivateLogging(ObservabilityConfiguration observabilityConfiguration, WebApplicationBuilder builder, ResourceBuilder resourceBuilder)
     {
         if (observabilityConfiguration.OpenTelemetryLoggingEndpoint is not null)
         {
@@ -204,7 +173,7 @@ public class WebHosting : IWebHosting
     /// <param name="observabilityConfiguration">The configuration object containing observability settings</param>
     /// <param name="otl">An optional <see cref="OpenTelemetry.OpenTelemetryBuilder"/> used to configure OpenTelemetry metrics</param>
     /// <param name="resourceBuilder">The <see cref="ResourceBuilder"/> used to define the resource attributes for metrics</param>
-    private void ActivateMetrics(ObservabilityConfiguration observabilityConfiguration, OpenTelemetryBuilder? otl, ResourceBuilder resourceBuilder)
+    private static void ActivateMetrics(ObservabilityConfiguration observabilityConfiguration, OpenTelemetryBuilder? otl, ResourceBuilder resourceBuilder)
     {
         if (observabilityConfiguration.OpenTelemetryMetricsEndpoint is not null)
         {
@@ -217,24 +186,74 @@ public class WebHosting : IWebHosting
     /// </summary>
     /// <param name="cancellationToken">A token to monitor for cancellation requests. If the operation is canceled, the task will be terminated</param>
     /// <returns>A task representing the asynchronous operation</returns>
-    private async Task StartupCache(CancellationToken cancellationToken)
+    private static async Task StartupCache(CancellationToken cancellationToken)
     {
         await FastestLapPerSessionCache.InitializeCacheAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
+    /// Registers the business logic used by the controllers, so the controllers stay limited to the transport concerns
+    /// </summary>
+    /// <param name="services">The service collection of the web application builder</param>
+    private static void AddBusinessServices(IServiceCollection services)
+    {
+        services.AddScoped<ChampionshipService>();
+        services.AddScoped<CarTelemetryService>();
+        services.AddScoped<FastestLapService>();
+        services.AddScoped<FinalClassificationService>();
+        services.AddScoped<GameService>();
+        services.AddScoped<ParticipantService>();
+        services.AddScoped<SessionService>();
+        services.AddScoped<TrackService>();
+    }
+
+    /// <summary>
+    /// Set observability capabilities
+    /// </summary>
+    /// <param name="serviceProvider">A <see cref="IServiceProvider"/> containing the configured services</param>
+    /// <param name="builder">Builder object</param>
+    private static void SetObservability(IServiceProvider serviceProvider, WebApplicationBuilder builder)
+    {
+        var isDevelopment = builder.Environment.IsDevelopment();
+        var instanceName = isDevelopment ? "Development" : "Production";
+
+        var otl = builder.Services.AddOpenTelemetry()
+                                  .ConfigureResource(c => c.AddService(ServiceInformation.ServiceName,
+                                                                       serviceVersion: ServiceInformation.ServiceVersion,
+                                                                       serviceInstanceId: instanceName));
+
+        var observabilityConfiguration = serviceProvider?.GetRequiredService<Observability.ObservabilityConfiguration>();
+
+        if (observabilityConfiguration != null)
+        {
+            var resourceBuilder = ResourceBuilder.CreateDefault().AddService(ServiceInformation.ServiceName, serviceVersion: ServiceInformation.ServiceVersion, serviceInstanceId: instanceName);
+
+            ActivateTracing(observabilityConfiguration, otl, resourceBuilder);
+            ActivateLogging(observabilityConfiguration, builder, resourceBuilder);
+            ActivateMetrics(observabilityConfiguration, otl, resourceBuilder);
+        }
+    }
+
+    #endregion // Static methods
+
+    #region Private methods
+
+    /// <summary>
     /// Observes a fire-and-forget startup task so that a faulting task is logged instead of staying unobserved
     /// </summary>
     /// <param name="task">The fire-and-forget task to observe</param>
-    /// <param name="errorMessage">The message logged when the task faults</param>
+    /// <param name="logFault">The logger message invoked with the exception when the task faults</param>
     /// <param name="onFault">An optional action invoked when the task faults</param>
-    private void ObserveStartupTask(Task task, string errorMessage, Action? onFault = null)
+    private void ObserveStartupTask(Task task, Action<ILogger, Exception?> logFault, Action? onFault = null)
     {
         task.ContinueWith(completedTask =>
                           {
                               var exception = completedTask.Exception?.GetBaseException();
 
-                              _logger?.LogError(exception, errorMessage);
+                              if (_logger is not null)
+                              {
+                                  logFault(_logger, exception);
+                              }
 
                               onFault?.Invoke();
                           },
@@ -263,15 +282,7 @@ public class WebHosting : IWebHosting
             builder.Services.AddSingleton<TimerManager>();
             builder.Services.AddHostedService<LivePositionsBroadcaster>();
 
-            // Business logic used by the controllers, so the controllers stay limited to the transport concerns
-            builder.Services.AddScoped<ChampionshipService>();
-            builder.Services.AddScoped<CarTelemetryService>();
-            builder.Services.AddScoped<FastestLapService>();
-            builder.Services.AddScoped<FinalClassificationService>();
-            builder.Services.AddScoped<GameService>();
-            builder.Services.AddScoped<ParticipantService>();
-            builder.Services.AddScoped<SessionService>();
-            builder.Services.AddScoped<TrackService>();
+            AddBusinessServices(builder.Services);
 
             SetObservability(serviceProvider, builder);
 
@@ -337,11 +348,11 @@ public class WebHosting : IWebHosting
 
             _cts = new CancellationTokenSource();
 
-            ObserveStartupTask(_webApplication.StartAsync(_cts.Token), "Error starting the web application host!", () => IsRunning = false);
+            ObserveStartupTask(_webApplication.StartAsync(_cts.Token), WebHostingLog.WebApplicationStartFailed, () => IsRunning = false);
 
             IsRunning = true;
 
-            ObserveStartupTask(StartupCache(_cts.Token), "Error initializing the fastest lap per session cache!");
+            ObserveStartupTask(StartupCache(_cts.Token), WebHostingLog.FastestLapCacheInitializationFailed);
         }
     }
 

@@ -16,13 +16,13 @@ namespace F1Server.Observability;
 /// <summary>
 /// Represents the configuration settings for writing metrics, traces and logs
 /// </summary>
-public sealed class ObservabilityConfiguration : IDisposable
+public sealed partial class ObservabilityConfiguration : IDisposable
 {
     #region Fields
 
     private TracerProvider? _traceProvider;
     private MeterProvider? _meterProvider;
-    private string _instanceName;
+    private string? _instanceName;
 
     #endregion // Fields
 
@@ -51,7 +51,7 @@ public sealed class ObservabilityConfiguration : IDisposable
     /// <summary>
     /// Gets the application metrics used to monitor and analyze the performance and behavior of the application
     /// </summary>
-    public IAppMetrics AppMetrics { get; private set; }
+    public IAppMetrics? AppMetrics { get; private set; }
 
     #endregion // Properties
 
@@ -190,7 +190,7 @@ public sealed class ObservabilityConfiguration : IDisposable
 
             applicationData.Logger = applicationData.LoggerFactory.CreateLogger<ITelemetryClient>();
 
-            applicationData.Logger.LogInformation("OpenTelemetry logging configured successfully.");
+            applicationData.Logger.OpenTelemetryLoggingConfigured();
 
             isConfigured = true;
         }
