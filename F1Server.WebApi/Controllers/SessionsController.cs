@@ -1,11 +1,12 @@
 using System.Diagnostics;
 
 using F1Server.Core.Observability;
+using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Service.Sessions;
 
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Hybrid;
 
 namespace F1Server.WebApi.Controllers;
 
@@ -18,7 +19,9 @@ public class SessionsController : ControllerBase
 {
     #region Constants
 
+#pragma warning disable S1144 // Skeleton: removed with the implementation
     private const string CacheKeySessions = "Sessions";
+#pragma warning restore S1144 // Skeleton: removed with the implementation
 
     private const int MaxPageSize = 100;
 
@@ -27,8 +30,13 @@ public class SessionsController : ControllerBase
     #region Fields
 
     private readonly ILogger<SessionsController> _logger;
-    private readonly IMemoryCache _cache;
+#pragma warning disable S4487 // Skeleton: removed with the implementation
+    private readonly HybridCache _cache;
+#pragma warning restore S4487 // Skeleton: removed with the implementation
     private readonly SessionService _sessionService;
+#pragma warning disable S4487 // Skeleton: removed with the implementation
+    private readonly F1ServerApplicationData _appData;
+#pragma warning restore S4487 // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -40,11 +48,13 @@ public class SessionsController : ControllerBase
     /// <param name="logger">Logging interface</param>
     /// <param name="cache">Cache</param>
     /// <param name="sessionService">Session business logic</param>
-    public SessionsController(ILogger<SessionsController> logger, IMemoryCache cache, SessionService sessionService)
+    /// <param name="appData">Application data holding the change counter of the session list</param>
+    public SessionsController(ILogger<SessionsController> logger, HybridCache cache, SessionService sessionService, F1ServerApplicationData appData)
     {
         _logger = logger;
         _cache = cache;
         _sessionService = sessionService;
+        _appData = appData;
     }
 
     #endregion // Constructors
@@ -65,12 +75,10 @@ public class SessionsController : ControllerBase
             return BadRequest($"Invalid paging parameters. pageIndex must be >= 0 and pageSize must be between 1 and {MaxPageSize}.");
         }
 
-        if (_cache.TryGetValue(CacheKeySessions, out List<SessionViewData>? sessions) == false)
+        List<SessionViewData>? sessions = [];
+
+        using (var currentActivity = AppActivity.ApiSource.StartActivity(nameof(GetSessions)))
         {
-            sessions = [];
-
-            using var currentActivity = AppActivity.ApiSource.StartActivity(nameof(GetSessions));
-
             _logger?.LoadingSessions();
 
             try
@@ -86,8 +94,6 @@ public class SessionsController : ControllerBase
                 currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                 currentActivity?.AddException(ex);
             }
-
-            _cache.Set(CacheKeySessions, sessions, TimeSpan.FromMinutes(5));
         }
 
         var totalCount = sessions?.Count ?? 0;

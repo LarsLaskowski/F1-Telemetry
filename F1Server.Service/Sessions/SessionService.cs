@@ -1,4 +1,5 @@
-using F1Server.Core.Enumerations;
+﻿using F1Server.Core.Enumerations;
+using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
@@ -16,6 +17,30 @@ namespace F1Server.Service.Sessions;
 /// </summary>
 public class SessionService
 {
+    #region Fields
+
+    /// <summary>
+    /// Application data whose session list version a removal of a session increments
+    /// </summary>
+#pragma warning disable S4487 // Skeleton: removed with the implementation
+    private readonly F1ServerApplicationData _appData;
+#pragma warning restore S4487 // Skeleton: removed with the implementation
+
+    #endregion // Fields
+
+    #region Constructors
+
+    /// <summary>
+    /// Constructor
+    /// </summary>
+    /// <param name="appData">Application data holding the change counter of the session list</param>
+    public SessionService(F1ServerApplicationData appData)
+    {
+        _appData = appData;
+    }
+
+    #endregion // Constructors
+
     #region Methods
 
     /// <summary>
@@ -23,7 +48,7 @@ public class SessionService
     /// weekend are reported as sprint race
     /// </summary>
     /// <returns>Finished sessions ordered by the newest session</returns>
-    public async Task<List<SessionViewData>> GetSessionsAsync()
+    public virtual async Task<List<SessionViewData>> GetSessionsAsync()
     {
         List<SessionViewData> sessions = [];
 

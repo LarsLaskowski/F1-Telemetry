@@ -1,4 +1,5 @@
 using F1Server.Core.Enumerations;
+using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
@@ -7,7 +8,9 @@ using F1Server.WebApi.Controllers;
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace F1Server.Tests.WebApi.Controllers;
@@ -57,9 +60,14 @@ public class SessionsControllerTests
     /// <returns>Controller</returns>
     private static SessionsController CreateController(out MemoryCache cache)
     {
-        cache = new MemoryCache(new MemoryCacheOptions());
+        var appData = new F1ServerApplicationData();
+        var provider = new ServiceCollection().AddHybridCache()
+                                              .Services
+                                              .BuildServiceProvider();
 
-        return new SessionsController(NullLogger<SessionsController>.Instance, cache, new SessionService());
+        cache = (MemoryCache)provider.GetRequiredService<IMemoryCache>();
+
+        return new SessionsController(NullLogger<SessionsController>.Instance, provider.GetRequiredService<HybridCache>(), new SessionService(appData), appData);
     }
 
     /// <summary>
