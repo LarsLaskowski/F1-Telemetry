@@ -110,7 +110,7 @@ internal class PacketProcessor : IDisposable
     /// <summary>
     /// Runtime game information
     /// </summary>
-    public LiveGameData CurrentGameInfo { get; private set; }
+    public LiveGameData CurrentGameInfo { get; private set; } = null!;
 
     /// <summary>
     /// Number of queued packets
