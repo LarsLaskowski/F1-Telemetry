@@ -17,8 +17,8 @@ issue asks for a visible report and either a retry or the end of the service, an
 switch and the database name.
 
 The service Docker image sets `F1SERVER_WEB=true` by default, and the README's Compose example runs the service with
-`restart: unless-stopped`. The database clients retry transient connection errors only during the migration, once
-the server has answered; MariaDB / MySQL reads the server version before that, without retry.
+`restart: unless-stopped`. The database clients retry transient connection errors during the migration, PostgreSQL
+also while its server is not reachable yet; MariaDB / MySQL reads the server version before that, without retry.
 
 ## Options considered
 

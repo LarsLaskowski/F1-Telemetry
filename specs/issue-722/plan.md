@@ -220,7 +220,8 @@ exclusion.
   an invalid type, an unreadable MariaDB / MySQL version, an unreachable server, a failed migration or reference data
   load prints the AC5 lines and ends the service with exit code 1, after the configured OpenTelemetry output is
   flushed; the service does not retry itself, a container restart policy starts it again. Transient connection errors
-  are retried by the database client only during the migration, once the server has answered; MariaDB / MySQL reads
+  are retried by the database client during the migration, for PostgreSQL also while its server is not reachable
+  yet (six retries, about a minute); MariaDB / MySQL reads
   the server version first, without retry, so a MariaDB / MySQL server that is not reachable yet ends the service at
   once. *Limits and errors*: the bullet "When the startup migration fails … unhealthy" is
   replaced by the ending; the invalid-type bullets end the service. *Related decisions*: link 0001.
@@ -289,7 +290,8 @@ Follow-up issues for the orchestrator to create:
    `F1ServerApplicationData.LoggerFactory` (AC10, *Approach* step 4). AC6 names the call, and its manual run sets an
    OTLP logging URL and checks that the failure record reaches the console logger before the exit (facts 18, 19).
 2. **minor — the retry sentence is wrong for MariaDB / MySQL.** Accepted. Fact 13, the storage.md text under *Areas*
-   and record 0001 now say that the client retries only during the migration, after the server has answered, and that
+   and record 0001 now say that the client retries during the migration (PostgreSQL also while its server is not reachable
+   yet, measured in review round 1), and that
    MariaDB / MySQL ends the service at once when its server is unreachable at start. The README gets a sentence after
    the Compose example that a fresh stack may restart the service once (*Documentation updates*); a `healthcheck`
    with `condition: service_healthy` was not chosen because no run has shown the database image's check command in
