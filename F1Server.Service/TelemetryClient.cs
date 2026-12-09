@@ -117,7 +117,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
             if (_webHosting is null)
             {
-                Logger?.LogWarning("Web hosting was requested, but no implementation of {Interface} is registered!", nameof(IWebHosting));
+                Logger?.WebHostingNotRegistered(nameof(IWebHosting));
             }
         }
 
@@ -131,22 +131,22 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     /// <summary>
     /// Event raised when a received packet indicates a changed game version or a changed session identifier
     /// </summary>
-    public event EventHandler<PacketReceivedEventArgs> PacketReceived;
+    public event EventHandler<PacketReceivedEventArgs>? PacketReceived;
 
     /// <summary>
     /// Event, if connection changed
     /// </summary>
-    public event EventHandler<bool> ConnectionStatusChanged;
+    public event EventHandler<bool>? ConnectionStatusChanged;
 
     /// <summary>
     /// Event, if something went wrong while processing packet
     /// </summary>
-    public event EventHandler<string?> ProcessingError;
+    public event EventHandler<string?>? ProcessingError;
 
     /// <summary>
     /// Event for current statistics
     /// </summary>
-    public event EventHandler<TelemetryStatistics> StatisticsOutput;
+    public event EventHandler<TelemetryStatistics>? StatisticsOutput;
 
     #endregion // Events
 
@@ -155,7 +155,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     /// <summary>
     /// Gets the logger instance used for logging messages and events
     /// </summary>
-    public ILogger Logger { get; }
+    public ILogger? Logger { get; }
 
     /// <summary>
     /// Flag activating packet logging
@@ -180,7 +180,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     /// <summary>
     /// Last error
     /// </summary>
-    public string LastError { get; private set; }
+    public string? LastError { get; private set; }
 
     #endregion // Properties
 
@@ -248,7 +248,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
             currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
 
-            Logger?.LogError(ex, "Error starting receiving packets!");
+            Logger?.ErrorStartingReceiving(ex);
 
             retValue = false;
         }
@@ -306,7 +306,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
         if (Logger?.IsEnabled(LogLevel.Trace) == true)
         {
-            Logger.LogTrace("Received TCP packet with length: {Length}", packetLength);
+            Logger.ReceivedTcpPacket(packetLength);
         }
 
         EnqueueLoggingPacket(ref packetData);
@@ -343,7 +343,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
                 currentActity?.AddException(ex);
 
-                Logger?.LogError(ex, "Error initializing database connection!");
+                Logger?.ErrorInitializingDatabase(ex);
             }
 
             if (string.IsNullOrEmpty(LastError))
@@ -361,7 +361,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
                     currentActity?.AddException(ex);
 
-                    Logger?.LogError(ex, "Error loading cache data from database!");
+                    Logger?.ErrorLoadingCacheData(ex);
                 }
             }
         }
@@ -481,6 +481,81 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
         }
     }
 
+    /// <summary>
+    /// Check logging directory and create it if neccessary
+    /// </summary>
+    /// <param name="pathToLog">Logging path</param>
+    private static void CheckAndCreateLoggingPath(string pathToLog)
+    {
+        if (Directory.Exists(pathToLog) == false)
+        {
+            Directory.CreateDirectory(pathToLog);
+        }
+    }
+
+    /// <summary>
+    /// Replace file path tokens
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    /// <param name="sessionId">Session id</param>
+    /// <param name="pathToLog">Logging path</param>
+    /// <returns>Replaced path</returns>
+    private static string ReplaceFilePathTokens(ushort gameVersion, ulong sessionId, string pathToLog)
+    {
+        if (string.IsNullOrEmpty(pathToLog) == false)
+        {
+            // #version is replaced with game version (2020, 2021, ...)
+            pathToLog = pathToLog.Replace("#version", $"{gameVersion}", StringComparison.OrdinalIgnoreCase);
+
+            // #session is replaced with current session id
+            pathToLog = pathToLog.Replace("#session", $"{sessionId}", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return pathToLog;
+    }
+
+    /// <summary>
+    /// Replace token in file path
+    /// </summary>
+    /// <param name="packetHeader">Packet header</param>
+    /// <param name="pathToLog">Logging path</param>
+    /// <returns>Replaced logging path</returns>
+    private static string ReplaceFilePathTokens(PacketHeader? packetHeader, string pathToLog)
+    {
+        if (packetHeader != null && string.IsNullOrEmpty(pathToLog) == false)
+        {
+            pathToLog = ReplaceFilePathTokens(packetHeader.GameVersion, packetHeader.UniqueSessionId, pathToLog);
+
+            if (pathToLog.Contains("#packettype", StringComparison.OrdinalIgnoreCase))
+            {
+                var packetSubDir = packetHeader.PacketType switch
+                                   {
+                                       PacketTypes.LapData => "lapdata",
+                                       PacketTypes.Motion => "motion",
+                                       PacketTypes.Session => "session",
+                                       PacketTypes.CarSetups => "car-setups",
+                                       PacketTypes.CarDamage => "car-damage",
+                                       PacketTypes.CarStatus => "car-status",
+                                       PacketTypes.CarTelemetry => "car-telemetry",
+                                       PacketTypes.Event => "event",
+                                       PacketTypes.FinalClassification => "finalclassification",
+                                       PacketTypes.LobbyInfo => "lobby",
+                                       PacketTypes.Participants => "participants",
+                                       PacketTypes.SessionHistory => "session-history",
+                                       PacketTypes.TyreSets => "tyresets",
+                                       PacketTypes.MotionEx => "motionex",
+                                       PacketTypes.TimeTrial => "timetrial",
+                                       PacketTypes.LapPositions => "lappositions",
+                                       _ => "not-specified"
+                                   };
+
+                pathToLog = pathToLog.Replace("#packettype", packetSubDir, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        return pathToLog;
+    }
+
     #endregion // Static methods
 
     #region Private methods
@@ -501,7 +576,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
         if (udpClient == null || _ipEndpoint == null)
         {
-            Logger?.LogError("Error receiving UDP packet: UDP client or endpoint is not initialized!");
+            Logger?.UdpClientNotInitialized();
 
             return;
         }
@@ -523,7 +598,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
         {
             StartStatisticsTimer();
 
-            byte[] recvData = udpClient.EndReceive(result, ref _ipEndpoint);
+            var recvData = udpClient.EndReceive(result, ref _ipEndpoint);
 
             Interlocked.Increment(ref _queuedPackets);
 
@@ -533,7 +608,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
             if (Logger?.IsEnabled(LogLevel.Trace) == true)
             {
-                Logger.LogTrace("Received packet with length: {Length}", recvData.Length);
+                Logger.ReceivedUdpPacket(recvData.Length);
             }
 
             EnqueueLoggingPacket(ref packetData);
@@ -552,7 +627,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error receiving UDP packet!");
+            Logger?.ErrorReceivingUdpPacket(ex);
         }
 
         ContinueReceiving(udpClient);
@@ -589,7 +664,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
         }
         catch (ObjectDisposedException ex)
         {
-            Logger?.LogDebug(ex, "UDP client was disposed, stopped receiving packets");
+            Logger?.UdpClientDisposed(ex);
         }
     }
 
@@ -682,7 +757,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
             if (Logger?.IsEnabled(LogLevel.Trace) == true)
             {
-                Logger.LogTrace("Processing packet with id: {PacketId}, type: {PacketType}, session id: {SessionId}", packetData.PacketNumber, packetData.PacketHeader?.PacketType, packetData.PacketHeader?.UniqueSessionId);
+                Logger.ProcessingPacket(packetData.PacketNumber, packetData.PacketHeader?.PacketType, packetData.PacketHeader?.UniqueSessionId);
             }
 
             ProcessSinglePacket(packetData, runWatch, ref lastSessionId);
@@ -717,7 +792,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
             packetData.PacketHeader.UniqueSessionId = lastSessionId;
 
-            Logger?.LogWarning("Packet (type: {PacketType}) without session id, using last session id: {SessionId}", packetData.PacketHeader?.PacketType, lastSessionId);
+            Logger?.PacketWithoutSessionId(packetData.PacketHeader?.PacketType, lastSessionId);
         }
 
         lastSessionId = packetData.PacketHeader?.UniqueSessionId ?? 0;
@@ -772,7 +847,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
             currentActivity?.SetStatus(ActivityStatusCode.Error, "Packet processed with error");
             currentActivity?.AddTag("f1.packet_process_error", _packetProcessor.LastError);
 
-            Logger?.LogError("Error processing packet: {Error}", _packetProcessor.LastError);
+            Logger?.PacketProcessingFailed(_packetProcessor.LastError);
         }
     }
 
@@ -826,7 +901,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                             writeActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                             writeActivity?.AddException(ex);
 
-                            Logger?.LogError(ex, "Error writing packet data to file!");
+                            Logger?.ErrorWritingPacketToFile(ex);
                         }
                     }
                 }
@@ -857,81 +932,6 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                 writer.WriteLine($"Timestamp: {packetData.Timestamp:yyyy-MM-dd HH:mm:ss.fff} UTC # Number: {packetData.PacketNumber:D10} | Type: {packetData.PacketHeader?.PacketType,-20}| Length: {packetData.PacketLength}");
             }
         }
-    }
-
-    /// <summary>
-    /// Check logging directory and create it if neccessary
-    /// </summary>
-    /// <param name="pathToLog">Logging path</param>
-    private void CheckAndCreateLoggingPath(string pathToLog)
-    {
-        if (Directory.Exists(pathToLog) == false)
-        {
-            Directory.CreateDirectory(pathToLog);
-        }
-    }
-
-    /// <summary>
-    /// Replace token in file path
-    /// </summary>
-    /// <param name="packetHeader">Packet header</param>
-    /// <param name="pathToLog">Logging path</param>
-    /// <returns>Replaced logging path</returns>
-    private string ReplaceFilePathTokens(PacketHeader? packetHeader, string pathToLog)
-    {
-        if (packetHeader != null && string.IsNullOrEmpty(pathToLog) == false)
-        {
-            pathToLog = ReplaceFilePathTokens(packetHeader.GameVersion, packetHeader.UniqueSessionId, pathToLog);
-
-            if (pathToLog.Contains("#packettype", StringComparison.OrdinalIgnoreCase))
-            {
-                var packetSubDir = packetHeader.PacketType switch
-                                   {
-                                       PacketTypes.LapData => "lapdata",
-                                       PacketTypes.Motion => "motion",
-                                       PacketTypes.Session => "session",
-                                       PacketTypes.CarSetups => "car-setups",
-                                       PacketTypes.CarDamage => "car-damage",
-                                       PacketTypes.CarStatus => "car-status",
-                                       PacketTypes.CarTelemetry => "car-telemetry",
-                                       PacketTypes.Event => "event",
-                                       PacketTypes.FinalClassification => "finalclassification",
-                                       PacketTypes.LobbyInfo => "lobby",
-                                       PacketTypes.Participants => "participants",
-                                       PacketTypes.SessionHistory => "session-history",
-                                       PacketTypes.TyreSets => "tyresets",
-                                       PacketTypes.MotionEx => "motionex",
-                                       PacketTypes.TimeTrial => "timetrial",
-                                       PacketTypes.LapPositions => "lappositions",
-                                       _ => "not-specified"
-                                   };
-
-                pathToLog = pathToLog.Replace("#packettype", packetSubDir, StringComparison.OrdinalIgnoreCase);
-            }
-        }
-
-        return pathToLog;
-    }
-
-    /// <summary>
-    /// Replace file path tokens
-    /// </summary>
-    /// <param name="gameVersion">Game version</param>
-    /// <param name="sessionId">Session id</param>
-    /// <param name="pathToLog">Logging path</param>
-    /// <returns>Replaced path</returns>
-    private string ReplaceFilePathTokens(ushort gameVersion, ulong sessionId, string pathToLog)
-    {
-        if (string.IsNullOrEmpty(pathToLog) == false)
-        {
-            // #version is replaced with game version (2020, 2021, ...)
-            pathToLog = pathToLog.Replace("#version", $"{gameVersion}", StringComparison.OrdinalIgnoreCase);
-
-            // #session is replaced with current session id
-            pathToLog = pathToLog.Replace("#session", $"{sessionId}", StringComparison.OrdinalIgnoreCase);
-        }
-
-        return pathToLog;
     }
 
     /// <summary>
@@ -1006,7 +1006,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                     currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                     currentActivity?.AddException(ex);
 
-                    Logger?.LogError(ex, "Error processing packet queue!");
+                    Logger?.ErrorProcessingPacketQueue(ex);
                 }
             }
         }
@@ -1028,7 +1028,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
 
         while (cancellationToken.IsCancellationRequested == false && _tcpServer != null)
         {
-            TcpClient tcpClient = await _tcpServer.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
+            var tcpClient = await _tcpServer.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
 
             if (tcpClient != null)
             {
@@ -1053,7 +1053,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                 catch (Exception ex) when (ex is IOException || ex is SocketException)
                 {
                     // An unclean client disconnect (including EndOfStreamException) must not stop the accept loop
-                    Logger?.LogWarning(ex, "Replay connection closed unexpectedly!");
+                    Logger?.ReplayConnectionClosed(ex);
                 }
                 finally
                 {
@@ -1087,7 +1087,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                 }
                 catch (Exception ex)
                 {
-                    Logger?.LogError(ex, "Error processing logging packet queue!");
+                    Logger?.ErrorProcessingLoggingQueue(ex);
                 }
             }
         }

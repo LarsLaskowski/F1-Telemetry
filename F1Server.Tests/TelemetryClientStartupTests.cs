@@ -64,7 +64,7 @@ public class TelemetryClientStartupTests
     /// <param name="initializeDatabase">Database initialization passed to the start-up</param>
     /// <param name="lastError">Last error of the client after the start-up</param>
     /// <returns>Result of the start-up</returns>
-    private static bool RunStartup(bool useDatabase, Action initializeDatabase, out string lastError)
+    private static bool RunStartup(bool useDatabase, Action initializeDatabase, out string? lastError)
     {
         using (var serviceProvider = CreateServiceProvider())
         {
