@@ -2,9 +2,9 @@
 
 Source: Issue #722
 Tier: security — the fix changes when the HTTP listener starts (network exposure: a host without a database name no
-longer switches the anonymous API on) and adds a new console output of database errors with a credential mask.
+longer switches the anonymous API on) and adds a new console output of database errors next to the credentials.
 Security areas touched: Database credentials (`F1SERVER_DB_*` in `F1Server/Program.cs` and
-`F1Server.Db/Entity/F1ServerDbContext.cs`: new console output of the start-up error, password masked); Anonymous Web
+`F1Server.Db/Entity/F1ServerDbContext.cs`: new console output of the start-up error); Anonymous Web
 API and `/live` hub (the condition that starts the HTTP API in `F1Server/Program.cs`).
 
 ## Problem / root cause
@@ -40,9 +40,11 @@ API and `/live` hub (the condition that starts the HTTP API in `F1Server/Program
 | 10 | `F1SERVER_WEB` is honoured only with `F1SERVER_DB_HOST` set; a missing name still activates it | `Program.cs:103-148` | confirmed |
 | 11 | A missing `F1SERVER_DB_NAME` falls back to `f1telemetry` | `F1ServerDbContext.cs:196-199`; kept for design-time tools (`dotnet ef`), unreachable from the service once `Program` validates | confirmed |
 | 12 | No foreground thread keeps the process alive after `Main` returns | no `new Thread` in the server projects; timers and `Task.Run` use pool threads | confirmed |
-| 13 | Npgsql and EF retry transient connection errors during `Migrate` | `EnableRetryOnFailure()` at `:346`, `:399`, `:469` | confirmed |
+| 13 | EF retries transient connection errors during `Migrate` for all three providers; the MariaDB / MySQL version probe before it is not retried | `EnableRetryOnFailure()` at `:346`, `:399`, `:469`; probe `:315-330` | confirmed |
 | 14 | A refused connection to `127.0.0.1:1` (MySqlConnector) and `127.0.0.2:5432` (Npgsql) fails within a second on Linux CI | to verify: the Tester reports the run time of the AC1/AC3 tests in step 5 | unverified |
-| 15 | Provider exception texts of a failed login or connection never contain the password | to verify: Security reads the connection and login error paths of MySqlConnector, Npgsql and SqlClient in step 3; the mask of AC5 does not rest on it | unverified |
+| 15 | Provider exception texts of a failed login or connection never contain the password | Security's probe in step 3 (MySqlConnector 3.0.0, Npgsql 11.0.0, SqlClient 7.1.1: refused, unknown host, login failure; `ex.ToString()` checked) — all `False`; SqlClient login failure by reading its strings only | confirmed |
+| 18 | Disposing `ObservabilityConfiguration` flushes traces and metrics; disposing the `LoggerFactory` of `F1ServerApplicationData` disposes its OpenTelemetry and console logger providers, which export or write the queued records | to verify: the AC6 manual run shows the `Error initializing database connection!` record of the console logger before the exit (Reviewer, step 8); the trace and meter side is read in `ObservabilityConfiguration.cs:209-220` (`ForceFlush`, `Shutdown`) | unverified |
+| 19 | `LoggerFactory.CreateLogger` throws `ObjectDisposedException` after `Dispose` | to verify: the Tester's AC10 test fails on the skeleton and passes on the implementation (step 5/6) | unverified |
 | 16 | `restart: unless-stopped` restarts a container after exit code 1 | Docker documents it restarts on any exit unless stopped by the user; `README.md:47` uses it | confirmed |
 | 17 | `F1Server.Db` exposes no internals to the tests yet | no `InternalsVisibleTo` in `F1Server.Db` | confirmed |
 
@@ -64,12 +66,12 @@ so a `restart: on-failure` policy does not restart it.
 - AC4: `TelemetryClient.Startup(Action initializeDatabase)` returns `false`, sets `LastError` to the exception text and
   loads no reference data when `initializeDatabase` throws; it returns `true` when it succeeds; without a database it
   returns `true` and never calls `initializeDatabase`. `Startup()` delegates to it.
-- AC5: `Program.WriteDatabaseStartupFailure(lastError, maskedValue)` writes to standard error exactly the line
-  `Database start-up failed, the service stops:` followed by one `WriteLine` of `lastError` in which every occurrence
-  of a non-blank `maskedValue` is replaced by `***` (ordinal); a blank `maskedValue` leaves the text unchanged.
+- AC5: `Program.WriteDatabaseStartupFailure(lastError)` writes to standard error exactly the line
+  `Database start-up failed, the service stops:` followed by one `WriteLine` of `lastError` unchanged (no mask:
+  *Security review*).
 - AC6: `Main` returns `1` without opening the telemetry ports when `Startup()` returns `false`, after calling
-  `WriteDatabaseStartupFailure(telemetryClient.LastError, <value of F1SERVER_DB_PASSWORD>)`; otherwise it returns `0`
-  as today.
+  `WriteDatabaseStartupFailure(telemetryClient.LastError)` and then `ShutdownObservability(serviceProvider)` (AC10);
+  otherwise it returns `0` as today.
 - AC7: `Program.CheckDatabaseConfiguration()` returns `Configured` when `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME` are
   both non-blank (report lines as today, without the `Database name not exists!` branch), `NotConfigured` when both
   are blank or unset (writes `   Database information not exists!`), and `Incomplete` when exactly one is set, writing
@@ -80,6 +82,10 @@ so a `restart: on-failure` policy does not restart it.
   `F1SERVER_WEB` is `true` (any case) and `hasDatabase`; returns `false` and writes
   `   No web interface: F1SERVER_WEB needs F1SERVER_DB_HOST and F1SERVER_DB_NAME` when `F1SERVER_WEB` is `true` without
   database; returns `false` and writes `   No web interface` otherwise.
+- AC10: `Program.ShutdownObservability(serviceProvider)` disposes the `ObservabilityConfiguration` of the provider
+  (flushing traces and metrics) and the `LoggerFactory` of its `F1ServerApplicationData` when one is set, so the
+  start-up failure's log record, span and error count are exported before the process ends; with no `LoggerFactory`
+  set it disposes only the configuration and does not throw.
 - AC9: `docs/areas/storage.md`, `web-api.md`, `deployment.md`, `README.md` and `docs/ARCHITECTURE.md` state the new
   behavior as *Documentation updates* lists it.
 
@@ -91,14 +97,15 @@ so a `restart: on-failure` policy does not restart it.
 | AC2 | `F1ServerDbContextSplitServerAddressReturnsHostAndPort` (`[DataRow]`: `db`, `db:6543`, `db:abc`, `db:`, ` `, each for `3306` and `5432`) | `F1Server.Tests/Repositories/F1ServerDbContextTests.cs` |
 | AC3 | `F1ServerDbContextBuildOptionsMariaDbUnreachableThrowsDbException` (type `1`, host `127.0.0.1:1`) | `F1Server.Tests/Repositories/F1ServerDbContextTests.cs` |
 | AC4 | `TelemetryClientStartupFailingInitializationReturnsFalse`, `TelemetryClientStartupSucceedingInitializationReturnsTrue`, `TelemetryClientStartupWithoutDatabaseSkipsInitialization` | `F1Server.Tests/TelemetryClientStartupTests.cs` |
-| AC5 | `ProgramWriteDatabaseStartupFailureMasksConfiguredValue`, `ProgramWriteDatabaseStartupFailureWithoutValueKeepsText` | `F1Server.Tests/ServerProgramDatabaseConfigurationTests.cs` |
-| AC6 | manual: the Reviewer runs the Release build of the stamped head (`dotnet F1Server/bin/Release/net11.0/F1Server.dll`, `DOTNET_RUNNING_IN_CONTAINER` unset) twice — `F1SERVER_DATABASE_TYPE=7`, `F1SERVER_DB_HOST=db`, `F1SERVER_DB_NAME=x`; and type `1`, host `127.0.0.1:1`, name `x`, password `s3cret` — and reports exit code `1`, the first standard-error line of AC5 and that `s3cret` is absent from the output | — |
+| AC5 | `ProgramWriteDatabaseStartupFailureWritesHeaderAndError` | `F1Server.Tests/ServerProgramDatabaseConfigurationTests.cs` |
+| AC6 | manual: the Reviewer runs the Release build of the stamped head (`dotnet F1Server/bin/Release/net11.0/F1Server.dll`, `DOTNET_RUNNING_IN_CONTAINER` unset) twice — `F1SERVER_DATABASE_TYPE=7`, `F1SERVER_DB_HOST=db`, `F1SERVER_DB_NAME=x`; and type `1`, host `127.0.0.1:1`, name `x`, password `s3cret`, both runs with `F1SERVER_OTLP_TARGET=1` and `F1SERVER_OTLP_LOGGING_URL=http://127.0.0.1:4317` (no collector: the console logger the logging setup adds shows the record) — and reports exit code `1`, the first standard-error line of AC5, the `Error initializing database connection!` record on the console before the process ends, the time to exit, and that `s3cret` is absent from the output | — |
 | AC7 | `ProgramCheckDatabaseConfigurationHostAndNameReturnsConfigured`, `ProgramCheckDatabaseConfigurationNothingSetReturnsNotConfigured`, `ProgramCheckDatabaseConfigurationOnlyOneSetReturnsIncomplete` (`[DataRow]` for each missing variable), `ProgramMainIncompleteDatabaseConfigurationReturnsOne` | `F1Server.Tests/ServerProgramDatabaseConfigurationTests.cs` |
 | AC8 | `ProgramCheckWebConfigurationWithDatabaseActivatesWeb`, `ProgramCheckWebConfigurationWithoutDatabaseWritesReason`, `ProgramCheckWebConfigurationNotEnabledReturnsFalse` (`[DataRow]`: unset, `false`, `yes`) | `F1Server.Tests/ServerProgramDatabaseConfigurationTests.cs` |
+| AC10 | `ProgramShutdownObservabilityDisposesLoggerFactory` (real `LoggerFactory.Create(_ => { })` in `F1ServerApplicationData`: `CreateLogger` then throws `ObjectDisposedException`), `ProgramShutdownObservabilityWithoutLoggerFactoryDoesNotThrow` | `F1Server.Tests/ServerProgramDatabaseConfigurationTests.cs` |
 | AC9 | check: the Reviewer reads the five documents against the code in step 8 | — |
 
 Every test that sets an environment variable (`F1SERVER_DATABASE_TYPE`, `F1SERVER_DB_HOST`, `F1SERVER_DB_NAME`,
-`F1SERVER_WEB`, `F1SERVER_DB_PASSWORD`) restores the value it found in a `finally`; `F1SERVER_DATABASE_TYPE` goes back
+`F1SERVER_WEB`) restores the value it found in a `finally`; `F1SERVER_DATABASE_TYPE` goes back
 to `99`. Console output is captured with `Console.SetOut`/`Console.SetError` and restored in `finally`, as
 `ServerProgramTests.InvokeWriteStatistics` does. AC3's and AC1's tests leave the already built context pool
 untouched: `BuildOptions` builds options only.
@@ -129,12 +136,16 @@ ends after a failure, so no cached exception outlives it (decision record 0001).
 2. `var activateWeb = CheckWebConfiguration(databaseState == DatabaseConfigurationState.Configured);`
 3. service provider, observability, telemetry and the client as today (`hasDatabase` is
    `databaseState == Configured`);
-4. `if (telemetryClient.Startup() == false)` → `WriteDatabaseStartupFailure(telemetryClient.LastError,
-   Environment.GetEnvironmentVariable("F1SERVER_DB_PASSWORD"))`, `return 1` (no key wait, no ports opened);
+4. `if (telemetryClient.Startup() == false)` → `WriteDatabaseStartupFailure(telemetryClient.LastError)`, then
+   `ShutdownObservability(serviceProvider)`, `return 1` (no key wait, no ports opened);
 5. `StartProgram` and the rest as today, `return 0`.
 
-The local variable that holds the password is never named `password`/`passwd` (`.squad/stack.md`, *Logger
-arguments*); pass the call result directly. Console layout, all other report lines unchanged:
+`ShutdownObservability` resolves `ObservabilityConfiguration` and calls `Dispose()` (its `ForceFlush`/`Shutdown` of
+the trace and meter providers, `ObservabilityConfiguration.cs:209-220`), then `F1ServerApplicationData.LoggerFactory?
+.Dispose()`; the `TelemetryClient-Startup` activity has ended with `Startup`'s `using` before. Both singletons are
+registered as instances (`Program.cs:165-166`), so disposing the `ServiceProvider` would not dispose them. The flush
+runs on this failure path only; the normal exit is unchanged. An unreachable OTLP endpoint can delay the exit by the
+exporter's timeout, which the AC6 run reports. Console layout, all other report lines unchanged:
 
 - `Configured`: `Database information found:`, `   Database host: …`, `   Database name: …`, the user and password
   lines as today; `NotConfigured`: `   Database information not exists!` (stdout).
@@ -154,8 +165,11 @@ Early draft PR: no
 - Incomplete configuration: fatal (chosen) against "no database plus a warning" — record 0001.
 - `F1SERVER_WEB=true` without database: no HTTP API with a printed reason (chosen) against a fatal error, which would
   stop the image's default telemetry-only container — record 0001.
-- Masking the password in the printed error (chosen) against printing `LastError` as it is, which would rest on the
-  unverified fact 15, or printing only a fixed text, which hides the reason an operator needs.
+- Printing `LastError` as it is (chosen, fact 15 confirmed) against masking the password in it, which leaks a weak
+  password through the position of `***` (*Security review*), or printing only a fixed text, which hides the reason an
+  operator needs.
+- Flushing observability on the failure path (chosen, *Challenge* 1) against returning at once, which drops the OTLP
+  record, span and metric of the failure.
 - Host parsing: one shared helper (chosen) against fixing `ConfigurePostgreSql` alone, which leaves two copies of the
   same split.
 
@@ -165,7 +179,7 @@ Early draft PR: no
 | ------- | ----------- | ------ |
 | `F1Server.Db` | `Entity/F1ServerDbContext.cs` | `SplitServerAddress`, both providers use it, MariaDB throws on an unreadable version, `InternalsVisibleTo` |
 | `F1Server.Service` | `TelemetryClient.cs` | `Startup` returns `bool`, internal overload with the initialization delegate |
-| `F1Server` | `Program.cs` | `Main` returns `int`; `CheckDatabaseConfiguration`, `CheckWebConfiguration`, `WriteDatabaseStartupFailure` |
+| `F1Server` | `Program.cs` | `Main` returns `int`; `CheckDatabaseConfiguration`, `CheckWebConfiguration`, `WriteDatabaseStartupFailure`, `ShutdownObservability` |
 | `F1Server` | `DatabaseConfigurationState.cs` (new) | enum |
 
 ## Signatures (for the Dev's skeleton)
@@ -176,7 +190,8 @@ Early draft PR: no
 - `public static int Main(string[] args)` — `Program`, replaces `public static void Main(string[] args)`
 - `internal static DatabaseConfigurationState CheckDatabaseConfiguration()` — `Program`
 - `internal static bool CheckWebConfiguration(bool hasDatabase)` — `Program`
-- `internal static void WriteDatabaseStartupFailure(string? lastError, string? maskedValue)` — `Program`
+- `internal static void WriteDatabaseStartupFailure(string? lastError)` — `Program`
+- `internal static void ShutdownObservability(IServiceProvider serviceProvider)` — `Program`
 - `internal enum DatabaseConfigurationState` — `F1Server/DatabaseConfigurationState.cs`, values `NotConfigured`, `Configured`, `Incomplete`
 
 Deleted: `private static bool CheckDatabaseConfiguration(out bool activateWeb)` is removed (replaced by the two methods
@@ -193,7 +208,7 @@ Existing test code that calls a changed signature: none (no test calls `Main`, `
 `CheckDatabaseConfiguration`).
 
 Files of the change no unit test can cover: `F1Server/Program.cs` is already excluded from the coverage measure
-(`COVERAGE_EXCLUDES`, `sonar.coverage.exclusions`); its new methods are still tested by AC5, AC7 and AC8, and `Main`'s
+(`COVERAGE_EXCLUDES`, `sonar.coverage.exclusions`); its new methods are still tested by AC5, AC7, AC8 and AC10, and `Main`'s
 start-up-failure exit by the manual AC6 run. `F1Server/DatabaseConfigurationState.cs` has no executable line. No new
 exclusion.
 
@@ -203,9 +218,11 @@ exclusion.
   exactly one of them ends the service with the AC7 message and exit code 1; PostgreSQL host format `host` or
   `host:port`, default `5432` for a missing or non-numeric port. New subsection *Start-up failure* under *Behavior*:
   an invalid type, an unreadable MariaDB / MySQL version, an unreachable server, a failed migration or reference data
-  load prints the AC5 lines (password masked as `***`) and ends the service with exit code 1; the service does not
-  retry itself, a container restart policy starts it again; transient connection errors are still retried by the
-  client during the migration. *Limits and errors*: the bullet "When the startup migration fails … unhealthy" is
+  load prints the AC5 lines and ends the service with exit code 1, after the configured OpenTelemetry output is
+  flushed; the service does not retry itself, a container restart policy starts it again. Transient connection errors
+  are retried by the database client only during the migration, once the server has answered; MariaDB / MySQL reads
+  the server version first, without retry, so a MariaDB / MySQL server that is not reachable yet ends the service at
+  once. *Limits and errors*: the bullet "When the startup migration fails … unhealthy" is
   replaced by the ending; the invalid-type bullets end the service. *Related decisions*: link 0001.
 - `docs/areas/web-api.md` (+30 words): *When the HTTP API runs* — host **and** name and `F1SERVER_WEB=true`; with
   `F1SERVER_WEB=true` and no database the AC8 reason line.
@@ -222,10 +239,12 @@ All by the Dev, after the code is green:
   (the provider's default port without one), SQL Server data source syntax for MSSQL; `F1SERVER_DB_NAME` — required
   together with `F1SERVER_DB_HOST`; `F1SERVER_WEB` — needs both database variables; one sentence after the table
   that a database that cannot be started, or only one of the two variables, stops the service (link
-  `docs/areas/storage.md`);
+  `docs/areas/storage.md`); one sentence after the Compose example that on a fresh stack the service may stop once
+  while the database is still starting and `restart: unless-stopped` starts it again (the example keeps
+  `depends_on: - db`; a `healthcheck` would rest on behavior of the database image no run has shown);
 - `docs/ARCHITECTURE.md` *Data access*: after "the automatic migration at startup is described in Storage" one
   sentence that a database start-up failure ends the service, linking decision record 0001;
-- `.squad/project.md`: none — the *Database credentials* entry ("never logged") stays true with the mask.
+- `.squad/project.md`: none — the *Database credentials* entry ("never logged") stays true (fact 15).
 - Sweep done: `observability.md` *Console output* ("Passwords and tokens are never printed") stays true;
   `telemetry-ingestion.md:74` and `:149` link Storage and stay true; `web-api.md` health bullets stay true.
 - The PR description names the behavior change (a service that ran without storage now stops) for the release notes.
@@ -243,9 +262,8 @@ hub and caches are untouched; only the condition that starts web hosting changes
 - [x] User-visible failure texts: `Database configuration incomplete, the service stops: <variable> is not set` (fixed
   text) and `Database start-up failed, the service stops:` followed by `TelemetryClient.LastError`, the `ToString()`
   of the `DbException` (wrapping provider exceptions of MySqlConnector, Npgsql or SqlClient), `NotSupportedException`
-  or `InvalidOperationException` of `F1ServerDbContext`, or of a cache loading error — with the configured password
-  replaced by `***`. Both go to the console only, never to an HTTP response. The mask covers the literal value only
-  (not an encoded form), defense in depth beside fact 15.
+  or `InvalidOperationException` of `F1ServerDbContext`, or of a cache loading error, unchanged. Fact 15 (Security's
+  measurement) shows no provider text carries the password. Both go to the console only, never to an HTTP response.
 - The HTTP listener now starts in fewer cases (never with an incomplete or missing database configuration); no case
   starts it that did not before.
 
@@ -263,71 +281,28 @@ Follow-up issues for the orchestrator to create:
   receiving` and `Main` ends with `0`, so `restart: on-failure` does not restart the container; return `1` as the
   database start-up failure does since #722.
 
-## Challenge notes
+## Challenge
 
-Devil's Advocate, mode plan: specs/issue-722/plan.md (issue #722)
+1. **major — the early `return 1` drops the failure's OTLP log record, span and metric.** Accepted. `Main` calls the
+   new `Program.ShutdownObservability(serviceProvider)` after the console report and before `return 1`: it disposes
+   `ObservabilityConfiguration` (flush and shutdown of trace and meter providers) and
+   `F1ServerApplicationData.LoggerFactory` (AC10, *Approach* step 4). AC6 names the call, and its manual run sets an
+   OTLP logging URL and checks that the failure record reaches the console logger before the exit (facts 18, 19).
+2. **minor — the retry sentence is wrong for MariaDB / MySQL.** Accepted. Fact 13, the storage.md text under *Areas*
+   and record 0001 now say that the client retries only during the migration, after the server has answered, and that
+   MariaDB / MySQL ends the service at once when its server is unreachable at start. The README gets a sentence after
+   the Compose example that a fresh stack may restart the service once (*Documentation updates*); a `healthcheck`
+   with `condition: service_healthy` was not chosen because no run has shown the database image's check command in
+   this example.
 
-I checked the plan's verified facts against the code and they hold: facts 1, 3–6, 8, 10–13 and 17 are confirmed. F1ServerDbContext.cs:409-422 and :279-293, TelemetryClient.cs:191-234, Program.cs:39-155 and RepositoryFactory.cs:23 read as the plan says. `DbException` is `F1Server.Core.Exceptions.DbException`, and it has a `(string, Exception)` constructor (F1Server.Core/Exceptions/DbException.cs:24). The only caller of `Startup()` is F1Server/Program.cs:60. Tests run one at a time (F1Server.Tests/TestInitializer.cs:5 `[assembly: DoNotParallelize]`), so the plan's restoring of environment variables is enough. Neither Dockerfile sets an `F1SERVER_DB_*` default (Dockerfile:60-65 sets only `F1SERVER_DATABASE_TYPE=1` and `F1SERVER_WEB=true`), so the new `Incomplete` exit cannot stop a default telemetry-only container. The static `DbServerType` and `ConnectionString` that the AC1 and AC3 tests change are not read anywhere outside F1ServerDbContext.cs, so other tests are not affected.
+## Security review
 
-### Objections
+Security approved the plan; fact 15 is now confirmed by its measurement (SqlClient login failure by reading only).
 
-1. **major: the new early `return 1` drops the failure's OTLP log record, trace and metric.** Today, an operator with OTLP configured gets the failure in their backend: `Logger.LogError(ex, "Error initializing database connection!")` (TelemetryClient.cs:210), `AddException` on the `TelemetryClient-Startup` activity (:208) and `DbErrorCount` (F1ServerDbContext.cs:497-500). That logger is an OpenTelemetry `LoggerFactory` with a batching OTLP exporter plus `AddConsole()` (ObservabilityConfiguration.cs:173-194). Step 4 of the plan returns from `Main` right after `Startup()`, and nothing flushes or disposes those providers:
-   - `ObservabilityConfiguration.Dispose()` (:209-220) is the only `ForceFlush`, and nothing calls it.
-   - Both singletons are registered as ready-made instances (`services.AddSingleton(new ObservabilityConfiguration())`, Program.cs:165-166), and the DI container does not dispose instances it did not create, so even disposing the `ServiceProvider` would not help.
-   - `applicationData.LoggerFactory` is never disposed.
-
-   The batch exporters (logs and traces) and the periodic metric reader therefore lose the failure when the process ends within milliseconds. For OTLP users this removes the only existing channel, which goes against "Preserve observability hooks" (AGENTS.md). Plan change needed: before `return 1`, flush and dispose `ObservabilityConfiguration` and `F1ServerApplicationData.LoggerFactory` (or add a small shutdown helper that `Main` calls on this path). Add this to AC6 and to the manual AC6 run, for example an OTLP logging endpoint set and the error record received, or at least `Dispose` being called.
-
-2. **minor: the retry sentence in the docs is wrong for MariaDB.** The *Areas* text for storage.md says "transient connection errors are still retried by the client during the migration", and decision record 0001's *Context* says the same. For MariaDB / MySQL the server-version probe (F1ServerDbContext.cs:315-330) runs before `Migrate`, has no retry, and with this plan throws at once. A MariaDB server that is not up yet therefore ends the service on the first try, and only `Migrate` (`EnableRetryOnFailure`, :346) is retried. The README Compose example (README.md:65-66) uses `depends_on: - db` without a health condition, so on a fresh stack the service will usually exit 1 once and be restarted. Instruction for the Dev: in storage.md and record 0001, say that the client retry applies only once the server answered and that MariaDB / MySQL fails at once when the server is unreachable. In the README Compose example, either use `depends_on: db: condition: service_healthy` with a `healthcheck` on `db`, or add a sentence that the first start may restart once while the database comes up.
-
-## Security notes
-
-### Security plan review: issue #722 (mode `plan`)
-
-I read `/home/user/F1-Telemetry/specs/issue-722/plan.md` and `/home/user/F1-Telemetry/docs/decisions/0001-storage-start-up-problems-end-the-service.md`, and checked them against `F1Server/Program.cs`, `F1Server.Db/Entity/F1ServerDbContext.cs`, `F1Server.Service/TelemetryClient.cs` and `.squad/project.md` (*Security areas*). I found no blocking findings.
-
-#### Tier and areas
-- **Tier `security`:** correct. The change alters when the anonymous HTTP API starts, and it adds console output of database errors.
-- **Areas listed:** *Database credentials* and *Anonymous Web API / `/live` hub* are the right two.
-- **Areas missing:** none. CI, Docker, build configuration and dependencies are not touched.
-
-#### Web exposure (Anonymous Web API / `/live` hub)
-The plan only narrows when the API starts.
-- **Today:** `activateWeb` is set whenever `F1SERVER_DB_HOST` is set (`Program.cs:103-148`).
-- **Under AC8:** it is set only when both host and name are set.
-- **Under AC6:** when `Startup()` fails, `Main` returns before `StartProgram`, so neither the telemetry ports nor web hosting open.
-
-No case starts the API that did not start it before.
-
-#### Fact 15 (open item): do provider exception texts contain the password?
-**Settled: no, for every path I measured. SQL Server login failure is the one path I could not measure.**
-
-How I measured: a probe project at `/tmp/claude-0/s/997082706436/scratchpad/probe/` (`probe.csproj`, `Program.cs`) uses the cached package versions (MySqlConnector 3.0.0, Npgsql 11.0.0, Microsoft.Data.SqlClient 7.1.1). It builds each connection string through the same builder classes `F1ServerDbContext` uses, with password `Zq9PwSecretX`, and checks `ex.ToString().Contains(password)`. For the login-failure cases it runs local fake servers that accept the password and answer with the real server error.
-
-Command: `cd /tmp/claude-0/s/997082706436/scratchpad/probe && dotnet run`. Output (first line of each case):
-
-| Case | First line of `ex.ToString()` | Contains password |
-| ---- | ----------------------------- | ----------------- |
-| MySqlConnector, connection refused (`127.0.0.1:1`) | `MySqlConnector.MySqlException (0x80004005): Unable to connect to any of the specified MySQL hosts.` | False |
-| MySqlConnector, unknown host (`db.invalid`) | `MySqlConnector.MySqlException; contains password: False` | False |
-| MySqlConnector, login failure (fake server, error 1045) | `MySqlConnector.MySqlException (0x80004005): Access denied for user 'u'@'h' (using password: YES)` | False |
-| Npgsql, connection refused (`127.0.0.2:5432`) | `Npgsql.NpgsqlException (0x80004005): Failed to connect to 127.0.0.2:5432` | False |
-| Npgsql, unknown host (`db.invalid`) | `Npgsql.NpgsqlException (0x80004005): Name or service not known` | False |
-| Npgsql, login failure (fake server, 28P01) | `Npgsql.PostgresException (0x80004005): 28P01: password authentication failed for user "u"` | False |
-| SqlClient, connection refused (`127.0.0.1,1`) | `A network-related or instance-specific error occurred ...` | False |
-| SqlClient, unknown host (`db.invalid`) | `A network-related or instance-specific error occurred ...` | False |
-
-- **SQL Server login failure (not run):** I could not test it because faking the SQL Server wire protocol is out of scope here. To cover it I searched the strings in `~/.nuget/packages/microsoft.data.sqlclient/7.1.1/runtimes/unix/lib/net9.0/Microsoft.Data.SqlClient.dll`. Every message that mentions a password names only the keyword (`'Password' or 'PWD'`), never its value. Error 18456 ("Login failed for user '…'") is generated by the server and contains no password.
-- **What it needs:** a real SQL Server, or a fake that speaks the SQL Server protocol, answering with error 18456.
-
-The plan's mask in AC5 does not rest on this fact, so the remaining gap blocks nothing. The plan can mark fact 15 confirmed for MySqlConnector and Npgsql (all cases above) and for SqlClient's network errors, and confirmed by reading only for SqlClient login failures.
-
-#### Other checks
-- **`DbException` wrapper (AC3):** its inner exception is the connection error measured above, so it carries no password.
-- **Stored connection string:** the password reaches `F1ServerDbContext.ConnectionString`, but that value is only passed to provider constructors and is never printed or put into an exception message.
-- **New output:** the plan writes `LastError` to standard error only, and only right before exiting. The existing OTLP `LogError` calls in `TelemetryClient.Startup` do not change.
-- **Variable naming:** the plan's rule against naming the local variable `password`/`passwd` (*Logger arguments*) is noted for the diff review.
-
-#### Findings
-
-1. [NON-BLOCKING] AC5 masks the password as a literal substring wherever it appears in the text. When the password equals, or is contained in, a value the output also shows (user name, host, database name, words in the stack trace), the position of `***` reveals it. Example: user `f1telemetry` (the default in `ConfigureOptions`, `F1ServerDbContext.cs:191-194`) with the same password turns `Access denied for user 'f1telemetry'@…` into `user '***'@…`. Anyone who can read the container logs then learns the password, because the `Database user:` line above it is printed unmasked. A very short password such as `1` also garbles the whole message. The output goes to the console only and the trigger is a weak password, so this does not block. Smallest fix: write up the side channel and decide whether to mask only from a minimum length or to accept the risk. Recommendation: issue
+1. **non-blocking — the literal-substring mask leaks a weak password through the position of `***`.** Decided: the
+   mask is dropped, neither a minimum length nor an accepted risk. A minimum length does not help in the reported case
+   (password equal to the user `f1telemetry`, eleven characters), and the mask only ever matched when a provider text
+   contained the password, which fact 15 shows none does; with the mask gone, the output reveals nothing about the
+   password. AC5 now prints `LastError` unchanged, its two mask tests become one, `WriteDatabaseStartupFailure` loses
+   its second parameter, the AC6 run still checks that `s3cret` is absent, and record 0001's *Consequences* says so.
+   The residual (a SqlClient login failure checked by reading only) is stated in fact 15.

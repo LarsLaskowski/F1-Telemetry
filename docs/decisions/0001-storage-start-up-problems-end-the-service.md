@@ -17,13 +17,15 @@ issue asks for a visible report and either a retry or the end of the service, an
 switch and the database name.
 
 The service Docker image sets `F1SERVER_WEB=true` by default, and the README's Compose example runs the service with
-`restart: unless-stopped`. The database clients already retry transient connection errors during the migration.
+`restart: unless-stopped`. The database clients retry transient connection errors only during the migration, once
+the server has answered; MariaDB / MySQL reads the server version before that, without retry.
 
 ## Options considered
 
 1. **Report on the console and end the service with a non-zero exit code** — one start-up attempt per process, so
    no cached failure survives; a container restart policy provides the retry with Docker's own back-off. A host
-   without a restart policy stays stopped, which is visible.
+   without a restart policy stays stopped, which is visible. The OpenTelemetry output is flushed before the exit, so
+   the failure still reaches a configured backend.
 2. **Retry inside the process with a back-off** — needs a context pool and a server version that can be reset, keeps
    reception and the HTTP API in a half-started state meanwhile, and never heals an invalid provider type, so a
    configuration error would still need a second path that ends the service.
@@ -47,6 +49,9 @@ without HTTP API and says so (option 5 rejected). The exact behavior is in [Stor
 - The service no longer runs in a state where storage silently does nothing; an operator without a restart policy
   must restart it by hand once the database is available.
 - Raw packet logging and the InfluxDB export stop together with the service when its configured database fails.
-- The printed error is the full exception text of the failure, with the configured password masked, so it can name
-  hosts and database names; it goes only to the console, never to an HTTP response.
+- A MariaDB / MySQL server that is not reachable yet ends the service on the first attempt, so a fresh Compose stack
+  may restart the service once while its database starts.
+- The printed error is the full exception text of the failure, so it can name hosts, users and database names; it
+  goes only to the console, never to an HTTP response. It is not masked: the measured provider texts never contain
+  the password, and a mask would reveal a weak password through the position of its replacement.
 - Revisiting this means a resettable context pool (option 2) or a degraded mode with its own health state.
