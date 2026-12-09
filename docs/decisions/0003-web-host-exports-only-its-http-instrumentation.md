@@ -1,6 +1,6 @@
 # 0003: The web host exports only its HTTP instrumentation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Observability
 - **Source:** Issue #724

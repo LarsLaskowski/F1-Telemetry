@@ -1,6 +1,6 @@
 # 0002: Invalid observability settings skip the signal
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-09
 - **Area:** Observability
 - **Source:** Issue #724
