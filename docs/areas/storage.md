@@ -52,7 +52,7 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
 - `F1SERVER_DB_MSSQL_TRUST_SERVER_CERTIFICATE` set to `false` (in any letter case) makes the service validate the SQL
   Server's TLS certificate. Any other value, or no value, makes it trust the certificate without validation.
 - Every connection identifies itself to the database server with the application name `F1Server`.
-- The database client retries transient connection errors only during the migration, once the server has answered.
+- The database client retries transient connection errors during the migration; for PostgreSQL this includes a server that is not reachable yet (six retries, about a minute, before the service ends).
   MariaDB / MySQL reads the server version before the migration, without retry, so a MariaDB / MySQL server that is
   not reachable yet ends the service at once (see *Start-up failure*).
 - At startup the service prints the database host, database name and user it found, and only whether a password is

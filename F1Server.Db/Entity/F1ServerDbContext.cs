@@ -437,6 +437,11 @@ public sealed class F1ServerDbContext : DbContext
     {
         var (serverName, serverPort) = SplitServerAddress(databaseConfiguration.Server, 5432);
 
+        if (databaseConfiguration.Logger is not null && ShouldLogConfiguration())
+        {
+            databaseConfiguration.Logger.ConfiguringPostgreSql(serverName, databaseConfiguration.Database, databaseConfiguration.User);
+        }
+
         var connectionStringBuilder = new NpgsqlConnectionStringBuilder
                                       {
                                           ApplicationName = "F1Server",
