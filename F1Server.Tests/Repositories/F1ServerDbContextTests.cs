@@ -113,6 +113,35 @@ public class F1ServerDbContextTests
     }
 
     /// <summary>
+    /// Test to verify that a value that is no IPv6 form is split at its first colon, with the default port
+    /// </summary>
+    /// <param name="server">Configured server address</param>
+    /// <param name="defaultPort">Default port of the provider</param>
+    /// <param name="expectedHost">Expected host</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow("[::1", 3306u, "[")]
+    [DataRow("[::1]x", 3306u, "[")]
+    [DataRow("[::1]5432", 3306u, "[")]
+    [DataRow("[::1]]", 3306u, "[")]
+    [DataRow("[::1]x,127.0.0.1:5433", 3306u, "[")]
+    [DataRow("[db:7]:5432", 3306u, "[db")]
+    [DataRow("db:5432,other:5433", 3306u, "db")]
+    [DataRow("fe80::1%eth0,127.0.0.1", 3306u, "fe80")]
+    [DataRow("[::1", 5432u, "[")]
+    [DataRow("[::1]x", 5432u, "[")]
+    [DataRow("[::1]5432", 5432u, "[")]
+    [DataRow("[::1]]", 5432u, "[")]
+    [DataRow("[::1]x,127.0.0.1:5433", 5432u, "[")]
+    [DataRow("[db:7]:5432", 5432u, "[db")]
+    [DataRow("db:5432,other:5433", 5432u, "db")]
+    [DataRow("fe80::1%eth0,127.0.0.1", 5432u, "fe80")]
+    public void F1ServerDbContextSplitServerAddressNoIpv6FormSplitsAtFirstColon(string server, uint defaultPort, string expectedHost)
+    {
+        AssertSplit(server, defaultPort, expectedHost, defaultPort);
+    }
+
+    /// <summary>
     /// Test to verify that an IPv6 address without brackets is returned unchanged as host with the default port
     /// </summary>
     /// <param name="server">Configured server address</param>
