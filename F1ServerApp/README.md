@@ -35,8 +35,9 @@ anonymized before it is written, `--name` is repeatable (`"Real Name=Replacement
    ```
 
 3. Replay the session with the `F1ReplayClient` and the option **Replay in real time**, otherwise the
-   packets are sent as fast as possible and the recording is compressed. The recording stops after
-   `--duration` seconds (or with Ctrl+C); `--skip` leaves out the first seconds (e.g. the formation lap).
+   packets are sent as fast as possible and the recording gets few frames. The recording stops after
+   `--duration` seconds of the session (or with Ctrl+C); `--skip` leaves out the first session seconds
+   (e.g. the formation lap).
    Afterwards switch off the real time option, so the rest of the session is processed quickly.
 4. When the session is finished, export the API responses:
 
@@ -45,7 +46,11 @@ anonymized before it is written, `--name` is repeatable (`"Real Name=Replacement
    ```
 
 5. `npm run demo:verify -- --name "Max Kane"` checks the data again (record and export do this as well),
-   then check the demo with `npm run start:demo` and commit `src/demo-data`.
+   including that the recording plays as long as the session time it covers (a difference of more than 2 %
+   fails), then check the demo with `npm run start:demo` and commit `src/demo-data`.
+
+`npm run demo:retime` repairs a recording made with arrival times instead of session times: it drops frames
+without a session time, sets every frame's time from its session time and runs `verify` afterwards.
 
 The workflow `.github/workflows/demo.yml` publishes the demo to GitHub Pages for every release tag
 (Settings > Pages > Source: GitHub Actions); without demo data nothing is published.

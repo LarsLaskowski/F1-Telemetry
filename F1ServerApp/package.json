@@ -10,6 +10,7 @@
     "demo:record": "node demo/export-demo-data.mjs record",
     "demo:export": "node demo/export-demo-data.mjs export",
     "demo:verify": "node demo/export-demo-data.mjs verify",
+    "demo:retime": "node demo/export-demo-data.mjs retime",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
