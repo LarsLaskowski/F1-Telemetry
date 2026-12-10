@@ -179,4 +179,19 @@ describe('SessionsComponent filter', () =>
 
     expect(shownTracks(), 'the driver is known').toEqual(['Monza']);
   });
+
+  // AC3
+  it('AC3: keeps every row when a driver becomes known with an empty filter', () =>
+  {
+    fixture.detectChanges();
+    answerPage(0, firstPage);
+    answerFastestLap(1, 'Driver 1');
+
+    expect(shownTracks(), 'one driver known').toEqual(['Monza', 'Spa', 'Suzuka']);
+
+    answerFastestLap(2, 'Driver 2');
+    answerFastestLap(3, 'Driver 3');
+
+    expect(shownTracks(), 'all drivers known').toEqual(['Monza', 'Spa', 'Suzuka']);
+  });
 });

@@ -11,6 +11,7 @@ import { LastSessionComponent } from './lastsession.component';
 const baseUrl = 'http://server/';
 
 const practiceColumns = ['position', 'driver', 'team', 'fastestLaptime', 'fastestLaptimeDiff', 'lapsDriven'];
+const raceColumns = ['position', 'driver', 'team', 'gridPosition', 'fastestLaptime', 'pitStops', 'lapsDriven', 'totalRacetime'];
 const qualifyingColumns = ['position', 'driver', 'team', 'fastestLaptime', 'fastestLaptimeDiff'];
 
 // Driver that finished first after starting second, so a position arrow exists
@@ -103,5 +104,14 @@ describe('LastSessionComponent classification', () =>
 
     expect(fixture.componentInstance.displayedColumns, 'columns').toEqual(qualifyingColumns);
     expect(isArrowHidden(), 'arrow hidden').toBe(true);
+  });
+
+  // AC8
+  it('AC8: shows race columns and the arrow for a sprint', () =>
+  {
+    openSession(100);
+
+    expect(fixture.componentInstance.displayedColumns, 'columns').toEqual(raceColumns);
+    expect(isArrowHidden(), 'arrow hidden').toBe(false);
   });
 });

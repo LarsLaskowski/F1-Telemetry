@@ -210,4 +210,17 @@ describe('TracksComponent', () =>
     expect(card.querySelectorAll('mat-card-subtitle a').length, 'no link').toBe(0);
     expect(card.querySelector('mat-card-subtitle')?.textContent, 'the line stays as text').toContain('0 Sessions');
   });
+
+  // AC5
+  it('AC5: cancels the pending load when the component is destroyed', () =>
+  {
+    fixture.detectChanges();
+
+    const requests = pendingLists();
+
+    fixture.destroy();
+
+    expect(requests.length, 'one load asked').toBe(1);
+    expect(requests[0].cancelled, 'the load is cancelled').toBe(true);
+  });
 });
