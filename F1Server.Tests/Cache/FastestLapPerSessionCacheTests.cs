@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 
 using F1Server.Core.Enumerations;
@@ -187,9 +188,9 @@ public class FastestLapPerSessionCacheTests
         var fastestLapData = await FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionId).ConfigureAwait(false);
 
         Assert.AreEqual(sessionId, fastestLapData.SessionId, "The returned data should belong to the requested session!");
-        Assert.AreEqual(TimeSpan.FromMilliseconds(FastestLapTime).ToString(@"mm\:ss\.fff"), fastestLapData.FastestLap, "The faster of both created laps should be reported as fastest lap!");
+        Assert.AreEqual(TimeSpan.FromMilliseconds(FastestLapTime).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture), fastestLapData.FastestLap, "The faster of both created laps should be reported as fastest lap!");
         Assert.AreEqual(TestDriverName, fastestLapData.FastestLapDriver, "The fastest lap should be assigned to the created test driver!");
-        Assert.AreEqual(TimeSpan.FromMilliseconds(ReferenceLapTime).ToString(@"mm\:ss\.fff"), fastestLapData.ReferenceLapTime, "The reference lap time of the track of the session should be returned!");
+        Assert.AreEqual(TimeSpan.FromMilliseconds(ReferenceLapTime).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture), fastestLapData.ReferenceLapTime, "The reference lap time of the track of the session should be returned!");
     }
 
     /// <summary>
@@ -237,7 +238,7 @@ public class FastestLapPerSessionCacheTests
 
         Assert.AreSequenceEqual(_testSessionIds, returnedSessionIds, "Every parallel request should return the data of the session it asked for!");
 
-        var expectedFastestLap = TimeSpan.FromMilliseconds(FastestLapTime).ToString(@"mm\:ss\.fff");
+        var expectedFastestLap = TimeSpan.FromMilliseconds(FastestLapTime).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture);
 
         foreach (var result in results)
         {
@@ -324,7 +325,7 @@ public class FastestLapPerSessionCacheTests
 
         var cachedLapData = await FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionId).ConfigureAwait(false);
 
-        Assert.AreEqual(TimeSpan.FromMilliseconds(FastestLapTime).ToString(LapTimeLiteral), cachedLapData.FastestLap, "The only lap of the session should be reported as fastest lap!");
+        Assert.AreEqual(TimeSpan.FromMilliseconds(FastestLapTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture), cachedLapData.FastestLap, "The only lap of the session should be reported as fastest lap!");
 
         using (var dbFactory = RepositoryFactory.CreateInstance())
         {
@@ -339,7 +340,7 @@ public class FastestLapPerSessionCacheTests
 
         var updatedLapData = await FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionId).ConfigureAwait(false);
 
-        Assert.AreEqual(TimeSpan.FromMilliseconds(FasterLapTime).ToString(LapTimeLiteral), updatedLapData.FastestLap, "After an invalidation the faster lap added to the session should be reported as fastest lap!");
+        Assert.AreEqual(TimeSpan.FromMilliseconds(FasterLapTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture), updatedLapData.FastestLap, "After an invalidation the faster lap added to the session should be reported as fastest lap!");
     }
 
     /// <summary>
@@ -365,6 +366,34 @@ public class FastestLapPerSessionCacheTests
         var reloadedLapData = await FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionId).ConfigureAwait(false);
 
         Assert.AreNotSame(cachedLapData, reloadedLapData, "A removed session must not be served from the cache anymore!");
+    }
+
+    /// <summary>
+    /// Verifies that the differences of the fastest human lap and its sectors are the human time minus the reference
+    /// time with their sign, negative where the human was faster than the reference
+    /// </summary>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task FastestLapPerSessionCacheHumanLapFasterThanReferenceReturnsNegativeDifferences()
+    {
+        long sessionId;
+
+        // Lap 78500 ms against the reference 79000 ms; the sectors 26166, 26166 and 26168 ms against the references
+        // 26000, 17000 and 36000 ms give the differences -500, +166, +9166 and -9832 ms
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            sessionId = AddSession(dbFactory, out var participantId);
+
+            AddLap(dbFactory, sessionId, participantId, 1, FasterLapTime);
+        }
+
+        var fastestLapData = await FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionId).ConfigureAwait(false);
+
+        Assert.AreEqual("-0.500", fastestLapData.ReferenceDifferenceHumanLapTime, "A human lap faster than the reference should report a negative difference!");
+        Assert.AreEqual("+0.166", fastestLapData.ReferenceDifferenceHumanSector1Time, "A sector 1 slower than the reference should report a positive difference!");
+        Assert.AreEqual("+9.166", fastestLapData.ReferenceDifferenceHumanSector2Time, "A sector 2 slower than the reference should report a positive difference!");
+        Assert.AreEqual("-9.832", fastestLapData.ReferenceDifferenceHumanSector3Time, "A sector 3 faster than the reference should report a negative difference!");
     }
 
     #endregion // Methods

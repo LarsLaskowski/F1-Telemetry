@@ -261,6 +261,36 @@ internal static class ControllerTestData
     }
 
     /// <summary>
+    /// Adds a championship track of the track of the test data to the given championship, holding the given sessions
+    /// in its four slots
+    /// </summary>
+    /// <param name="championshipId">Database id of the championship</param>
+    /// <param name="qualifyingSessionId">Database id of the session in the qualifying slot</param>
+    /// <param name="sprintQualifyingSessionId">Database id of the session in the sprint qualifying slot</param>
+    /// <param name="sprintSessionId">Database id of the session in the sprint slot</param>
+    /// <param name="raceSessionId">Database id of the session in the race slot</param>
+    /// <returns>Database id of the created championship track</returns>
+    public static long AddChampionshipTrack(long championshipId, long? qualifyingSessionId, long? sprintQualifyingSessionId, long? sprintSessionId, long? raceSessionId)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var championshipTrackEntity = new ChampionshipTrackEntity
+                                          {
+                                              ChampionshipId = championshipId,
+                                              TrackId = TrackId,
+                                              QualifyingSessionId = qualifyingSessionId,
+                                              SprintQualifyingSessionId = sprintQualifyingSessionId,
+                                              SprintSessionId = sprintSessionId,
+                                              RaceSessionId = raceSessionId
+                                          };
+
+            Assert.IsTrue(dbFactory.GetRepository<ChampionshipTrackRepository>()?.Add(championshipTrackEntity), "Championship track entity could not be added to the database!");
+
+            return championshipTrackEntity.Id;
+        }
+    }
+
+    /// <summary>
     /// Adds a game version, so a test can work on a game version that carries no other data
     /// </summary>
     /// <param name="version">Version of the game</param>
