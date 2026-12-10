@@ -2,6 +2,8 @@ using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
 using F1Server.Db.Entity.Tables;
 
+using Microsoft.EntityFrameworkCore;
+
 namespace F1Server.Tests.Repositories;
 
 /// <summary>
@@ -10,6 +12,15 @@ namespace F1Server.Tests.Repositories;
 [TestClass]
 public class RepositoryFactoryTests
 {
+    #region Properties
+
+    /// <summary>
+    /// Gets or sets the test context that provides the cancellation token for the running test
+    /// </summary>
+    public TestContext TestContext { get; set; }
+
+    #endregion // Properties
+
     #region Methods
 
     /// <summary>
@@ -95,6 +106,74 @@ public class RepositoryFactoryTests
 
             Assert.IsFalse(string.IsNullOrEmpty(dbFactoryWithError.LastError), "The failing factory should keep its own last error!");
         }
+    }
+
+    /// <summary>
+    /// Verifies that an operation run in a transaction of the factory runs, its result is returned and its changes are
+    /// stored
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task RepositoryFactoryExecuteInTransactionAsyncRunsOperation()
+    {
+        const string nationalityName = "ExecuteInTransactionTest";
+
+        bool result;
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var repository = dbFactory.GetRepository<NationalityRepository>();
+
+            Assert.IsNotNull(repository, "Repository should be resolvable!");
+
+            var entity = new NationalityEntity
+                         {
+                             NationalityGameId = 9105,
+                             Name = nationalityName
+                         };
+
+            result = await dbFactory.ExecuteInTransactionAsync(() => repository.AddAsync(entity)).ConfigureAwait(false);
+        }
+
+        Assert.IsTrue(result, "A successful operation should be reported as successful!");
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var query = dbFactory.GetRepository<NationalityRepository>()?.GetQuery();
+
+            Assert.IsNotNull(query, "Nationality query should be resolvable!");
+
+            var isStored = await query.AnyAsync(n => n.Name == nationalityName, TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.IsTrue(isStored, "The change of the operation should be stored!");
+        }
+    }
+
+    /// <summary>
+    /// Verifies that a factory without a context (after its disposal) reports failure and does not run the operation
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task RepositoryFactoryExecuteInTransactionAsyncWithoutContextReturnsFalse()
+    {
+        var isOperationRun = false;
+
+        var dbFactory = RepositoryFactory.CreateInstance();
+
+        dbFactory.Dispose();
+
+        var result = await dbFactory.ExecuteInTransactionAsync(() =>
+                                                               {
+                                                                   isOperationRun = true;
+
+                                                                   return Task.FromResult(true);
+                                                               })
+                                    .ConfigureAwait(false);
+
+        Assert.IsFalse(result, "A factory without a context should report failure!");
+        Assert.IsFalse(isOperationRun, "A factory without a context must not run the operation!");
     }
 
     #endregion // Methods

@@ -22,7 +22,7 @@ public class FastestLapOfTrackViewData
     /// <summary>
     /// Game name
     /// </summary>
-    public string GameVersionName { get; set; }
+    public string GameVersionName { get; set; } = string.Empty;
 
     /// <summary>
     /// Id of driver
@@ -37,7 +37,7 @@ public class FastestLapOfTrackViewData
     /// <summary>
     /// Driver
     /// </summary>
-    public string DriverName { get; set; }
+    public string DriverName { get; set; } = string.Empty;
 
     /// <summary>
     /// Time of fastest lap
@@ -52,7 +52,7 @@ public class FastestLapOfTrackViewData
     /// <summary>
     /// Difference between lap and reference time
     /// </summary>
-    public uint DiffReference { get; set; }
+    public long DiffReference { get; set; }
 
     /// <summary>
     /// Type of session for this lap

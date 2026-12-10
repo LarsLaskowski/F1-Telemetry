@@ -77,4 +77,8 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0008](0008-time-trial-processor-removed.md) | Time trial sessions stay unrecorded and the time trial processor is removed | Accepted | 2026-12-09 |
 | [0009](0009-sessions-on-unknown-tracks-are-not-recorded.md) | Sessions on unknown tracks are not recorded | Accepted | 2026-12-09 |
 | [0010](0010-held-back-packets-are-released-by-the-next-session.md) | Packets held back after a session end are released by the next session | Accepted | 2026-12-09 |
+| [0011](0011-the-session-code-stays-unpublished.md) | The session code of a stored session stays unpublished | Accepted | 2026-12-10 |
+| [0012](0012-deleting-a-session-empties-its-championship-slots.md) | Deleting a session empties its championship slots in one transaction | Accepted | 2026-12-10 |
+| [0013](0013-one-sprint-race-rule-for-every-session-endpoint.md) | One sprint race rule over the finished sessions for every session endpoint | Accepted | 2026-12-10 |
+| [0014](0014-time-table-drops-the-fields-it-never-filled.md) | The session time table drops the fields it never filled | Accepted | 2026-12-10 |
 <!-- project:end index -->

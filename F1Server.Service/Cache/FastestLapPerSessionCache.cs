@@ -6,6 +6,7 @@ using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
 using F1Server.Db.Entity.Tables;
+using F1Server.Service.Core;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -295,11 +296,11 @@ public static class FastestLapPerSessionCache
         }
 
         fastestLapData.HumanPlayersFastestLap = TimeSpan.FromMilliseconds(fastestLapByHuman.LapTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture);
-        fastestLapData.ReferenceDifferenceHumanLapTime = TimeSpan.FromMilliseconds(session.Track.LapReferenceTime - fastestLapByHuman.LapTime).ToString(TimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.ReferenceDifferenceHumanLapTime = RaceTimeFormatter.FormatSignedTimeDifference((long)fastestLapByHuman.LapTime - session.Track.LapReferenceTime);
 
-        fastestLapData.ReferenceDifferenceHumanSector1Time = TimeSpan.FromMilliseconds(session.Track.Sector1ReferenceTime - fastestLapByHuman.Sector1Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
-        fastestLapData.ReferenceDifferenceHumanSector2Time = TimeSpan.FromMilliseconds(session.Track.Sector2ReferenceTime - fastestLapByHuman.Sector2Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
-        fastestLapData.ReferenceDifferenceHumanSector3Time = TimeSpan.FromMilliseconds(session.Track.Sector3ReferenceTime - fastestLapByHuman.Sector3Time).ToString(TimeLiteral, CultureInfo.InvariantCulture);
+        fastestLapData.ReferenceDifferenceHumanSector1Time = RaceTimeFormatter.FormatSignedTimeDifference((long)fastestLapByHuman.Sector1Time - session.Track.Sector1ReferenceTime);
+        fastestLapData.ReferenceDifferenceHumanSector2Time = RaceTimeFormatter.FormatSignedTimeDifference((long)fastestLapByHuman.Sector2Time - session.Track.Sector2ReferenceTime);
+        fastestLapData.ReferenceDifferenceHumanSector3Time = RaceTimeFormatter.FormatSignedTimeDifference((long)fastestLapByHuman.Sector3Time - session.Track.Sector3ReferenceTime);
     }
 
     /// <summary>

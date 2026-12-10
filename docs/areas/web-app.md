@@ -70,7 +70,9 @@ endpoints it calls are described in the domain areas.
   *Show championship* once it is. Adding assigns the session and switches the button; *Show championship* opens the
   Championships page with that championship selected.
 - Hovering a row shows its delete button. Deleting a session asks for its session code (see
-  [Sessions](sessions.md)); after a deletion the list reloads the current page.
+  [Sessions](sessions.md)), typed as text of 1–20 digits and sent as typed; the app shows no session code. When the
+  server answers `false`, the dialog stays open with the message `The session was not deleted. Check the session code
+  and try again.` until the next attempt; after a deletion the list reloads the current page.
 
 ### Session classification
 
@@ -105,7 +107,7 @@ endpoints it calls are described in the domain areas.
 - The switch *Tracks with sessions* is on when the page opens; then only tracks with at least one stored session
   are shown.
 - The switch *With reference time* adds the track's reference lap time to the card and the difference to it to every
-  fastest lap; switching it reloads the list.
+  fastest lap, with `+` when the lap is slower than the reference and `-` when it is faster; switching it reloads the list.
 
 ### Track sessions (`#/tracksessionsview`)
 
