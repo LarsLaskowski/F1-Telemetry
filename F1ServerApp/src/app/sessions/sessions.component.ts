@@ -51,7 +51,7 @@ export class SessionsComponent implements AfterViewInit, OnDestroy
 {
   displayedColumns: string[] = ['gameInfo', 'track', 'sessionType', 'fastestLap', 'aiDifficulty', 'weather', 'laps', 'telemetry', 'championship', 'delete'];
   sessions: SessionViewDataEx[] = [];
-  dataSource = new MatTableDataSource();
+  dataSource = new MatTableDataSource<SessionViewDataEx>();
   sessionsCount = 0;
   isLoading = false;
   games = new Set<string>();

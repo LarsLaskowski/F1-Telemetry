@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, Inject } from '@angular/core';
+import { ChangeDetectorRef, Component, Inject, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
 import { TrackViewApiData } from '../data/trackviewdata_api';
@@ -25,7 +25,7 @@ import { NotificationService } from '../services/notification.service';
   styleUrls: ['./tracks.component.css']
 })
 
-export class TracksComponent
+export class TracksComponent implements OnDestroy
 {
   private readonly http!: HttpClient;
   private readonly apiUrl!: string;
@@ -39,6 +39,11 @@ export class TracksComponent
     this.http = http;
 
     this.loadTracks();
+  }
+
+  ngOnDestroy(): void
+  {
+    throw new Error('not implemented');
   }
 
   loadTracks()

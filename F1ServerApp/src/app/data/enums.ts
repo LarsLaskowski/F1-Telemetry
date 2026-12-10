@@ -326,3 +326,15 @@ export function matchFastestLapSessionType(sessionType: FastestLapSessionType): 
       return "";
   }
 }
+
+export enum ClassificationKind
+{
+  Practice = 0,
+  Qualifying = 1,
+  Race = 2
+}
+
+export function matchClassificationKind(sessionType: SessionType): ClassificationKind
+{
+  throw new Error('not implemented');
+}
