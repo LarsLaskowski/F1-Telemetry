@@ -35,4 +35,5 @@ rule is stated in [Sessions](../areas/sessions.md).
 - The rule has no time window: a sprint shootout of an earlier weekend at the same track and game version still marks
   every later race there as sprint (issue #758). The championship assignment kept its own copy of the shootout rule
   until issue #730 moved it onto the shared rule.
-- A rule that needs a later session (the race 2) can change the label of a stored race after the fact.
+- A rule that needs a later session (the race 2) can change the label of a stored race after the fact. The championship
+  assignment follows: assigning the race 2 moves such a race from the race slot to the sprint slot (issue #730).
