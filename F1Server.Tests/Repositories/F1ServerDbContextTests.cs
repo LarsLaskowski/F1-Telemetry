@@ -25,6 +25,21 @@ public class F1ServerDbContextTests
     #region Static methods
 
     /// <summary>
+    /// Splits the server address and asserts host and port
+    /// </summary>
+    /// <param name="server">Configured server address</param>
+    /// <param name="defaultPort">Default port of the provider</param>
+    /// <param name="expectedHost">Expected host</param>
+    /// <param name="expectedPort">Expected port</param>
+    private static void AssertSplit(string server, uint defaultPort, string expectedHost, uint expectedPort)
+    {
+        var (host, port) = F1ServerDbContext.SplitServerAddress(server, defaultPort);
+
+        Assert.AreEqual(expectedHost, host, $"Unexpected host for the server address '{server}'!");
+        Assert.AreEqual(expectedPort, port, $"Unexpected port for the server address '{server}' with the default port {defaultPort}!");
+    }
+
+    /// <summary>
     /// Builds the context options with the given database environment variables and restores the variables afterwards;
     /// the context pool of <see cref="RepositoryFactory"/> stays untouched, only options are built
     /// </summary>
@@ -90,12 +105,124 @@ public class F1ServerDbContextTests
     [DataRow("db:abc", 5432u, "db", 5432u)]
     [DataRow("db:", 5432u, "db", 5432u)]
     [DataRow(" ", 5432u, "localhost", 5432u)]
+    [DataRow("192.0.2.1:5432", 3306u, "192.0.2.1", 5432u)]
+    [DataRow("192.0.2.1:5432", 5432u, "192.0.2.1", 5432u)]
     public void F1ServerDbContextSplitServerAddressReturnsHostAndPort(string server, uint defaultPort, string expectedHost, uint expectedPort)
     {
-        var (host, port) = F1ServerDbContext.SplitServerAddress(server, defaultPort);
+        AssertSplit(server, defaultPort, expectedHost, expectedPort);
+    }
 
-        Assert.AreEqual(expectedHost, host, $"Unexpected host for the server address '{server}'!");
-        Assert.AreEqual(expectedPort, port, $"Unexpected port for the server address '{server}' with the default port {defaultPort}!");
+    /// <summary>
+    /// Test to verify that an IPv6 address without brackets is returned unchanged as host with the default port
+    /// </summary>
+    /// <param name="server">Configured server address</param>
+    /// <param name="defaultPort">Default port of the provider</param>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("::1", 3306u)]
+    [DataRow("fe80::1", 3306u)]
+    [DataRow("2001:db8::10", 3306u)]
+    [DataRow("::ffff:192.0.2.1", 3306u)]
+    [DataRow("fe80::1%eth0", 3306u)]
+    [DataRow("::1", 5432u)]
+    [DataRow("fe80::1", 5432u)]
+    [DataRow("2001:db8::10", 5432u)]
+    [DataRow("::ffff:192.0.2.1", 5432u)]
+    [DataRow("fe80::1%eth0", 5432u)]
+    public void F1ServerDbContextSplitServerAddressIpv6WithoutBracketsKeepsValueAsHost(string server, uint defaultPort)
+    {
+        AssertSplit(server, defaultPort, server, defaultPort);
+    }
+
+    /// <summary>
+    /// Test to verify that an IPv6 address in brackets, with or without port, is returned without the brackets
+    /// </summary>
+    /// <param name="server">Configured server address</param>
+    /// <param name="defaultPort">Default port of the provider</param>
+    /// <param name="expectedHost">Expected host</param>
+    /// <param name="expectedPort">Expected port</param>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow("[::1]", 3306u, "::1", 3306u)]
+    [DataRow("[::1]:", 3306u, "::1", 3306u)]
+    [DataRow("[::1]:5432", 3306u, "::1", 5432u)]
+    [DataRow("[2001:db8::10]:6543", 3306u, "2001:db8::10", 6543u)]
+    [DataRow("[::1]:abc", 3306u, "::1", 3306u)]
+    [DataRow("[fe80::1%eth0]:5432", 3306u, "fe80::1%eth0", 5432u)]
+    [DataRow("[::1]", 5432u, "::1", 5432u)]
+    [DataRow("[::1]:", 5432u, "::1", 5432u)]
+    [DataRow("[::1]:5432", 5432u, "::1", 5432u)]
+    [DataRow("[2001:db8::10]:6543", 5432u, "2001:db8::10", 6543u)]
+    [DataRow("[::1]:abc", 5432u, "::1", 5432u)]
+    [DataRow("[fe80::1%eth0]:5432", 5432u, "fe80::1%eth0", 5432u)]
+    public void F1ServerDbContextSplitServerAddressBracketedIpv6ReturnsHostAndPort(string server, uint defaultPort, string expectedHost, uint expectedPort)
+    {
+        AssertSplit(server, defaultPort, expectedHost, expectedPort);
+    }
+
+    /// <summary>
+    /// Test to verify that an empty host part gives localhost
+    /// </summary>
+    /// <param name="defaultPort">Default port of the provider</param>
+    [TestMethod]
+    [TestCategory("AC6")]
+    [DataRow(3306u)]
+    [DataRow(5432u)]
+    public void F1ServerDbContextSplitServerAddressEmptyHostReturnsLocalhost(uint defaultPort)
+    {
+        AssertSplit(":5432", defaultPort, "localhost", 5432u);
+    }
+
+    /// <summary>
+    /// Test to verify that a port outside 1 to 65535 gives the default port
+    /// </summary>
+    /// <param name="server">Configured server address</param>
+    /// <param name="defaultPort">Default port of the provider</param>
+    /// <param name="expectedHost">Expected host</param>
+    [TestMethod]
+    [TestCategory("AC7")]
+    [DataRow("db:0", 3306u, "db")]
+    [DataRow("db:65536", 3306u, "db")]
+    [DataRow("db:4294967295", 3306u, "db")]
+    [DataRow("[::1]:70000", 3306u, "::1")]
+    [DataRow("db:0", 5432u, "db")]
+    [DataRow("db:65536", 5432u, "db")]
+    [DataRow("db:4294967295", 5432u, "db")]
+    [DataRow("[::1]:70000", 5432u, "::1")]
+    public void F1ServerDbContextSplitServerAddressPortOutOfRangeReturnsDefaultPort(string server, uint defaultPort, string expectedHost)
+    {
+        AssertSplit(server, defaultPort, expectedHost, defaultPort);
+    }
+
+    /// <summary>
+    /// Test to verify that a bracketed IPv6 host with port reaches the PostgreSQL connection string without brackets
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void F1ServerDbContextBuildOptionsPostgreSqlBracketedIpv6HostUsesHostWithoutBrackets()
+    {
+        BuildOptionsWithEnvironment("3", "[::1]:1");
+
+        var connectionString = new NpgsqlConnectionStringBuilder(F1ServerDbContext.ConnectionString);
+
+        Assert.AreEqual("::1", connectionString.Host, $"The IPv6 host must reach the connection string without brackets: {F1ServerDbContext.ConnectionString}");
+        Assert.AreEqual(1, connectionString.Port, $"The port after the brackets must reach the connection string: {F1ServerDbContext.ConnectionString}");
+    }
+
+    /// <summary>
+    /// Test to verify that a bracketed IPv6 host with port reaches the MariaDB / MySQL connection string without
+    /// brackets; the server is not reachable, so the option building ends with a database exception
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void F1ServerDbContextBuildOptionsMariaDbBracketedIpv6HostUsesHostWithoutBrackets()
+    {
+        Assert.ThrowsExactly<DbException>(() => BuildOptionsWithEnvironment("1", "[::1]:1"), "An unreachable MariaDB / MySQL server must end the option building!");
+
+        var connectionString = new MySqlConnectionStringBuilder(F1ServerDbContext.ConnectionString);
+
+        Assert.AreEqual("::1", connectionString.Server, $"The IPv6 host must reach the connection string without brackets: {F1ServerDbContext.ConnectionString}");
+        Assert.AreEqual(1u, connectionString.Port, $"The port after the brackets must reach the connection string: {F1ServerDbContext.ConnectionString}");
     }
 
     /// <summary>
