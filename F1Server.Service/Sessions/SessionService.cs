@@ -446,7 +446,7 @@ public class SessionService
                 }
                 finally
                 {
-                    // Even a failing removal can have removed parts of the session
+                    // Every delete that matched a session invalidates the list, whether it succeeded or not
                     _appData.InvalidateSessionList();
                 }
             }

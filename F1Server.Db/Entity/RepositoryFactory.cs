@@ -207,7 +207,7 @@ public sealed class RepositoryFactory : IDisposable
     /// <returns><c>true</c> when the operation succeeded and the transaction was committed; <c>false</c> without a context</returns>
     public Task<bool> ExecuteInTransactionAsync(Func<Task<bool>> operation)
     {
-        return _dbContext == null
+        return _dbContext is null
                    ? Task.FromResult(false)
                    : TransactionRunner.ExecuteAsync(_dbContext, operation);
     }
