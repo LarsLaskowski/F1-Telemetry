@@ -43,6 +43,11 @@ public class ChampionshipControllerTests
     private const string NoRunningChampionshipMessage = "No running championship for the game version of the session!";
 
     /// <summary>
+    /// Text of the answer to a session of a track the running championship lacks
+    /// </summary>
+    private const string TrackNotInChampionshipMessage = "Track is not part of the championship!";
+
+    /// <summary>
     /// Track number no track of the test database has
     /// </summary>
     private const long UnknownTrackNumber = 999001;
@@ -113,6 +118,28 @@ public class ChampionshipControllerTests
         race2 = ControllerTestData.AddSession(SessionType.Race2, isFinished: true, gameVersionId);
 
         return ControllerTestData.AddChampionship(gameVersionId);
+    }
+
+    /// <summary>
+    /// Adds a championship with a given database id
+    /// </summary>
+    /// <param name="championshipId">Database id of the championship</param>
+    /// <param name="gameVersionId">Database id of the game version</param>
+    /// <param name="number">Season number</param>
+    private static void AddChampionshipWithId(long championshipId, long gameVersionId, ushort number)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var championshipEntity = new ChampionshipEntity
+                                     {
+                                         Id = championshipId,
+                                         GameVersionId = gameVersionId,
+                                         Mode = ChampionshipMode.Career,
+                                         Number = number
+                                     };
+
+            Assert.IsTrue(dbFactory.GetRepository<ChampionshipRepository>()?.Add(championshipEntity), "Championship entity could not be added to the database!");
+        }
     }
 
     #endregion // Static methods
@@ -949,6 +976,188 @@ public class ChampionshipControllerTests
 
         Assert.IsTrue(isRaceActive, "The race in the sprint slot should be reported as active!");
         Assert.IsTrue(isRace2Active, "The race 2 in the race slot should be reported as active!");
+    }
+
+    /// <summary>
+    /// Verifies that the tracks of a created championship are stored in the order of the request
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task ChampionshipControllerCreateChampionshipStoresTracksInRequestOrder()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3813);
+
+        // The tracks are added in ascending number order, so the reversed request differs from the database order
+        var requestedNumbers = ControllerTestData.AddTracks(ChampionshipTrackCount);
+
+        requestedNumbers.Reverse();
+
+        var result = await CreateController().CreateChampionship(new ChampionshipCreateData
+                                                                 {
+                                                                     GameVersionId = gameVersionId,
+                                                                     Mode = (int)ChampionshipMode.Career,
+                                                                     Tracks = requestedNumbers
+                                                                 })
+                                             .ConfigureAwait(false);
+
+        Assert.IsTrue((result as OkObjectResult)?.Value as bool?, "Creating the championship should report success!");
+
+        var storedNumbers = await LoadStoredTrackNumbersAsync(gameVersionId).ConfigureAwait(false);
+
+        Assert.AreSequenceEqual(requestedNumbers, storedNumbers, "The tracks should be stored in the order of the request!");
+    }
+
+    /// <summary>
+    /// Verifies that a championship marked finished is never the running one
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public async Task ChampionshipControllerIsActiveChampionshipIgnoresFinishedChampionship()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3814);
+
+        var sessionId = ControllerTestData.AddSession(SessionType.Qualifying3, isFinished: true, gameVersionId);
+
+        var runningChampionshipId = ControllerTestData.AddChampionship(gameVersionId);
+
+        ControllerTestData.AddChampionshipWithState(gameVersionId, ChampionshipMode.Career, true, ControllerTestData.TrackId);
+
+        var activeChampionship = await CreateController().IsActiveChampionship(sessionId).ConfigureAwait(false);
+
+        Assert.AreEqual(runningChampionshipId, activeChampionship, "A newer championship marked finished should not be the running one!");
+    }
+
+    /// <summary>
+    /// Verifies that a session of another formula has no running championship
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC9")]
+    public async Task ChampionshipControllerIsActiveChampionshipForF2SessionReturnsZero()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3815);
+
+        var sessionId = ControllerTestData.AddSessionOfTrack(SessionType.Qualifying3, true, gameVersionId, ControllerTestData.TrackId, Formula.F2);
+
+        ControllerTestData.AddChampionship(gameVersionId);
+
+        var activeChampionship = await CreateController().IsActiveChampionship(sessionId).ConfigureAwait(false);
+
+        Assert.AreEqual(0, activeChampionship, "A session of another formula should not belong to a championship!");
+    }
+
+    /// <summary>
+    /// Verifies that a session of a track the running championship lacks is answered with the track text
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public async Task ChampionshipControllerAddToChampionshipForTrackOutsideChampionshipReturnsNotFound()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3816);
+
+        var sessionId = ControllerTestData.AddSession(SessionType.Qualifying3, isFinished: true, gameVersionId);
+
+        // The running championship holds no track at all
+        ControllerTestData.AddChampionshipWithState(gameVersionId, ChampionshipMode.Career, false, null);
+
+        var result = await CreateController().AddToChampionship(sessionId).ConfigureAwait(false);
+
+        var notFound = Assert.IsInstanceOfType<NotFoundObjectResult>(result, "A track outside the running championship should be answered with not found!");
+
+        Assert.AreEqual(TrackNotInChampionshipMessage, notFound.Value, "The answer should carry the track text, not the no running championship text!");
+    }
+
+    /// <summary>
+    /// Verifies that the difficulty of every empty slot of a championship track is zero
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC11")]
+    public async Task ChampionshipControllerGetReturnsZeroDifficultyForEmptySlots()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3817);
+
+        var championshipId = ControllerTestData.AddChampionshipWithState(gameVersionId, ChampionshipMode.Career, false, null);
+
+        ControllerTestData.AddChampionshipTrack(championshipId, null, null, null, null);
+
+        var championship = await GetChampionshipAsync(championshipId).ConfigureAwait(false);
+
+        Assert.HasCount(1, championship.Tracks, "The single track should be returned!");
+
+        var trackData = championship.Tracks[0];
+
+        Assert.AreEqual(0, trackData.QualifyingDifficulty, "An empty qualifying slot should have difficulty zero!");
+        Assert.AreEqual(0, trackData.SprintQualifyingDifficulty, "An empty sprint qualifying slot should have difficulty zero!");
+        Assert.AreEqual(0, trackData.SprintDifficulty, "An empty sprint slot should have difficulty zero!");
+        Assert.AreEqual(0, trackData.RaceDifficulty, "An empty race slot should have difficulty zero!");
+    }
+
+    /// <summary>
+    /// Verifies that the seasons of one game version are returned by their database id, whatever order they were inserted in
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC12")]
+    public async Task ChampionshipControllerGetOrdersSeasonsOfOneGameVersionById()
+    {
+        const long lowerId = 9100001;
+        const long higherId = 9100002;
+
+        var gameVersionId = ControllerTestData.AddGameVersion(3818);
+
+        // The higher id is inserted first, so the insertion order differs from the id order
+        AddChampionshipWithId(higherId, gameVersionId, 2);
+        AddChampionshipWithId(lowerId, gameVersionId, 1);
+
+        var championships = await CreateController().Get().ConfigureAwait(false);
+
+        var ids = championships.Where(c => c.ChampionshipId is lowerId or higherId)
+                               .Select(c => c.ChampionshipId)
+
+                               .ToList();
+        List<long> expectedIds = [lowerId, higherId];
+
+        Assert.AreSequenceEqual(expectedIds, ids, "The seasons should be ordered by their id!");
+    }
+
+    /// <summary>
+    /// Reads the track numbers of the tracks of the championship of a game version in their stored order
+    /// </summary>
+    /// <param name="gameVersionId">Database id of the game version</param>
+    /// <returns>Track numbers</returns>
+    private async Task<List<long>> LoadStoredTrackNumbersAsync(long gameVersionId)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var championshipQuery = dbFactory.GetRepository<ChampionshipRepository>()?.GetQuery();
+            var championshipTrackQuery = dbFactory.GetRepository<ChampionshipTrackRepository>()?.GetQuery();
+            var trackQuery = dbFactory.GetRepository<TrackRepository>()?.GetQuery();
+
+            Assert.IsNotNull(championshipQuery, "Championship query should be resolvable!");
+            Assert.IsNotNull(championshipTrackQuery, "Championship track query should be resolvable!");
+            Assert.IsNotNull(trackQuery, "Track query should be resolvable!");
+
+            var championship = await championshipQuery.FirstOrDefaultAsync(c => c.GameVersionId == gameVersionId, TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.IsNotNull(championship, "The created championship should be stored!");
+
+            var trackIds = await championshipTrackQuery.Where(t => t.ChampionshipId == championship.Id)
+                                                       .OrderBy(t => t.Id)
+                                                       .Select(t => t.TrackId)
+                                                       .ToListAsync(TestContext.CancellationToken)
+                                                       .ConfigureAwait(false);
+
+            var numbersById = await trackQuery.Where(t => trackIds.Contains(t.Id))
+                                              .ToDictionaryAsync(t => t.Id, t => (long)t.TrackNumber, TestContext.CancellationToken)
+                                              .ConfigureAwait(false);
+
+            return trackIds.Select(id => numbersById[id])
+                           .ToList();
+        }
     }
 
     /// <summary>

@@ -139,4 +139,12 @@ describe('ChampionshipViewData', () =>
     expect(missing.isTracksLoaded).toBe(true);
     expect(missing.tracks).toEqual([]);
   });
+
+  // Acceptance criterion AC4
+  it('AC4: leaves out an unknown mode', () =>
+  {
+    const names = [3, 99, -1].map(mode => createChampionship({ mode: mode, tracks: [] }).championshipName);
+
+    expect(names).toEqual(['F1 25 - Season 2', 'F1 25 - Season 2', 'F1 25 - Season 2']);
+  });
 });
