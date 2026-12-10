@@ -1,6 +1,6 @@
 # 0014: The session time table drops the fields it never filled
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** Sessions
 - **Source:** Issue #729

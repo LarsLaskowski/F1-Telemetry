@@ -1,6 +1,6 @@
 # 0011: The session code of a stored session stays unpublished
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** Sessions
 - **Source:** Issue #729

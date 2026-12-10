@@ -1,6 +1,6 @@
 # 0012: Deleting a session empties its championship slots in one transaction
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** Sessions
 - **Source:** Issue #729

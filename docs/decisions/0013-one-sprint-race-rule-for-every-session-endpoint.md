@@ -1,6 +1,6 @@
 # 0013: One sprint race rule over the finished sessions for every session endpoint
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** Sessions
 - **Source:** Issue #729
