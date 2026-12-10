@@ -20,7 +20,7 @@ public class DriverViewData
     /// <summary>
     /// Driver name
     /// </summary>
-    public string DriverName { get; set; }
+    public string DriverName { get; set; } = string.Empty;
 
     /// <summary>
     /// Car number
@@ -30,12 +30,12 @@ public class DriverViewData
     /// <summary>
     /// Nationality
     /// </summary>
-    public string Nationality { get; set; }
+    public string Nationality { get; set; } = string.Empty;
 
     /// <summary>
     /// Team name
     /// </summary>
-    public string TeamName { get; set; }
+    public string TeamName { get; set; } = string.Empty;
 
     #endregion // Properties
 }
