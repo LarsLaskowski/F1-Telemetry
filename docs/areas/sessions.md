@@ -61,7 +61,7 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
   that is not stored are discarded.
 - **Final classification:** one entry per participant with finish position, grid position, laps completed, best lap time
   (ms), total race time (s), number of penalties, penalty time, pit stops and result status. It is stored from the Final
-  Classification packet; a repeated packet updates the entries.
+  Classification packet, also when that packet itself finishes the session; a repeated packet updates the entries.
 - When the final classification is stored, all laps of the session with an implausible lap time, including every lap
   not completed by then, are deleted together with their telemetry.
 

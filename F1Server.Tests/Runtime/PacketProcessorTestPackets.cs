@@ -19,6 +19,11 @@ internal static class PacketProcessorTestPackets
     /// </summary>
     private const int SessionIdOffset = 7;
 
+    /// <summary>
+    /// Offset of the four character event code of an F1 2025 event packet
+    /// </summary>
+    private const int EventCodeOffset = 29;
+
     #endregion // Constants
 
     #region Methods
@@ -62,6 +67,32 @@ internal static class PacketProcessorTestPackets
         Assert.AreEqual(sessionId, packetData.PacketHeader.UniqueSessionId, $"Session identifier of {fileName} was not replaced!");
 
         return packetData;
+    }
+
+    /// <summary>
+    /// Creates the session end event packet (<c>SEND</c>) of a session, built from the session start event sample
+    /// </summary>
+    /// <param name="sessionId">Unique session identifier the packet gets</param>
+    /// <returns>Received packet data</returns>
+    public static ReceivedPacketData GetSessionEndPacket(ulong sessionId)
+    {
+        return GetPacketData("F1-2025-MelbourneRace-Event-SessionStart.packet", sessionId, raw => "SEND"u8.CopyTo(raw.AsSpan(EventCodeOffset)));
+    }
+
+    /// <summary>
+    /// Starts a recorded session with the session start event and the first session packet and checks that it was stored
+    /// </summary>
+    /// <param name="packetProcessor">Packet processor receiving the packets</param>
+    /// <param name="sessionId">Unique session identifier of the started session</param>
+    /// <returns>Database id of the started session</returns>
+    public static long StartSession(PacketProcessor packetProcessor, ulong sessionId)
+    {
+        Assert.IsTrue(packetProcessor.ProcessPacket(GetPacketData("F1-2025-MelbourneRace-Event-SessionStart.packet", sessionId)), "Session start event not correctly processed!");
+        Assert.IsTrue(packetProcessor.ProcessPacket(GetPacketData("F1-2025-MelbourneRace-SessionFirst.packet", sessionId)), "Session packet not correctly processed!");
+        Assert.IsNotNull(packetProcessor.Session, "No session runtime data after the session packet!");
+        Assert.AreNotEqual(0, packetProcessor.Session.SessionDbId, "Session was not stored in the database!");
+
+        return packetProcessor.Session.SessionDbId;
     }
 
     #endregion // Methods

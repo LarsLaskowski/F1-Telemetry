@@ -91,8 +91,15 @@ specification `docs/F1 20XX Telemetry.md`):
   recordable when the session type is Time Trial or unknown, the formula is Supercars or Esports, the session is a
   network (online) game, or the safety car status is formation lap. Until a recordable Session packet arrives, no
   packet of the session is evaluated; every further Session packet is checked again.
+- A recordable Session packet whose track number is not in the track list starts no recording: one warning names
+  the session code and the track number, and nothing of the session is evaluated until the session id changes.
 - A recorded session in which a Participants packet names a car of the multiplayer team (team id `41`) is a network
-  game too: recording of it stops with that packet.
+  game too: recording of it stops with that packet, and the session is removed with its car telemetry, laps, final
+  classifications, participants and session attributes.
+- From F1 2021 on, the packets that follow the end of a recorded session are held back when a packet other than the
+  Final Classification packet ended it. Holding back ends with the Final Classification packet, which is evaluated
+  first, or with the first packet of another session, which is evaluated after the held packets; the held packets
+  are evaluated in arrival order. A Final Classification packet that ends the session holds nothing back.
 - How a recorded session continues and when it counts as finished is described in [Sessions](sessions.md).
 
 ### Raw packet logging
@@ -157,6 +164,8 @@ specification `docs/F1 20XX Telemetry.md`):
 - [0006: Raw packet logging runs only in the container](../decisions/0006-raw-packet-logging-only-in-the-container.md)
 - [0007: Packets of unsupported game versions are ignored before session tracking](../decisions/0007-packets-of-unsupported-game-versions-are-ignored.md)
 - [0008: Time trial sessions stay unrecorded and the time trial processor is removed](../decisions/0008-time-trial-processor-removed.md)
+- [0009: Sessions on unknown tracks are not recorded](../decisions/0009-sessions-on-unknown-tracks-are-not-recorded.md)
+- [0010: Packets held back after a session end are released by the next session](../decisions/0010-held-back-packets-are-released-by-the-next-session.md)
 
 ## Not here
 

@@ -2,6 +2,11 @@ using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
 using F1Server.Db.Entity.Tables;
 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace F1Server.Tests.Repositories;
 
 /// <summary>
@@ -51,9 +56,82 @@ public class CarTelemetryRepositoryTests
         return lapEntity.Id;
     }
 
+    /// <summary>
+    /// Creates the SQL generation helper of a provider from a context that never opens a connection
+    /// </summary>
+    /// <param name="configure">Configures the provider of the context</param>
+    /// <returns>SQL generation helper of the provider</returns>
+    private static ISqlGenerationHelper GetSqlGenerationHelper(Action<DbContextOptionsBuilder> configure)
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<DbContext>();
+
+        configure(optionsBuilder);
+
+        using (var context = new DbContext(optionsBuilder.Options))
+        {
+            return ((IInfrastructure<IServiceProvider>)context).Instance.GetRequiredService<ISqlGenerationHelper>();
+        }
+    }
+
     #endregion // Static methods
 
     #region Test methods
+
+    /// <summary>
+    /// Verifies that the PostgreSQL statement delimits every table and column with double quotes
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void CarTelemetryRepositoryCreateRemoveBySessionIdStatementPostgreSqlQuotesIdentifiers()
+    {
+        var helper = GetSqlGenerationHelper(o => o.UseNpgsql("Host=localhost;Database=scratch"));
+
+        var statement = CarTelemetryRepository.CreateRemoveBySessionIdStatement(helper, false);
+
+        Assert.AreEqual("DELETE FROM \"CarTelemetries\" WHERE \"LapNumberId\" IN (SELECT \"Id\" FROM \"Laps\" WHERE \"SessionId\" = @p0)", statement, "The PostgreSQL statement must quote every identifier!");
+    }
+
+    /// <summary>
+    /// Verifies that the PostgreSQL statement for invalid lap times quotes the lap time column too
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void CarTelemetryRepositoryCreateRemoveBySessionIdStatementInvalidLapTimesOnlyPostgreSqlQuotesIdentifiers()
+    {
+        var helper = GetSqlGenerationHelper(o => o.UseNpgsql("Host=localhost;Database=scratch"));
+
+        var statement = CarTelemetryRepository.CreateRemoveBySessionIdStatement(helper, true);
+
+        Assert.AreEqual("DELETE FROM \"CarTelemetries\" WHERE \"LapNumberId\" IN (SELECT \"Id\" FROM \"Laps\" WHERE \"SessionId\" = @p0 AND \"IsInvalidLapTime\" = 1)", statement, "The PostgreSQL statement for invalid lap times must quote every identifier!");
+    }
+
+    /// <summary>
+    /// Verifies that the SQL Server statement delimits every table and column with brackets
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void CarTelemetryRepositoryCreateRemoveBySessionIdStatementSqlServerBracketsIdentifiers()
+    {
+        var helper = GetSqlGenerationHelper(o => o.UseSqlServer("Server=localhost;Database=scratch"));
+
+        var statement = CarTelemetryRepository.CreateRemoveBySessionIdStatement(helper, true);
+
+        Assert.AreEqual("DELETE FROM [CarTelemetries] WHERE [LapNumberId] IN (SELECT [Id] FROM [Laps] WHERE [SessionId] = @p0 AND [IsInvalidLapTime] = 1)", statement, "The SQL Server statement must delimit every identifier with brackets!");
+    }
+
+    /// <summary>
+    /// Verifies that the MySQL statement delimits every table and column with backticks
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void CarTelemetryRepositoryCreateRemoveBySessionIdStatementMySqlBackticksIdentifiers()
+    {
+        var helper = GetSqlGenerationHelper(o => o.UseMySql("Server=localhost;Database=scratch", new MySqlServerVersion(new Version(8, 0))));
+
+        var statement = CarTelemetryRepository.CreateRemoveBySessionIdStatement(helper, true);
+
+        Assert.AreEqual("DELETE FROM `CarTelemetries` WHERE `LapNumberId` IN (SELECT `Id` FROM `Laps` WHERE `SessionId` = @p0 AND `IsInvalidLapTime` = 1)", statement, "The MySQL statement must delimit every identifier with backticks!");
+    }
 
     /// <summary>
     /// Verifies that RemoveBySessionId removes the telemetry of all laps of the session

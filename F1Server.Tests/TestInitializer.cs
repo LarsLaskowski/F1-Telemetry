@@ -1,4 +1,6 @@
 ﻿using F1Server.Db.Entity;
+using F1Server.Db.Entity.Repositories;
+using F1Server.Db.Entity.Tables;
 using F1Server.Tests.Data;
 
 // The tests share static state (repository caches, the in-memory database), so they run one after another
@@ -28,9 +30,33 @@ public static class TestInitializer
             dbFactory.InitDatabase();
         }
 
+        SeedTracks();
+
         var isPrepared = TestData.PrepareDatabase();
 
         Assert.IsTrue(isPrepared, "Database preparation failed!");
+    }
+
+    /// <summary>
+    /// Adds the tracks of the game to the in-memory database, a session is recorded only on a known track
+    /// </summary>
+    private static void SeedTracks()
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var trackRepository = dbFactory.GetRepository<TrackRepository>();
+
+            for (var trackNumber = 0; trackNumber <= 42; trackNumber++)
+            {
+                var isAdded = trackRepository?.Add(new TrackEntity
+                                                   {
+                                                       TrackNumber = trackNumber,
+                                                       Name = $"Test Track {trackNumber}"
+                                                   });
+
+                Assert.IsTrue(isAdded, "Track entity could not be added to the database!");
+            }
+        }
     }
 
     #endregion // Methods

@@ -105,5 +105,14 @@ internal static partial class PacketProcessorLog
     [LoggerMessage(EventId = 11, Level = LogLevel.Information, Message = "New session started with id {SessionId}")]
     public static partial void NewSessionStarted(this ILogger logger, ulong sessionId);
 
+    /// <summary>
+    /// Logs a recordable session that is not recorded because its track number is unknown
+    /// </summary>
+    /// <param name="logger">Logger instance</param>
+    /// <param name="sessionId">Unique id of the session</param>
+    /// <param name="trackNumber">Track number of the Session packet</param>
+    [LoggerMessage(EventId = 12, Level = LogLevel.Warning, Message = "Session {SessionId} is not recorded: track number {TrackNumber} is unknown")]
+    public static partial void UnknownTrackSessionNotRecorded(this ILogger logger, ulong sessionId, int trackNumber);
+
     #endregion // Methods
 }
