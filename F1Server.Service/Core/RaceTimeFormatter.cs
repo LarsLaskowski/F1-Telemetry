@@ -35,7 +35,7 @@ public static class RaceTimeFormatter
     /// <returns>Formatted total race time</returns>
     public static string FormatTotalRaceTime(TimeSpan totalRaceTime)
     {
-        var minutesPart = totalRaceTime.ToString(MinutesFormat);
+        var minutesPart = totalRaceTime.ToString(MinutesFormat, CultureInfo.InvariantCulture);
 
         return totalRaceTime.TotalHours < 1 ? minutesPart : $"{(int)totalRaceTime.TotalHours}:{minutesPart}";
     }
