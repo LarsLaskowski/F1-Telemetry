@@ -42,9 +42,11 @@ relies on the guarantees stated here (implemented in `F1Server.Db` and the three
   | `F1SERVER_DB_MSSQL_TRUST_SERVER_CERTIFICATE` | Microsoft SQL Server only: trust the server's TLS certificate | `true` |
 
 - Format of `F1SERVER_DB_HOST`:
-  - MariaDB / MySQL: `host` or `host:port`. Without a port, or with a port that is not a number, port `3306` is used.
-  - PostgreSQL: `host` or `host:port`, for example `db` or `db:5432`. Without a port, or with a port that is not a
-    number, port `5432` is used.
+  - MariaDB / MySQL and PostgreSQL: `host`, `host:port`, an IPv6 address without a port (`::1`) or an IPv6 address in
+    brackets with or without `:port` (`[::1]:5432`). An IPv6 address takes a port only in brackets. A zone id is written
+    plainly (`fe80::1%eth0`, not `%25eth0`). Without a port, or with a port that is not a number from 1 to 65535, the
+    default port is used (`3306` for MariaDB / MySQL, `5432` for PostgreSQL). An empty host (`:5432`) gives
+    `localhost`. Any other value with colons is split at its first colon.
   - Microsoft SQL Server: the value is used unchanged as the SQL Server data source, so it follows SQL Server's own
     syntax (`host`, `host,port`, `host\instance`).
 - Microsoft SQL Server is reached with SQL Server authentication (user and password), never with integrated Windows

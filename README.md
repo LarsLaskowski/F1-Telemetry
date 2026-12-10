@@ -95,7 +95,7 @@ The database schema is created and migrated automatically on startup. On a fresh
 | Variable | Description |
 | --- | --- |
 | `F1SERVER_DATABASE_TYPE` | Database provider: `1` (MariaDB/MySQL), `2` (MSSQL) or `3` (PostgreSQL). |
-| `F1SERVER_DB_HOST` | Database host: `host` or `host:port` for MariaDB/MySQL and PostgreSQL (the provider's default port without one), SQL Server data source syntax for MSSQL. |
+| `F1SERVER_DB_HOST` | Database host: `host`, `host:port`, `::1` or `[::1]:5432` for MariaDB/MySQL and PostgreSQL (the provider's default port without one; see [Storage](docs/areas/storage.md)), SQL Server data source syntax for MSSQL. |
 | `F1SERVER_DB_NAME` | Database name. Required together with `F1SERVER_DB_HOST`. |
 | `F1SERVER_DB_USER` | Database user. |
 | `F1SERVER_DB_PASSWORD` | Database password. |
