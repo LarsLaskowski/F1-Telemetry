@@ -3,30 +3,15 @@
 Source: Issue #730
 Tier: standard — behavior of the championship endpoints and pages changes (validation, assignment rule, answers); no security control is created, changed or removed.
 Security areas touched: Anonymous Web API (`ChampionshipController` POST actions: input validation and answers of `CreateChampionship` and `AddToChampionship`)
+Plan size: eight checklist items of the issue plus #759 and the create transaction, across service, controller and four web app files, give 14 criteria with their tests; splitting them would leave one area document edited by three PRs in a row.
 
 ## Problem / root cause
 
-- **Create dialog.** `createchampionship.component.ts:42-72` keys its track map by a private position (`mapIndex`)
-  and sends `TrackData.index`: Madrid as `37` (`:72`, the game and the seed use `42`: `TrackSeedConfiguration.cs:384`,
-  `PacketToSessionData.cs:274`), "Austria (Steyr)" as `17` (`:71`, a second Austria). `track-order.ts:6-12` holds
-  those map keys, not game track numbers; its comment (`:3`) says otherwise. `createChampionship` (`:202-208`)
-  iterates `this.tracks`, every track ever ticked, not `gameTracks`.
-- **Championships page.** `sortTracks` (`championships.component.ts:151-174`) compares the map keys with the game
-  track numbers of the loaded tracks: every track above 20 lands on a wrong slot or none, and an unmatched track is
-  dropped (`:169-172`). The name (`championshipviewdata.ts:33`) has no mode, and the API returns none.
-- **Create service.** `CreateChampionshipAsync` checks the count on the request (`ChampionshipService.cs:269-273`),
-  then skips unknown numbers (`:517-545`) and ignores a failed track insert (`:533-538`); duplicates pass; `mode` is
-  cast unchecked (`:287`, `:299`). `LoadTracks` (`:484-488`) leaves `Tracks` `null` for a championship without
-  tracks; the app then throws on `tracks.length` (`championshipviewdata.ts:73`), and with `[]` it never resolves
-  (`:73-84`): the spinner stays.
-- **Assignment.** Both lookups take `FirstOrDefaultAsync` without order over the unfinished championships of the game
-  version (`:121-122`, `:248-249`); nothing writes `IsFinished`. `GetActiveChampionshipIdAsync` requires formula `0`
-  (`:115`); `AddSessionToChampionshipAsync` checks neither formula nor type, and the controller's default arm
-  (`ChampionshipController.cs:187`) answers "Track is not part of the championship!" also for no championship
-  (`:584-586`) and a type without slot (`SetChampionShipSession` default, `:689-693`).
-- **Difficulty.** `LoadTracks` (`:494-501`) never sets the four difficulty fields.
-- Related defect found: `GetChampionshipsAsync` orders by game version only (`:67`), so seasons of one game version
-  come in no defined order.
+Every item of the issue is confirmed by reading; the causes, with file and line, are the rows of *Verified facts*
+(dialog and page: 1–6; create service and app hang: 7–9; assignment: 10–12; sprint rule, issue #759: 21; difficulty:
+13). Found on the way: the create writes the championship and each track separately (row 22), and
+`GetChampionshipsAsync` orders by game version only (`ChampionshipService.cs:67`), so seasons of one game version come
+in no defined order.
 
 ## Verified facts
 
@@ -46,9 +31,13 @@ Security areas touched: Anonymous Web API (`ChampionshipController` POST actions
 | 12 | `AddToChampionship` checks neither formula nor type; misleading 404 | `ChampionshipService.cs:242-254`, `:584-598`, controller `:182-188` | confirmed |
 | 13 | Stored sessions carry an AI difficulty; the page shows `raceDifficulty` when `> 0` | `SessionEntity.cs:81`, `championships.component.html:69-71` | confirmed |
 | 14 | Enums serialize as numbers (no `JsonStringEnumConverter`) | grep over `F1Server.WebApi`, `F1Server` | confirmed |
-| 15 | The sprint rule's shared form (`SprintRaceDetector`) exists only on PR #761's branch | `git show origin/main:F1Server.Service/Sessions/SprintRaceDetector.cs` fails; present on `claude/ecstatic-thompson-q2olq3` | confirmed |
+| 15 | The shared sprint rule and its loader are on the base: `SprintRaceDetector.MarkSprintRaces` and the private `SessionService.LoadFinishedSessionsOfTrackAsync` (finished sessions of the track and game version, joined with their attributes) | `SprintRaceDetector.cs`, `SessionService.cs:141-146`, `:650-671` | confirmed |
+| 19 | `RepositoryFactory.ExecuteInTransactionAsync` runs an operation in one transaction inside the retry strategy and clears the change tracker before each attempt; the in-memory provider ignores transactions | `TransactionRunner.cs`, `RepositoryFactory.cs:208-213`, `F1ServerDbContext.cs:499-500` | confirmed |
+| 20 | Test sessions of `ControllerTestData.AddSession` get attributes, so the joined loader sees them | `ControllerTestData.cs`, private `AddSession` | confirmed |
 | 16 | The existing championship controller tests each use their own game version | `ChampionshipControllerTests.cs:326-490` (`AddGameVersion(3782…3795)`) | confirmed |
 | 17 | The demo's `championship.json` is `[]`; no demo data change | `F1ServerApp/src/demo-data/api/championship.json` | confirmed |
+| 21 | `AdjustSessionTypeAsync` (used by `AddToChampionship` and `IsSessionInChampionshipActive`) keeps a shootout-only copy over all stored sessions | `ChampionshipService.cs:192`, `:252`, `:624-643` | confirmed |
+| 22 | The championship row and each track are saved separately; a failed track insert is ignored | `ChampionshipService.cs:305-310`, `:533-538` | confirmed |
 | 18 | With the EF in-memory provider an unordered `FirstOrDefaultAsync` returns the first inserted championship, so the AC8 tests fail on the current code | to verify: the Tester, step 5 (the AC8 tests must fail before the fix) | unverified |
 
 ## Acceptance criteria
@@ -83,6 +72,11 @@ Security areas touched: Anonymous Web API (`ChampionshipController` POST actions
 - AC11: `GET api/Championship` fills `qualifyingDifficulty`, `sprintQualifyingDifficulty`, `sprintDifficulty` and
   `raceDifficulty` with the stored AI difficulty of the session in that slot, `0` for an empty slot.
 - AC12: `GET api/Championship` orders by game version id, then by championship id.
+- AC13: `AddToChampionship` and `IsSessionInChampionshipActive` decide whether a race is a sprint by the rule of the
+  session endpoints (`docs/areas/sessions.md`, record 0013): a race followed by a race 2 with no race between them goes
+  to the sprint slot, and a sprint shootout that was never finished does not make a race a sprint.
+- AC14: The championship and all its tracks are written in one transaction (`ExecuteInTransactionAsync`); when a write
+  fails nothing is kept and the answer is `500` with `false`.
 
 ## Tests per criterion
 
@@ -100,6 +94,8 @@ Security areas touched: Anonymous Web API (`ChampionshipController` POST actions
 | AC10 | `ChampionshipControllerAddToChampionshipWithoutRunningChampionshipReturnsNotFound`, `ChampionshipControllerAddToChampionshipForTrackOutsideChampionshipReturnsNotFound` (both assert the text) | `ChampionshipControllerTests.cs` |
 | AC11 | `ChampionshipControllerGetReturnsAiDifficultyOfSlotSessions`, `ChampionshipControllerGetReturnsZeroDifficultyForEmptySlots` | `ChampionshipControllerTests.cs` |
 | AC12 | `ChampionshipControllerGetOrdersSeasonsOfOneGameVersionById` | `ChampionshipControllerTests.cs` |
+| AC13 | `ChampionshipControllerAddToChampionshipAssignsRaceBeforeRace2AsSprint`, `ChampionshipControllerAddToChampionshipIgnoresUnfinishedSprintShootout`, `ChampionshipControllerIsSessionInChampionshipActiveReturnsTrueForSprintBeforeRace2` | `ChampionshipControllerTests.cs` |
+| AC14 | the success path: AC6's test; the rollback: `check: the Reviewer confirms that every write of the create runs inside the one ExecuteInTransactionAsync operation` (the in-memory provider ignores transactions; `TransactionRunner` itself is tested by `TransactionRunnerTests`) | `ChampionshipControllerTests.cs` |
 
 The C# tests carry `[TestCategory("ACn")]`; the Vitest titles start with the id. AC12's test is deferred if it
 cannot fail on the in-memory provider (insertion order).
@@ -116,16 +112,23 @@ Backend, `ChampionshipService` (all private helpers static, in *Private methods*
   returns the ids in request order, or `null` when a number is unknown (logged with `UnknownTrackNumber`). No `IN`
   list built from the request, so the request length needs no cap.
 - `CreateChampionshipAsync`: `IsCreateDataValid` → game version exists (`GameVersionRepository`, `AnyAsync`) →
-  `LoadTrackIdsAsync` → `InvalidData` on any failure, before anything is written. `AddTracksToChampionshipAsync` takes
-  the resolved ids and returns `false` on the first failed insert → `NotCreated` (500). Not unit-tested: the in-memory
-  provider cannot fail an insert.
+  `LoadTrackIdsAsync` → `InvalidData` on any failure, before anything is written. Then one
+  `dbFactory.ExecuteInTransactionAsync` operation (record 0012's pattern): it counts the seasons, creates a **new**
+  `ChampionshipEntity` (inside the operation, so a retry after the change tracker is cleared never re-inserts an entity
+  that already carries an id), adds it and its tracks in request order, and returns `false` on the first failed add;
+  `false` → `NotCreated` (500). `AddTracksToChampionshipAsync` takes the resolved ids and returns that `bool`.
 - `FindRunningChampionshipAsync(RepositoryFactory dbFactory, long gameVersionId)`: `DbIsFinished == 0`,
   `OrderByDescending(c => c.Id)`, first; used by both lookups (record 0015).
 - `IsSessionEligible(SessionBaseData session)`: `IsSessionTypeValid` and formula `F1Modern` or `F12026`; used by both
   lookups. `GetActiveChampionshipIdAsync` projects `SessionBaseData` like the others.
 - `AddSessionToChampionshipAsync` order: invalid id → not found → `SessionNotEligible` → `NoRunningChampionship` →
-  sprint adjustment (unchanged) → `TrackNotInChampionship` → store. `SaveSessionToChampionshipAsync` takes a non-null
+  sprint adjustment → `TrackNotInChampionship` → store. `SaveSessionToChampionshipAsync` takes a non-null
   championship.
+- `AdjustSessionTypeAsync` (closes #759): for a race, builds a `SessionViewData` (`SessionDbId`, `SessionType`,
+  `TrackId`, `GameVersionId`), loads the finished sessions with `SessionService.LoadFinishedSessionsOfTrackAsync` (made
+  `internal`, Signatures; the shared home, no copy), calls `SprintRaceDetector.MarkSprintRaces([view], finished)` and
+  copies the type back. The shootout-only query goes. Whatever #758 later bounds in `SprintRaceDetector` applies here
+  unchanged.
 - `GetChampionshipsAsync`: `.ThenBy(c => c.Id)`; `Mode` filled; session ids collected once and passed to
   `LoadGridPositionsAsync` and a new `LoadDifficultiesAsync(RepositoryFactory dbFactory, List<long> sessionIds)`
   (`Dictionary<long, int>`, `SessionEntity.AiDifficulty`, record 0016); `LoadTracks` takes both dictionaries.
@@ -159,15 +162,21 @@ Early draft PR: no
   stored without telling the caller; the dialog sends only known numbers anyway. Lost to rejecting the request (AC5).
 - **Clear all ticks when the game version changes** — also fixes AC2, but loses ticks when switching back; sending
   only the chosen calendar's ticks is the smaller change.
-- **Include the sprint rule (#759) here** — needs `SprintRaceDetector`, which exists only on the unmerged PR #761
-  (fact 15): this branch would have to stack on it or copy the class. Left to #759 and #758 (the time window the issue's
-  "same weekend" point asks for).
+- **Leave the sprint rule to #759** — `SprintRaceDetector` is now on the base (fact 15), the change is one method, and
+  the issue's item and #759 name the same defect; leaving it would keep two rules for one label. Lost: this PR closes
+  #759.
+- **Bound the rule to one weekend here (#758)** — the bound belongs to the shared rule of every session endpoint and
+  needs its own design (between two races, or a time window); doing it here would change `docs/areas/sessions.md`'s rule
+  in a championship PR. Lost: #758 stays open, and the championship follows it through the shared rule.
+- **Keep the transaction as a follow-up** — `ExecuteInTransactionAsync` is now on the base (fact 19) and the wrap is
+  a few lines in the method this change rewrites anyway. Lost: AC14.
 
 ## Affected projects and types
 
 | Project | Type / file | Change |
 | ------- | ----------- | ------ |
-| `F1Server.Service` | `Championships/ChampionshipService.cs`, `ChampionshipSessionResult.cs` | validation, running rule, eligibility, difficulty, order |
+| `F1Server.Service` | `Championships/ChampionshipService.cs`, `ChampionshipSessionResult.cs` | validation, transaction, running rule, eligibility, sprint rule, difficulty, order |
+| `F1Server.Service` | `Sessions/SessionService.cs` | `LoadFinishedSessionsOfTrackAsync` becomes `internal` |
 | `F1Server.Data` | `ViewData/ChampionshipViewData.cs` | `Mode`, `Tracks` initializer |
 | `F1Server.WebApi` | `Controllers/ChampionshipController.cs` | messages, result mapping |
 | `F1ServerApp` | `data/track-order.ts`, `data/trackdata.ts`, `data/championshipdata_api.ts`, `data/championshipviewdata.ts`, `championships/championships.component.ts`, `championships/createchampionship.component.ts` and `.html` | as *Approach* |
@@ -179,6 +188,7 @@ Early draft PR: no
 - `track-order.ts`: `export function sortByTrackOrder<T extends { trackNumber: number }>(tracks: readonly T[], gameVersionYear: number): T[]`.
 - `ChampionshipViewApiData`: `mode: number;`.
 - `TrackData`: `constructor(idx: number, name: string)`; `TrackData.mapIndex` is removed.
+- `SessionService`: `internal static async Task<List<SessionViewData>> LoadFinishedSessionsOfTrackAsync(IQueryable<SessionEntity> sessionQuery, IQueryable<SessionAttributesEntity> attrQuery, SessionViewData session)` (was `private`; body unchanged).
 
 No public C# method signature changes. The rest is private (*Approach*).
 
@@ -187,22 +197,29 @@ No public C# method signature changes. The rest is private (*Approach*).
 `F1Server.Tests/WebApi/Controllers/ChampionshipControllerTests.cs`, `F1Server.Tests/Championships/ChampionshipServiceTests.cs`,
 `F1ServerApp/src/app/data/track-order.spec.ts` (new), `F1ServerApp/src/app/data/championshipviewdata.spec.ts`,
 `F1ServerApp/src/app/championships/createchampionship.component.spec.ts` (new). The Tester adds the helpers it needs to
-`ControllerTestData.cs` (a session with formula and AI difficulty, a finished championship, a championship with given
-tracks); PR #761 also edits that file, so the orchestrator expects a merge there. Where the Tester's hook refuses a
-`*.spec.ts` path (issue #762), the orchestrator copies the file in.
+`ControllerTestData.cs` (a session with formula and AI difficulty, a finished championship); it already has
+`AddChampionshipTrack` with all four slots. Where the Tester's hook refuses a `*.spec.ts` path (issue #762), the
+orchestrator copies the file in.
 
 Existing call sites: none of a changed signature. `TrackData`'s constructor is called only in the dialog (Dev).
-Existing tests keep their inputs valid (fact 16; their track numbers are created by `AddTracks`).
+Existing tests keep their inputs valid (fact 16; their track numbers are created by `AddTracks`);
+`ChampionshipControllerAddToChampionshipAssignsSprintSession` uses a finished sprint shootout, which the shared rule
+still counts (fact 20), so it stays unchanged.
 
 Files no unit test can cover: none.
 
 ## Areas
 
-- `docs/areas/championships-statistics.md (+220 words)`: running championship (newest not finished, record 0015);
-  creation rules and AC5's text, nothing stored on rejection, 500 on a failed track insert; eligibility (formula `0`
-  and `13`, types with a slot); the new `AddToChampionship` answers; `mode`, the order, `tracks` `[]`, the four
-  difficulty fields (record 0016); *Related decisions* lists 0015 and 0016. Sprint labelling unchanged.
-- `docs/areas/web-app.md (+80 words)`: Championships page — name with mode, calendar order with other tracks after,
+- `docs/areas/championships-statistics.md` (1332 words on the base, `+250 words`): running championship (newest not
+  finished, record 0015); creation rules and AC5's text, nothing stored on rejection, the championship and its tracks
+  stored together or not at all (`500` `false`); eligibility (formula `0` and `13`, types with a slot); the new
+  `AddToChampionship` answers; "the sprint race of a sprint weekend" in *Assigning a session* becomes a link to the
+  sessions' sprint rule in `docs/areas/sessions.md` (not restated); `mode`, the order, `tracks` `[]`, the four
+  difficulty fields (record 0016); *Related decisions* ("None recorded yet") lists 0013, 0015 and 0016. #729's
+  deletion line stays.
+- `docs/areas/sessions.md`: the sentence "The list, `Session/{id}` and `SessionsOfTrack/{trackId}` apply this one
+  rule." also names the championship assignment (`+5 words`).
+- `docs/areas/web-app.md` (1986 words on the base, `+80 words`): Championships page — name with mode, calendar order with other tracks after,
   difficulty column, a championship without tracks shows an empty table; dialog — track name and game number, only the
   chosen calendar's ticks are sent, in calendar order.
 
@@ -228,12 +245,13 @@ the controller stays thin. No guarantee of `.squad/project.md` is touched.
 - `docs/decisions/0015-the-newest-running-championship-receives-sessions.md` (Proposed)
 - `docs/decisions/0016-championship-difficulty-is-the-sessions-ai-difficulty.md` (Proposed)
 
-Numbers 0011–0014 are taken by PR #761.
+The sprint rule and the transaction follow the accepted records 0013 and 0012 and need no record of their own.
+Record 0013 is unreleased (`git tag --contains af37999` prints nothing) and was edited in place in this plan step: its
+*Decision* now names the championship assignment, and its consequence about the championship's own copy is resolved
+(#758 stays named). No Dev or Tester work on the records.
 
 ## Out of scope / follow-ups
 
-- Sprint rule (issue item 7): issues #759 (shared rule) and #758 (one weekend); the PR says so and does not close
-  that item.
-- Follow-up issue: create a championship and its tracks in one transaction once PR #761's `TransactionRunner` is on
-  `main` (a failed track insert now answers 500 but leaves the rows already written).
+- The weekend bound of the sprint rule (issue item 7's "same weekend"): issue #758, through the shared rule. The PR
+  closes #730 and #759 and names #758 as still open for that part.
 - A finish action for championships: a feature, not planned (record 0015).

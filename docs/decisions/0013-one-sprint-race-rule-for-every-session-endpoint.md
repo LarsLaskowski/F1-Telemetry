@@ -24,7 +24,8 @@ applied two rules over the finished sessions (a race followed by a race 2, a rac
 
 ## Decision
 
-The session list, `Session/{id}` and `SessionsOfTrack/{trackId}` label a race as sprint by one shared rule that looks
+The session list, `Session/{id}`, `SessionsOfTrack/{trackId}` and, since issue #730, the championship assignment label
+a race as sprint by one shared rule that looks
 only at the finished sessions of the same track and game version and changes no other session type (option 1). The
 rule is stated in [Sessions](../areas/sessions.md).
 
@@ -32,6 +33,6 @@ rule is stated in [Sessions](../areas/sessions.md).
 
 - A race that is still running or was never finished is labelled by the finished sessions around it.
 - The rule has no time window: a sprint shootout of an earlier weekend at the same track and game version still marks
-  every later race there as sprint; the championship assignment keeps its own copy of the shootout rule. Both are
-  follow-up issues.
+  every later race there as sprint (issue #758). The championship assignment kept its own copy of the shootout rule
+  until issue #730 moved it onto the shared rule.
 - A rule that needs a later session (the race 2) can change the label of a stored race after the fact.

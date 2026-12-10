@@ -40,4 +40,4 @@ behavior is stated in [Championships and statistics](../areas/championships-stat
   whatever its mode.
 - The stored finished flag stays without a writer; a finish action (option 3) can be added later as a feature and
   combines with this rule.
-- Which race of a weekend counts as sprint is not decided here (issues #758 and #759).
+- Which race of a weekend counts as sprint is not decided here: the assignment uses the shared rule of record 0013.
