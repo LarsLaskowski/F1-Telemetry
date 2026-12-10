@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 
 using F1Server.Core.Exceptions;
@@ -145,16 +147,28 @@ public sealed class F1ServerDbContext : DbContext
     }
 
     /// <summary>
-    /// Splits a configured server address into host and port
+    /// Splits a configured server address into host and port. An IPv6 literal is recognized unbracketed
+    /// (<c>::1</c>, without a port) and in brackets (<c>[::1]</c> or <c>[::1]:port</c>); any other value
+    /// is split at its first colon
     /// </summary>
     /// <param name="server">Configured server address, optionally with a port as <c>host:port</c></param>
-    /// <param name="defaultPort">Port used when the address carries none or a non-numeric one</param>
+    /// <param name="defaultPort">Port used when the address carries none, a non-numeric one or one outside 1 to 65535</param>
     /// <returns>The host and the port</returns>
     internal static (string Host, uint Port) SplitServerAddress(string server, uint defaultPort)
     {
         if (string.IsNullOrWhiteSpace(server))
         {
             return (Localhost, defaultPort);
+        }
+
+        if (TrySplitBracketedAddress(server, out var bracketedHost, out var bracketedPortText))
+        {
+            return (bracketedHost, ParsePort(bracketedPortText, defaultPort));
+        }
+
+        if (IsIpv6Literal(server))
+        {
+            return (server, defaultPort);
         }
 
         var separatorIndex = server.IndexOf(':');
@@ -164,17 +178,85 @@ public sealed class F1ServerDbContext : DbContext
             return (server, defaultPort);
         }
 
-        if (uint.TryParse(server[(separatorIndex + 1)..], out var port) == false)
-        {
-            port = defaultPort;
-        }
+        var host = separatorIndex == 0 ? Localhost : server[..separatorIndex];
 
-        return (server[..separatorIndex], port);
+        return (host, ParsePort(server[(separatorIndex + 1)..], defaultPort));
     }
 
     #endregion // Static methods
 
     #region Private methods
+
+    /// <summary>
+    /// Determines whether a text is an IPv6 literal that is safe to hand to a database provider: the text is read
+    /// as an IPv6 address and consists only of letters, digits, <c>:</c>, <c>.</c>, <c>%</c>, <c>-</c> and <c>_</c>
+    /// </summary>
+    /// <param name="text">Text to check</param>
+    /// <returns>True if the text is an IPv6 literal, otherwise false</returns>
+    private static bool IsIpv6Literal(string text)
+    {
+        if (IPAddress.TryParse(text, out var address) == false
+            || address.AddressFamily != AddressFamily.InterNetworkV6)
+        {
+            return false;
+        }
+
+        return text.All(character => char.IsAsciiLetterOrDigit(character) || character is ':' or '.' or '%' or '-' or '_');
+    }
+
+    /// <summary>
+    /// Splits a bracketed IPv6 address of the form <c>[literal]</c> or <c>[literal]:port</c>
+    /// </summary>
+    /// <param name="server">Configured server address</param>
+    /// <param name="host">The IPv6 literal without brackets, empty when the method returns false</param>
+    /// <param name="portText">The text after the closing bracket and the colon, empty when there is none</param>
+    /// <returns>True if the address has the bracketed form with an IPv6 literal, otherwise false</returns>
+    private static bool TrySplitBracketedAddress(string server, out string host, out string portText)
+    {
+        host = string.Empty;
+        portText = string.Empty;
+
+        if (server.StartsWith('[') == false)
+        {
+            return false;
+        }
+
+        var closingIndex = server.IndexOf(']');
+
+        if (closingIndex < 0)
+        {
+            return false;
+        }
+
+        var literal = server[1..closingIndex];
+        var rest = server[(closingIndex + 1)..];
+
+        if (IsIpv6Literal(literal) == false || (rest.Length > 0 && rest[0] != ':'))
+        {
+            return false;
+        }
+
+        host = literal;
+        portText = rest.Length > 0 ? rest[1..] : string.Empty;
+
+        return true;
+    }
+
+    /// <summary>
+    /// Reads a port text
+    /// </summary>
+    /// <param name="portText">Text of the port</param>
+    /// <param name="defaultPort">Port returned when the text is no number or the number is outside 1 to 65535</param>
+    /// <returns>The port</returns>
+    private static uint ParsePort(string portText, uint defaultPort)
+    {
+        if (uint.TryParse(portText, out var port) && port is >= 1 and <= 65535)
+        {
+            return port;
+        }
+
+        return defaultPort;
+    }
 
     /// <summary>
     /// Determines in a thread-safe way whether the database configuration should be logged.
