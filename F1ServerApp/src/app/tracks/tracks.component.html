@@ -16,7 +16,11 @@
           <mat-card-title-group>
             <mat-card-title>{{ track.trackName }}</mat-card-title>
             <mat-card-subtitle>
-              <div>{{ track.sessions }} Sessions</div>
+              @if (track.hasSession) {
+                <div><a [routerLink]="['/tracksessionsview']" [queryParams]="{ trackId: track.trackId, trackName: track.trackName }">{{ track.sessions }} Sessions</a></div>
+              } @else {
+                <div>{{ track.sessions }} Sessions</div>
+              }
               @if (withReferenceTime) {
                 <div>Reference lap time: {{ track.referenceLapTime }}</div>
               }

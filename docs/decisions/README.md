@@ -83,4 +83,6 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0014](0014-time-table-drops-the-fields-it-never-filled.md) | The session time table drops the fields it never filled | Accepted | 2026-12-10 |
 | [0015](0015-the-newest-running-championship-receives-sessions.md) | The newest running championship of a game version receives its sessions | Accepted | 2026-12-10 |
 | [0016](0016-championship-difficulty-is-the-sessions-ai-difficulty.md) | A championship track's difficulty is the AI difficulty of the session in each slot | Accepted | 2026-12-10 |
+| [0017](0017-dialogs-have-no-address-of-their-own.md) | Dialogs have no address of their own | Accepted | 2026-12-10 |
+| [0018](0018-session-filter-searches-the-loaded-page.md) | The session filter searches the loaded page | Accepted | 2026-12-10 |
 <!-- project:end index -->

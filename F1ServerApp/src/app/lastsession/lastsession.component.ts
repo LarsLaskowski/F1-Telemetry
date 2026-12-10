@@ -5,6 +5,7 @@ import { MatTableModule, MatTableDataSource, MatHeaderCell, MatHeaderCellDef, Ma
 import { SessionViewApiData } from '../data/sessiondata_api';
 import { LastSessionViewData } from '../data/lastsessionviewdata';
 import { FinalClassificationViewApiData } from '../data/finalclassificationviewdata_api';
+import { ClassificationKind, matchClassificationKind } from '../data/enums';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { LoggerService } from '../services/logger.service';
@@ -135,17 +136,23 @@ export class LastSessionComponent implements OnInit, OnDestroy
   {
     if (this.http != null && this.lastSessionId > 0 && this.lastSession != null)
     {
-      if (this.lastSession.sessionRawType >= 10)
+      switch (matchClassificationKind(this.lastSession.sessionRawType))
       {
-        this.displayedColumns = this.raceColumns.slice();
-      }
-      else if (this.lastSession.sessionRawType >= 5)
-      {
-        this.displayedColumns = this.qualifyingColumns.slice();
-      }
-      else
-      {
-        this.displayedColumns = this.practiceColumns.slice();
+        case ClassificationKind.Race:
+        {
+          this.displayedColumns = this.raceColumns.slice();
+          break;
+        }
+        case ClassificationKind.Qualifying:
+        {
+          this.displayedColumns = this.qualifyingColumns.slice();
+          break;
+        }
+        default:
+        {
+          this.displayedColumns = this.practiceColumns.slice();
+          break;
+        }
       }
 
       this.http.get<FinalClassificationViewApiData[]>(this.serviceUrl + 'api/finalclassification/' + this.lastSessionId).subscribe(
@@ -247,7 +254,7 @@ export class LastSessionComponent implements OnInit, OnDestroy
   {
     if (this.lastSession != null)
     {
-      return this.lastSession.sessionRawType > 9;
+      return matchClassificationKind(this.lastSession.sessionRawType) === ClassificationKind.Race;
     }
 
     return false;

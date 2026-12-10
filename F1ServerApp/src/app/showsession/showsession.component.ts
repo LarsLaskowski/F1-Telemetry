@@ -8,7 +8,7 @@ import { FinalClassificationViewApiData } from '../data/finalclassificationviewd
 import { MAT_DIALOG_DATA, MatDialogContent, MatDialogActions, MatDialogClose } from '@angular/material/dialog';
 import { MatButton } from '@angular/material/button'
 import { NotificationService } from '../services/notification.service';
-import { SessionType } from '../data/enums';
+import { ClassificationKind, matchClassificationKind } from '../data/enums';
 
 /**
  * Dialog data passed to {@link ShowSessionComponent} via MAT_DIALOG_DATA.
@@ -100,17 +100,23 @@ export class ShowSessionComponent implements OnInit
   {
     if (this.http != null && this.sessionId > 0 && this.session != null)
     {
-      if (this.session.sessionRawType >= SessionType.Race)
+      switch (matchClassificationKind(this.session.sessionRawType))
       {
-        this.displayedColumns = this.raceColumns.slice();
-      }
-      else if (this.session.sessionRawType >= SessionType.Qualifying1)
-      {
-        this.displayedColumns = this.qualifyingColumns.slice();
-      }
-      else
-      {
-        this.displayedColumns = this.practiceColumns.slice();
+        case ClassificationKind.Race:
+        {
+          this.displayedColumns = this.raceColumns.slice();
+          break;
+        }
+        case ClassificationKind.Qualifying:
+        {
+          this.displayedColumns = this.qualifyingColumns.slice();
+          break;
+        }
+        default:
+        {
+          this.displayedColumns = this.practiceColumns.slice();
+          break;
+        }
       }
 
       this.http.get<FinalClassificationViewApiData[]>(this.serviceUrl + 'api/finalclassification/' + this.sessionId).subscribe(
@@ -206,7 +212,7 @@ export class ShowSessionComponent implements OnInit
   {
     if (this.session != null)
     {
-      return this.session.sessionRawType >= SessionType.Race;
+      return matchClassificationKind(this.session.sessionRawType) === ClassificationKind.Race;
     }
 
     return false;
