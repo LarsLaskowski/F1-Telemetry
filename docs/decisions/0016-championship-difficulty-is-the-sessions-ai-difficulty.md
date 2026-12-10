@@ -1,6 +1,6 @@
 # 0016: A championship track's difficulty is the AI difficulty of the session in each slot
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** Championships and statistics
 - **Source:** Issue #730

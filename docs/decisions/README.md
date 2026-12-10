@@ -81,6 +81,6 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0012](0012-deleting-a-session-empties-its-championship-slots.md) | Deleting a session empties its championship slots in one transaction | Accepted | 2026-12-10 |
 | [0013](0013-one-sprint-race-rule-for-every-session-endpoint.md) | One sprint race rule over the finished sessions for every session endpoint | Accepted | 2026-12-10 |
 | [0014](0014-time-table-drops-the-fields-it-never-filled.md) | The session time table drops the fields it never filled | Accepted | 2026-12-10 |
-| [0015](0015-the-newest-running-championship-receives-sessions.md) | The newest running championship of a game version receives its sessions | Proposed | 2026-12-10 |
-| [0016](0016-championship-difficulty-is-the-sessions-ai-difficulty.md) | A championship track's difficulty is the AI difficulty of the session in each slot | Proposed | 2026-12-10 |
+| [0015](0015-the-newest-running-championship-receives-sessions.md) | The newest running championship of a game version receives its sessions | Accepted | 2026-12-10 |
+| [0016](0016-championship-difficulty-is-the-sessions-ai-difficulty.md) | A championship track's difficulty is the AI difficulty of the session in each slot | Accepted | 2026-12-10 |
 <!-- project:end index -->
