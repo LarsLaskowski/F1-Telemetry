@@ -86,9 +86,9 @@ in no defined order.
 
 | AC | Test(s) | Test file |
 | -- | ------- | --------- |
-| AC1 | `AC1: sends Madrid as track 42`, `AC1: offers Austria once in the 2021 calendar`; `AC1: holds game track numbers in every calendar` | `createchampionship.component.spec.ts`; `track-order.spec.ts` |
-| AC2 | `AC2: sends only the ticked tracks of the chosen game version in calendar order` | `createchampionship.component.spec.ts` |
-| AC3 | `AC3: orders tracks above 20 by the calendar`, `AC3: keeps tracks outside the calendar after the calendar tracks`, `AC3: keeps the stored order without a calendar`; `AC3: keeps the API order when track responses arrive in reverse order` | `track-order.spec.ts`; `championshipviewdata.spec.ts` |
+| AC1 | `AC1: sends Madrid as track 42`, `AC1: offers Austria once in the 2021 calendar`; `AC1: holds game track numbers in every calendar` | `F1ServerApp/src/app/championships/createchampionship.component.spec.ts`; `F1ServerApp/src/app/data/track-order.spec.ts` |
+| AC2 | `AC2: sends only the ticked tracks of the chosen game version in calendar order` | `F1ServerApp/src/app/championships/createchampionship.component.spec.ts` |
+| AC3 | `AC3: orders tracks above 20 by the calendar`, `AC3: keeps tracks outside the calendar after the calendar tracks`, `AC3: keeps the stored order without a calendar`; `AC3: keeps the API order when track responses arrive in reverse order` | `F1ServerApp/src/app/data/track-order.spec.ts`; `F1ServerApp/src/app/data/championshipviewdata.spec.ts` |
 | AC4 | `ChampionshipControllerGetReturnsModeOfChampionship`; `AC4: names the championship with its mode`, `AC4: leaves out an unknown mode` | `ChampionshipControllerTests.cs`; `championshipviewdata.spec.ts` |
 | AC5 | `ChampionshipServiceCreateChampionshipWithUndefinedModeReturnsInvalidData`, `ChampionshipServiceCreateChampionshipWithDuplicateTrackReturnsInvalidData`, `ChampionshipServiceCreateChampionshipWithTooManyTracksReturnsInvalidData` (65 entries); `ChampionshipServiceCreateChampionshipWithUnknownTracksLogsFirstUnknownOnly` (two unknown numbers, `TypedRecordingLogger<ChampionshipService>` records one `UnknownTrackNumber`); `ChampionshipControllerCreateChampionshipWithUnknownTrackReturnsBadRequest`, `ChampionshipControllerCreateChampionshipWithUnknownGameVersionReturnsBadRequest` (both assert the text and that no championship is stored) | `ChampionshipServiceTests.cs`; `ChampionshipControllerTests.cs` |
 | AC6 | `ChampionshipControllerCreateChampionshipStoresTracksInRequestOrder` | `ChampionshipControllerTests.cs` |
@@ -100,7 +100,7 @@ in no defined order.
 | AC12 | `ChampionshipControllerGetOrdersSeasonsOfOneGameVersionById` | `ChampionshipControllerTests.cs` |
 | AC13 | `ChampionshipControllerAddToChampionshipAssignsRaceBeforeRace2AsSprint`, `ChampionshipControllerAddToChampionshipIgnoresUnfinishedSprintShootout`, `ChampionshipControllerIsSessionInChampionshipActiveReturnsTrueForSprintBeforeRace2` | `ChampionshipControllerTests.cs` |
 | AC15 | `ChampionshipControllerAddToChampionshipMovesRaceToSprintSlotWhenRace2Follows` (race 1 added, then race 2: race 1 in the sprint slot, race 2 in the race slot), `ChampionshipControllerIsSessionInChampionshipActiveReturnsTrueForBothRacesAfterRace2` | `ChampionshipControllerTests.cs` |
-| AC14 | the success path: AC6's test; the rollback: `check: the Reviewer confirms that every write of the create runs inside the one ExecuteInTransactionAsync operation` (the in-memory provider ignores transactions; `TransactionRunner` itself is tested by `TransactionRunnerTests`) | `ChampionshipControllerTests.cs` |
+| AC14 | check: the Reviewer confirms that every write of the create runs inside the one `ExecuteInTransactionAsync` operation (the in-memory provider ignores transactions; the success path is AC6's test, `TransactionRunner` itself is tested by `TransactionRunnerTests`) | `ChampionshipControllerTests.cs` |
 
 The C# tests carry `[TestCategory("ACn")]`; the Vitest titles start with the id. Every new test of AC8, AC9, AC13 and
 AC15 uses its own `AddGameVersion(...)` number, unused elsewhere (the existing ones use 3781–3795; the in-memory
