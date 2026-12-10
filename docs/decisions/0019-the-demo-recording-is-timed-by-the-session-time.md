@@ -1,6 +1,6 @@
 # 0019: The demo recording is timed by the session time
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** Web app
 - **Source:** Issue #690

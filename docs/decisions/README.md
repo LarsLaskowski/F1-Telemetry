@@ -85,6 +85,6 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0016](0016-championship-difficulty-is-the-sessions-ai-difficulty.md) | A championship track's difficulty is the AI difficulty of the session in each slot | Accepted | 2026-12-10 |
 | [0017](0017-dialogs-have-no-address-of-their-own.md) | Dialogs have no address of their own | Accepted | 2026-12-10 |
 | [0018](0018-session-filter-searches-the-loaded-page.md) | The session filter searches the loaded page | Accepted | 2026-12-10 |
-| [0019](0019-the-demo-recording-is-timed-by-the-session-time.md) | The demo recording is timed by the session time | Proposed | 2026-12-10 |
-| [0020](0020-the-demo-data-script-is-checked-by-running-it.md) | The demo data script is checked by running it | Proposed | 2026-12-10 |
+| [0019](0019-the-demo-recording-is-timed-by-the-session-time.md) | The demo recording is timed by the session time | Accepted | 2026-12-10 |
+| [0020](0020-the-demo-data-script-is-checked-by-running-it.md) | The demo data script is checked by running it | Accepted | 2026-12-10 |
 <!-- project:end index -->

@@ -1,6 +1,6 @@
 # 0020: The demo data script is checked by running it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** Web app
 - **Source:** Issue #690
