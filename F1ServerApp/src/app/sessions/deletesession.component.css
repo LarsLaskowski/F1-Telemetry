@@ -10,3 +10,9 @@
   margin-left: 20px;
   display: inline-flex;
 }
+
+.not-deleted-message {
+  color: var(--mat-sys-error, #b3261e);
+  font-size: 12px;
+  margin-top: 4px;
+}

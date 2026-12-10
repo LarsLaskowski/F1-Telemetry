@@ -17,12 +17,26 @@ public static class TransactionRunner
     /// <returns><c>true</c> when the operation succeeded and the transaction was committed</returns>
     public static async Task<bool> ExecuteAsync(DbContext dbContext, Func<Task<bool>> operation)
     {
-        await Task.CompletedTask.ConfigureAwait(false);
+        var strategy = dbContext.Database.CreateExecutionStrategy();
 
-        // Skeleton: removed with the implementation
-#pragma warning disable RH2003
-        throw new NotImplementedException();
-#pragma warning restore RH2003
+        return await strategy.ExecuteAsync(async () =>
+                                           {
+                                               // A retry starts from a clean state, tracked entities of a failed attempt must not stay
+                                               dbContext.ChangeTracker.Clear();
+
+                                               using (var transaction = await dbContext.Database.BeginTransactionAsync().ConfigureAwait(false))
+                                               {
+                                                   var isSucceeded = await operation().ConfigureAwait(false);
+
+                                                   if (isSucceeded)
+                                                   {
+                                                       await transaction.CommitAsync().ConfigureAwait(false);
+                                                   }
+
+                                                   return isSucceeded;
+                                               }
+                                           })
+                             .ConfigureAwait(false);
     }
 
     #endregion // Static methods

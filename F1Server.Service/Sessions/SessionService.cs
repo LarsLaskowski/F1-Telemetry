@@ -138,7 +138,12 @@ public class SessionService
                                   Weather = dbSession.WeatherStart
                               };
 
-                    await AdjustSessionTypeAsync(session, dbFactory).ConfigureAwait(false);
+                    if (session.SessionType == SessionType.Race)
+                    {
+                        var finishedSessions = await LoadFinishedSessionsOfTrackAsync(sessionQuery, attrQuery, session).ConfigureAwait(false);
+
+                        SprintRaceDetector.MarkSprintRaces([session], finishedSessions);
+                    }
                 }
             }
         }
@@ -181,12 +186,16 @@ public class SessionService
                 {
                     sessions = [];
 
+                    List<SessionViewData> finishedSessions = [];
+
                     foreach (var dbSession in dbSessions)
                     {
                         var session = new SessionViewData
                                       {
                                           SessionDbId = dbSession.Session.Id,
+                                          GameVersionId = dbSession.Session.GameVersionId,
                                           GameVersion = dbSession.Session.GameVersion.Name,
+                                          TrackId = dbSession.Session.TrackId,
                                           Track = dbSession.Session.Track.Name,
                                           Cars = dbSession.Session.ActiveCars,
                                           FormulaType = dbSession.Session.FormulaType,
@@ -196,7 +205,14 @@ public class SessionService
                                       };
 
                         sessions.Add(session);
+
+                        if (dbSession.Session.DbIsFinished == 1)
+                        {
+                            finishedSessions.Add(session);
+                        }
                     }
+
+                    SprintRaceDetector.MarkSprintRaces(sessions, finishedSessions);
                 }
             }
         }
@@ -337,6 +353,12 @@ public class SessionService
                                                        });
                     }
                 }
+
+                var orderedTimeTable = sessionTimeTable.TimeTable.OrderBy(t => t.FinishPosition)
+                                                                 .ToList();
+
+                sessionTimeTable.TimeTable.Clear();
+                sessionTimeTable.TimeTable.AddRange(orderedTimeTable);
             }
         }
 
@@ -385,7 +407,7 @@ public class SessionService
                                              .ToListAsync()
                                              .ConfigureAwait(false);
 
-                AdjustSessionTypes(sessions);
+                SprintRaceDetector.MarkSprintRaces(sessions, sessions);
             }
         }
 
@@ -416,16 +438,11 @@ public class SessionService
             {
                 try
                 {
-                    var isSessionContentRemoved = await RemoveSessionContentAsync(dbFactory, session.Id).ConfigureAwait(false);
-
-                    var isSessionRemoved = sessionRepository != null
-                                           && await sessionRepository.RemoveAsync(s => s.Id == session.Id)
-                                                                     .ConfigureAwait(false);
+                    isDeleted = await dbFactory.ExecuteInTransactionAsync(() => RemoveSessionAsync(dbFactory, session.Id))
+                                               .ConfigureAwait(false);
 
                     // No data of a removed session may stay in the cache
                     FastestLapPerSessionCache.RemoveSession(session.Id);
-
-                    isDeleted = isSessionRemoved && isSessionContentRemoved;
                 }
                 finally
                 {
@@ -556,98 +573,101 @@ public class SessionService
     }
 
     /// <summary>
-    /// Marks the race that precedes a second race at the same track as sprint race
+    /// Removes a session in the current transaction: its content, its references from championship slots and the session itself
     /// </summary>
-    /// <param name="sessions">Sessions to be analyzed and adjusted</param>
-    private static void MarkSprintRacesBeforeSecondRaces(List<SessionViewData> sessions)
+    /// <param name="dbFactory">Database factory</param>
+    /// <param name="sessionId">Database id of the session</param>
+    /// <returns>Status whether every step succeeded</returns>
+    private static async Task<bool> RemoveSessionAsync(RepositoryFactory dbFactory, long sessionId)
     {
-        // All races with session type 'Race2'
-        var postSprintRaces = sessions.Where(s => s.SessionType == SessionType.Race2)
-                                      .ToList();
+        var isSessionContentRemoved = await RemoveSessionContentAsync(dbFactory, sessionId).ConfigureAwait(false);
 
-        foreach (var postSprintRace in postSprintRaces)
+        if (isSessionContentRemoved == false)
         {
-            var sprintRace = sessions.Where(s => s.SessionDbId < postSprintRace.SessionDbId
-                                                 && s.SessionType == SessionType.Race
-                                                 && s.TrackId == postSprintRace.TrackId
-                                                 && s.GameVersionId == postSprintRace.GameVersionId)
-                                     .OrderByDescending(s => s.SessionDbId)
-                                     .Take(1)
-                                     .ToList();
-
-            // Only one race found?
-            if (sprintRace.Count == 1)
-            {
-                sprintRace[0].SessionType = SessionType.Sprint;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Marks all races that are preceded by a sprint qualifying at the same track as sprint race
-    /// </summary>
-    /// <param name="sessions">Sessions to be analyzed and adjusted</param>
-    private static void MarkSprintRacesWithSprintQualifying(List<SessionViewData> sessions)
-    {
-        var races = sessions.Where(s => s.SessionType == SessionType.Race)
-                            .ToList();
-
-        foreach (var race in races)
-        {
-            var hasSprintQualifyings = sessions.Any(s => s.SessionDbId < race.SessionDbId
-                                                         && s.SessionType is >= SessionType.SprintShootout1 and <= SessionType.OneShotSprintShootout
-                                                         && s.GameVersionId == race.GameVersionId
-                                                         && s.TrackId == race.TrackId);
-
-            if (hasSprintQualifyings)
-            {
-                race.SessionType = SessionType.Sprint;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Adjusts the session types for sprint races based on their relationship to subsequent races
-    /// </summary>
-    /// <param name="sessions">A list of <see cref="SessionViewData"/> objects representing the sessions to be analyzed and adjusted</param>
-    private static void AdjustSessionTypes(List<SessionViewData>? sessions)
-    {
-        if (sessions == null)
-        {
-            return;
+            return false;
         }
 
-        MarkSprintRacesBeforeSecondRaces(sessions);
+        var slotRepository = dbFactory.GetRepository<ChampionshipTrackRepository>();
 
-        MarkSprintRacesWithSprintQualifying(sessions);
-    }
-
-    /// <summary>
-    /// Adjusts the session type of the specified session based on the presence of prior sprint qualifying sessions
-    /// </summary>
-    /// <param name="session">The session data to be adjusted. This parameter cannot be null</param>
-    /// <param name="dbFactory">The repository factory used to query session data. This parameter cannot be null</param>
-    /// <returns>Task</returns>
-    private static async Task AdjustSessionTypeAsync(SessionViewData session, RepositoryFactory dbFactory)
-    {
-        var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
-
-        if (sessionQuery == null)
-        {
-            return;
-        }
-
-        var hasSprintQualifyings = await sessionQuery.AnyAsync(s => s.Id < session.SessionDbId
-                                                                    && s.SessionType >= SessionType.SprintShootout1
-                                                                    && s.SessionType <= SessionType.OneShotSprintShootout
-                                                                    && s.GameVersionId == session.GameVersionId
-                                                                    && s.TrackId == session.TrackId)
+        var areSlotsEmptied = slotRepository != null
+                              && await slotRepository.RefreshRangeAsync(t => t.QualifyingSessionId == sessionId
+                                                                             || t.SprintQualifyingSessionId == sessionId
+                                                                             || t.SprintSessionId == sessionId
+                                                                             || t.RaceSessionId == sessionId,
+                                                                        slot => EmptySlot(slot, sessionId))
                                                      .ConfigureAwait(false);
 
-        if (hasSprintQualifyings)
+        if (areSlotsEmptied == false)
         {
-            session.SessionType = SessionType.Sprint;
+            return false;
         }
+
+        var sessionRepository = dbFactory.GetRepository<SessionRepository>();
+
+        return sessionRepository != null
+               && await sessionRepository.RemoveAsync(s => s.Id == sessionId)
+                                         .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Empties the slots of a championship track that hold the given session
+    /// </summary>
+    /// <param name="slot">Championship track</param>
+    /// <param name="sessionId">Database id of the session</param>
+    /// <returns>Completed task</returns>
+    private static Task EmptySlot(ChampionshipTrackEntity slot, long sessionId)
+    {
+        if (slot.QualifyingSessionId == sessionId)
+        {
+            slot.QualifyingSessionId = null;
+        }
+
+        if (slot.SprintQualifyingSessionId == sessionId)
+        {
+            slot.SprintQualifyingSessionId = null;
+        }
+
+        if (slot.SprintSessionId == sessionId)
+        {
+            slot.SprintSessionId = null;
+        }
+
+        if (slot.RaceSessionId == sessionId)
+        {
+            slot.RaceSessionId = null;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Loads the finished sessions of the track and game version of a session, with the data the sprint rules decide on
+    /// </summary>
+    /// <param name="sessionQuery">Query of the stored sessions</param>
+    /// <param name="attrQuery">Query of the session attributes</param>
+    /// <param name="session">Session whose track and game version are loaded</param>
+    /// <returns>Finished sessions of the same track and game version</returns>
+    private static async Task<List<SessionViewData>> LoadFinishedSessionsOfTrackAsync(IQueryable<SessionEntity> sessionQuery, IQueryable<SessionAttributesEntity> attrQuery, SessionViewData session)
+    {
+        var trackId = session.TrackId;
+        var gameVersionId = session.GameVersionId;
+
+        return await sessionQuery.Join(attrQuery,
+                                       obj => obj.Id,
+                                       obj => obj.SessionId,
+                                       (obj1, obj2) => obj1)
+                                 .Where(s => s.DbIsFinished == 1
+                                             && s.TrackId == trackId
+                                             && s.GameVersionId == gameVersionId)
+                                 .Select(s => new SessionViewData
+                                              {
+                                                  SessionDbId = s.Id,
+                                                  SessionType = s.SessionType,
+                                                  TrackId = s.TrackId,
+                                                  GameVersionId = s.GameVersionId
+                                              })
+                                 .ToListAsync()
+                                 .ConfigureAwait(false);
     }
 
     /// <summary>

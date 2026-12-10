@@ -43,9 +43,10 @@ export class DeleteSessionComponent
 {
   sessionId: number = 0;
   session: SessionViewData | undefined;
-  sessionCode: number | undefined;
+  sessionCode: string = '';
   isDeleting: boolean = false;
   isDeleted: boolean = false;
+  isNotDeleted: boolean = false;
 
   constructor(public http: HttpClient, @Inject('BASE_URL') public baseUrl: string, @Inject(MAT_DIALOG_DATA) public data: DeleteSessionDialogData, public dialogRef: MatDialogRef<DeleteSessionComponent>, private readonly changeDetector: ChangeDetectorRef, private readonly notificationService: NotificationService)
   {
@@ -53,17 +54,28 @@ export class DeleteSessionComponent
     this.session = data.sessionData;
   }
 
+  // The delete is allowed only for a session code of 1 to 20 digits while no delete runs
+  canDelete(): boolean
+  {
+    return this.isDeleting === false && /^\d{1,20}$/.test(this.sessionCode.trim());
+  }
+
   deleteSession()
   {
-    if (this.http != null && this.sessionId > 0 && this.sessionCode != null && this.sessionCode > 0)
+    if (this.http != null && this.sessionId > 0 && this.canDelete())
     {
       this.isDeleting = true;
+      this.isNotDeleted = false;
 
-      this.http.delete<boolean>(this.baseUrl + 'api/sessions/deletesession/' + this.sessionId + '/' + this.sessionCode).subscribe(
+      // The code stays text, a number above 2^53 would change
+      const sessionCode = this.sessionCode.trim();
+
+      this.http.delete<boolean>(this.baseUrl + 'api/sessions/deletesession/' + this.sessionId + '/' + sessionCode).subscribe(
       {
         next: (result) =>
         {
           this.isDeleted = result;
+          this.isNotDeleted = result === false;
           this.isDeleting = false;
 
           this.changeDetector.markForCheck();

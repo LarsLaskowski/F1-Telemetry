@@ -233,7 +233,7 @@ public class FastestLapService
                     if (trackData != null)
                     {
                         fastestLap.ReferenceTime = trackData.LapReferenceTime;
-                        fastestLap.DiffReference = fastestLap.LapTime - trackData.LapReferenceTime;
+                        fastestLap.DiffReference = (long)fastestLap.LapTime - trackData.LapReferenceTime;
                     }
 
                     fastestLaps ??= [];

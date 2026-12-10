@@ -41,6 +41,8 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
 
 - A race session is assigned to the race slot, the sprint race of a sprint weekend to the sprint slot.
 - Assigning a session to a slot replaces the session the slot held before.
+- When a session is deleted, every slot that held it is emptied (see [Sessions](sessions.md)); the other slots keep
+  their sessions.
 - `POST api/Championship/AddToChampionship/{sessionId}` assigns the session with that database id; it has no body.
   On success the answer is `200 OK` with an empty body.
 

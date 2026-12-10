@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace F1Server.Service.Core;
 
 /// <summary>
@@ -45,10 +47,17 @@ public static class RaceTimeFormatter
     /// <returns>Formatted signed time difference</returns>
     public static string FormatSignedTimeDifference(long differenceMilliseconds)
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable RH2003
-        throw new NotImplementedException();
-#pragma warning restore RH2003
+        var sign = differenceMilliseconds < 0 ? "-" : "+";
+        var absolute = TimeSpan.FromMilliseconds(Math.Abs(differenceMilliseconds));
+
+        if (differenceMilliseconds == 0)
+        {
+            return "0.000";
+        }
+
+        var format = absolute.TotalMinutes < 1 ? @"s\.fff" : @"m\:ss\.fff";
+
+        return sign + absolute.ToString(format, CultureInfo.InvariantCulture);
     }
 
     #endregion // Static methods
