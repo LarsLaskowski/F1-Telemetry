@@ -1,6 +1,6 @@
 # 0017: Dialogs have no address of their own
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** Web app
 - **Source:** Issue #731, Issue #760

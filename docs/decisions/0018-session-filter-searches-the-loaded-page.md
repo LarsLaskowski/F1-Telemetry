@@ -1,6 +1,6 @@
 # 0018: The session filter searches the loaded page
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** Web app
 - **Source:** Issue #731
