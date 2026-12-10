@@ -21,7 +21,7 @@ search parameter, and its answer is cached under a change counter ([0004](0004-s
 
 ## Decision
 
-The filter matches the rows of the loaded page by the text the table shows (option 1) and stays applied when another
+The filter matches the rows of the loaded page by part of the text the table shows (option 1) and stays applied when another
 page is loaded. The matched fields are in [Web app](../areas/web-app.md); a search across all sessions is left to a
 follow-up issue.
 

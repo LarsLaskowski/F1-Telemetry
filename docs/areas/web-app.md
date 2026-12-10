@@ -93,7 +93,7 @@ endpoints it calls are described in the domain areas.
   | Race and sprint | Position, Driver (car number), Team, Grid, Fastest lap time, Pit stops, Laps driven, Total race time |
 
 - The Last session page adds a *Difference* column (gap to the fastest lap) for practice and qualifying sessions.
-- The session's fastest lap time is highlighted. In race and sprint sessions only the position carries an arrow up or
+- The session's fastest lap time is highlighted. Only in race and sprint sessions does the position carry an arrow up or
   down, or an equal sign, comparing it with the grid position; *Total race time* shows the winner's total time and
   the gap to the winner for everybody else.
 
