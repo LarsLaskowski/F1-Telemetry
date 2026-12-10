@@ -209,6 +209,19 @@ public sealed class RepositoryFactory : IDisposable
         return _dbContext?.Database.BeginTransaction();
     }
 
+    /// <summary>
+    /// Runs the operation in one transaction inside the execution strategy of the provider
+    /// </summary>
+    /// <param name="operation">Operation returning whether it succeeded; the transaction is committed only then</param>
+    /// <returns><c>true</c> when the operation succeeded and the transaction was committed; <c>false</c> without a context</returns>
+    public Task<bool> ExecuteInTransactionAsync(Func<Task<bool>> operation)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable RH2003
+        throw new NotImplementedException();
+#pragma warning restore RH2003
+    }
+
     #endregion // Methods
 
     #region IDisposable

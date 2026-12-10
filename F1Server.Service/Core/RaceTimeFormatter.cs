@@ -38,5 +38,18 @@ public static class RaceTimeFormatter
         return totalRaceTime.TotalHours < 1 ? minutesPart : $"{(int)totalRaceTime.TotalHours}:{minutesPart}";
     }
 
+    /// <summary>
+    /// Format a time difference with its sign
+    /// </summary>
+    /// <param name="differenceMilliseconds">Difference in milliseconds</param>
+    /// <returns>Formatted signed time difference</returns>
+    public static string FormatSignedTimeDifference(long differenceMilliseconds)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable RH2003
+        throw new NotImplementedException();
+#pragma warning restore RH2003
+    }
+
     #endregion // Static methods
 }

@@ -52,7 +52,7 @@ public class FastestLapOfTrackViewData
     /// <summary>
     /// Difference between lap and reference time
     /// </summary>
-    public uint DiffReference { get; set; }
+    public long DiffReference { get; set; }
 
     /// <summary>
     /// Type of session for this lap
