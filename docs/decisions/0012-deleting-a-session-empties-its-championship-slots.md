@@ -26,14 +26,17 @@ no points are stored per session. There is no endpoint that removes a session fr
 ## Decision
 
 A delete empties every championship slot that holds the session and removes the session with all its data in one
-database transaction, committed only when every step succeeded (option 1). The resulting behavior is in
+database transaction, begun inside the provider's retrying execution strategy and committed only when every step
+succeeded (option 1). The resulting behavior is in
 [Sessions](../areas/sessions.md) and [Championships and statistics](../areas/championships-statistics.md).
 
 ## Consequences
 
 - A failed delete leaves the session complete, so the session list and the cache are no longer left with half a
   session; the session list is still read again after every delete request that matched a session.
-- The in-memory provider of the unit tests ignores transactions, so the all-or-nothing behavior is checked by review,
-  not by a test.
+- The providers retry transient failures, and a retrying strategy rejects a transaction begun outside it; the whole
+  delete therefore runs as one retryable unit that starts from an empty change tracker.
+- The in-memory provider of the unit tests ignores transactions: tests show that the delete runs inside the execution
+  strategy, the all-or-nothing commit is checked by review.
 - A deliberately deleted session silently changes the championship table; a confirmation in the app that names the
   championship would need the app to know the assignment before deleting.
