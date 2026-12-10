@@ -56,7 +56,8 @@ both Docker images.
 - No endpoint and not the `/live` hub requires authentication or authorization: everyone who can reach the service
   can read all data and call every changing endpoint (create championships, delete sessions, …).
 - The service is meant for a private network. Exposing it beyond that exposes every changing endpoint as well;
-  the verb rule above is the only protection against changes triggered from another site.
+  the verb rule above stops only changes triggered by a plain link or a cross-site `GET`: under the any-origin policy
+  a preflighted `POST` or `DELETE` from another site passes.
 
 ### API description
 

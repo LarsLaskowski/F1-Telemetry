@@ -61,6 +61,8 @@ export class CalculateTimes
       output = "-";
     }
 
+    timeInMilliseconds = Math.abs(timeInMilliseconds);
+
     if (timeInMilliseconds >= 60000)
     {
       let minutes = Math.floor(timeInMilliseconds / 1000 / 60);

@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.Json;
+
 using F1Server.Core.Enumerations;
 using F1Server.Data;
 using F1Server.Data.ViewData;
@@ -30,6 +33,15 @@ public class SessionsControllerTests
     private const int MaxPageSize = 100;
 
     #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Serializer options of the Web API, which writes its results with the web defaults
+    /// </summary>
+    private static readonly JsonSerializerOptions _webApiSerializerOptions = new(JsonSerializerDefaults.Web);
+
+    #endregion // Fields
 
     #region Properties
 
@@ -133,6 +145,73 @@ public class SessionsControllerTests
         Assert.IsNotNull(pageResult, "The session list should return a page result!");
 
         return pageResult;
+    }
+
+    /// <summary>
+    /// Reads a single session and asserts that it was returned
+    /// </summary>
+    /// <param name="sessionId">Database id of the session</param>
+    /// <returns>Session</returns>
+    private static async Task<SessionViewData> GetSingleSessionAsync(long sessionId)
+    {
+        var result = await CreateController().GetSession(sessionId).ConfigureAwait(false);
+
+        var session = (result as OkObjectResult)?.Value as SessionViewData;
+
+        Assert.IsNotNull(session, "The requested session should be returned!");
+
+        return session;
+    }
+
+    /// <summary>
+    /// Reads the sessions of the track of the test data and asserts that they were returned
+    /// </summary>
+    /// <returns>Sessions of the track</returns>
+    private static async Task<List<SessionViewData>> GetSessionsOfTestTrackAsync()
+    {
+        var result = await CreateController().GetSessionsOfTrack(ControllerTestData.TrackId).ConfigureAwait(false);
+
+        var sessions = (result as OkObjectResult)?.Value as List<SessionViewData>;
+
+        Assert.IsNotNull(sessions, "The sessions of the test track should be returned!");
+
+        return sessions;
+    }
+
+    /// <summary>
+    /// Reads the time table of a session and asserts that it was returned
+    /// </summary>
+    /// <param name="sessionId">Database id of the session</param>
+    /// <returns>Time table of the session</returns>
+    private static async Task<SessionTimeTableViewData> LoadTimeTableAsync(long sessionId)
+    {
+        var result = await CreateController().LoadSessionTimeTable(sessionId).ConfigureAwait(false);
+
+        var timeTable = (result as OkObjectResult)?.Value as SessionTimeTableViewData;
+
+        Assert.IsNotNull(timeTable, "The time table of the session should be returned!");
+
+        return timeTable;
+    }
+
+    /// <summary>
+    /// Serializes a value the way the Web API writes it and returns its JSON element
+    /// </summary>
+    /// <param name="value">Value to serialize</param>
+    /// <returns>JSON element of the value</returns>
+    private static JsonElement SerializeLikeWebApi(object value)
+    {
+        return JsonSerializer.SerializeToElement(value, value.GetType(), _webApiSerializerOptions);
+    }
+
+    /// <summary>
+    /// Collects the property names of a JSON object in ordinal order
+    /// </summary>
+    /// <param name="element">JSON object</param>
+    /// <returns>Property names</returns>
+    private static List<string> GetPropertyNames(JsonElement element)
+    {
+        return [.. element.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal)];
     }
 
     #endregion // Static methods
@@ -686,6 +765,239 @@ public class SessionsControllerTests
             Assert.AreEqual(loadedPage.Items[0].SessionType, hitPage.Items[0].SessionType, "The copy must keep the session type!");
             Assert.AreEqual(loadedPage.Items[0].Weather, hitPage.Items[0].Weather, "The copy must keep the weather!");
         }
+    }
+
+    /// <summary>
+    /// Verifies that the sessions of a track carry their game version and track like a list item, and no session code
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task SessionsControllerGetSessionsOfTrackReturnsGameVersionAndTrack()
+    {
+        var sessions = await GetSessionsOfTestTrackAsync().ConfigureAwait(false);
+
+        var testSession = sessions.Find(s => s.SessionDbId == ControllerTestData.SessionId);
+
+        Assert.IsNotNull(testSession, "The test session should be part of the sessions of its track!");
+        Assert.AreEqual(ControllerTestData.GameVersionId, testSession.GameVersionId, "The game version id of the session should be returned!");
+        Assert.AreEqual(ControllerTestData.TrackId, testSession.TrackId, "The track id of the session should be returned!");
+
+        var json = SerializeLikeWebApi(testSession).GetRawText();
+
+        Assert.DoesNotContain(ControllerTestData.SessionCode.ToString(CultureInfo.InvariantCulture), json, "The sessions of a track must not return the session code!");
+    }
+
+    /// <summary>
+    /// Verifies that deleting a session held by championship slots deletes it and empties exactly the slots that held it
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task SessionsControllerDeleteSessionInChampionshipEmptiesSlotAndDeletes()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3771010);
+        var sessionId = ControllerTestData.AddDeletableSession(out var sessionCode);
+        var otherSessionId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+        var championshipId = ControllerTestData.AddChampionship(gameVersionId);
+        var firstTrackId = ControllerTestData.AddChampionshipTrack(championshipId, sessionId, null, otherSessionId, sessionId);
+        var secondTrackId = ControllerTestData.AddChampionshipTrack(championshipId, null, sessionId, null, otherSessionId);
+
+        var result = await CreateController().DeleteSession(sessionId, sessionCode).ConfigureAwait(false);
+
+        Assert.IsTrue((result as OkObjectResult)?.Value as bool?, "Deleting a session held by a championship slot should report success!");
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
+            var championshipTrackQuery = dbFactory.GetRepository<ChampionshipTrackRepository>()?.GetQuery();
+
+            Assert.IsNotNull(sessionQuery, "Session query should be resolvable!");
+            Assert.IsNotNull(championshipTrackQuery, "Championship track query should be resolvable!");
+
+            var isSessionPresent = await sessionQuery.AnyAsync(s => s.Id == sessionId, TestContext.CancellationToken).ConfigureAwait(false);
+            var firstTrack = await championshipTrackQuery.AsNoTracking().FirstAsync(t => t.Id == firstTrackId, TestContext.CancellationToken).ConfigureAwait(false);
+            var secondTrack = await championshipTrackQuery.AsNoTracking().FirstAsync(t => t.Id == secondTrackId, TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.IsFalse(isSessionPresent, "The deleted session must no longer be stored!");
+            Assert.IsNull(firstTrack.QualifyingSessionId, "The qualifying slot that held the deleted session must be empty!");
+            Assert.IsNull(firstTrack.RaceSessionId, "The race slot that held the deleted session must be empty!");
+            Assert.AreEqual(otherSessionId, firstTrack.SprintSessionId, "A slot holding another session must keep it!");
+            Assert.IsNull(secondTrack.SprintQualifyingSessionId, "The sprint qualifying slot that held the deleted session must be empty!");
+            Assert.AreEqual(otherSessionId, secondTrack.RaceSessionId, "A slot of another championship track holding another session must keep it!");
+        }
+    }
+
+    /// <summary>
+    /// Verifies that deleting a session held by the sprint slot of a championship track deletes it and empties that slot
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task SessionsControllerDeleteSessionInSprintSlotEmptiesSlotAndDeletes()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3771011);
+        var sessionId = ControllerTestData.AddDeletableSession(out var sessionCode);
+        var otherSessionId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+        var championshipId = ControllerTestData.AddChampionship(gameVersionId);
+        var trackId = ControllerTestData.AddChampionshipTrack(championshipId, otherSessionId, null, sessionId, null);
+
+        var result = await CreateController().DeleteSession(sessionId, sessionCode).ConfigureAwait(false);
+
+        Assert.IsTrue((result as OkObjectResult)?.Value as bool?, "Deleting a session held by a sprint slot should report success!");
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
+            var championshipTrackQuery = dbFactory.GetRepository<ChampionshipTrackRepository>()?.GetQuery();
+
+            Assert.IsNotNull(sessionQuery, "Session query should be resolvable!");
+            Assert.IsNotNull(championshipTrackQuery, "Championship track query should be resolvable!");
+
+            var isSessionPresent = await sessionQuery.AnyAsync(s => s.Id == sessionId, TestContext.CancellationToken).ConfigureAwait(false);
+            var track = await championshipTrackQuery.AsNoTracking().FirstAsync(t => t.Id == trackId, TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.IsFalse(isSessionPresent, "The deleted session must no longer be stored!");
+            Assert.IsNull(track.SprintSessionId, "The sprint slot that held the deleted session must be empty!");
+            Assert.AreEqual(otherSessionId, track.QualifyingSessionId, "A slot holding another session must keep it!");
+        }
+    }
+
+    /// <summary>
+    /// Verifies that a single race followed by a race 2 is reported as sprint race
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task SessionsControllerGetSessionReportsRaceBeforeSecondRaceAsSprint()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3771006);
+
+        var raceSessionId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+
+        ControllerTestData.AddSession(SessionType.Race2, isFinished: true, gameVersionId);
+
+        var session = await GetSingleSessionAsync(raceSessionId).ConfigureAwait(false);
+
+        Assert.AreEqual(SessionType.Sprint, session.SessionType, "A race followed by a race 2 should be reported as sprint race!");
+    }
+
+    /// <summary>
+    /// Verifies that a single race 2 after a sprint shootout keeps its session type
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task SessionsControllerGetSessionKeepsRace2AfterSprintShootout()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3771007);
+
+        ControllerTestData.AddSession(SessionType.SprintShootout1, isFinished: true, gameVersionId);
+
+        var race2SessionId = ControllerTestData.AddSession(SessionType.Race2, isFinished: true, gameVersionId);
+
+        var session = await GetSingleSessionAsync(race2SessionId).ConfigureAwait(false);
+
+        Assert.AreEqual(SessionType.Race2, session.SessionType, "A race 2 after a sprint shootout must keep its session type!");
+    }
+
+    /// <summary>
+    /// Verifies that an unfinished sprint shootout does not mark a single race as sprint race
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task SessionsControllerGetSessionIgnoresUnfinishedSprintShootout()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3771008);
+
+        ControllerTestData.AddSession(SessionType.SprintShootout1, isFinished: false, gameVersionId);
+
+        var raceSessionId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+
+        var session = await GetSingleSessionAsync(raceSessionId).ConfigureAwait(false);
+
+        Assert.AreEqual(SessionType.Race, session.SessionType, "An unfinished sprint shootout must not mark a race as sprint race!");
+    }
+
+    /// <summary>
+    /// Verifies that a race preceded by a sprint shootout is reported as sprint race in the sessions of its track
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task SessionsControllerGetSessionsOfTrackReportsRaceAfterSprintShootoutAsSprint()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3771009);
+
+        ControllerTestData.AddSession(SessionType.SprintShootout1, isFinished: true, gameVersionId);
+
+        var raceSessionId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+
+        var sessions = await GetSessionsOfTestTrackAsync().ConfigureAwait(false);
+
+        var raceSession = sessions.Find(s => s.SessionDbId == raceSessionId);
+
+        Assert.IsNotNull(raceSession, "The race should be part of the sessions of its track!");
+        Assert.AreEqual(SessionType.Sprint, raceSession.SessionType, "A race preceded by a sprint shootout should be reported as sprint race!");
+    }
+
+    /// <summary>
+    /// Verifies that the time table is ordered by the finish position, not by the order of the participants
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public async Task SessionsControllerLoadSessionTimeTableOrdersTimeTableByFinishPosition()
+    {
+        var sessionId = ControllerTestData.AddRaceSession();
+
+        ControllerTestData.AddClassifiedParticipant(sessionId, "Time Table Second", 2, 3, 250.5, ControllerTestData.SlowerLapTime);
+        ControllerTestData.AddClassifiedParticipant(sessionId, "Time Table First", 1, 3, 245.25, ControllerTestData.FastestLapTime);
+        ControllerTestData.AddClassifiedParticipant(sessionId, "Time Table Third", 3, 3, 260.75, ControllerTestData.SlowerLapTime);
+
+        var timeTable = await LoadTimeTableAsync(sessionId).ConfigureAwait(false);
+
+        Assert.AreSequenceEqual(new List<int>
+                                {
+                                    1,
+                                    2,
+                                    3
+                                },
+                                [.. timeTable.TimeTable.Select(f => f.FinishPosition)],
+                                "The time table should be ordered by the finish position ascending!");
+    }
+
+    /// <summary>
+    /// Verifies that the time table serializes only the fields it fills
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public async Task SessionsControllerLoadSessionTimeTableSerializesOnlyFilledFields()
+    {
+        var timeTable = await LoadTimeTableAsync(ControllerTestData.SessionId).ConfigureAwait(false);
+
+        var json = SerializeLikeWebApi(timeTable);
+
+        Assert.AreSequenceEqual(new List<string>
+                                {
+                                    "drivers",
+                                    "timeTable"
+                                },
+                                GetPropertyNames(json),
+                                "The time table should only serialize its drivers and its time table!");
+        Assert.AreSequenceEqual(new List<string>
+                                {
+                                    "arrayIndex",
+                                    "carNumber",
+                                    "driverName",
+                                    "nationality",
+                                    "participantId",
+                                    "teamName"
+                                },
+                                GetPropertyNames(json.GetProperty("drivers")[0]),
+                                "A driver of the time table should only serialize the fields that are filled!");
     }
 
     #endregion // Methods

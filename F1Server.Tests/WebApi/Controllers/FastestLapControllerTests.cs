@@ -27,6 +27,11 @@ public class FastestLapControllerTests
     /// </summary>
     private const uint QualifyingLapTime = 80750U;
 
+    /// <summary>
+    /// Lap time in milliseconds of a lap one second faster than the reference lap time of the tracks in the test data
+    /// </summary>
+    private const uint FasterThanReferenceLapTime = ControllerTestData.ReferenceLapTime - 1000U;
+
     #endregion // Constants
 
     #region Static methods
@@ -160,6 +165,32 @@ public class FastestLapControllerTests
         Assert.IsNotNull(raceLap, "The fastest race lap of the track should be returned!");
         Assert.AreEqual(ControllerTestData.ReferenceLapTime, raceLap.ReferenceTime, "The reference lap time of the track should be returned!");
         Assert.AreEqual(QualifyingLapTime - ControllerTestData.ReferenceLapTime, raceLap.DiffReference, "The difference of the fastest lap to the reference lap time should be returned!");
+    }
+
+    /// <summary>
+    /// Verifies that a fastest lap faster than the reference lap time of its track returns a negative difference
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task FastestLapControllerFastestLapFasterThanReferenceReturnsNegativeDifference()
+    {
+        var trackId = ControllerTestData.AddTrack();
+
+        ControllerTestData.AddSessionWithLap(SessionType.Race, Formula.F1Modern, trackId, FasterThanReferenceLapTime);
+
+        var controller = CreateController();
+
+        var result = await controller.GetFastestLaps(trackId).ConfigureAwait(false);
+
+        var fastestLaps = (result as OkObjectResult)?.Value as List<FastestLapOfTrackViewData>;
+
+        Assert.IsNotNull(fastestLaps, "The fastest laps of the track should be returned!");
+
+        var raceLap = fastestLaps.Find(l => l.LapSessionType == FastestLapSessionType.Race);
+
+        Assert.IsNotNull(raceLap, "The fastest race lap of the track should be returned!");
+        Assert.AreEqual(-1000L, raceLap.DiffReference, "A lap faster than the reference lap time should return the lap time minus the reference time as negative difference!");
     }
 
     /// <summary>

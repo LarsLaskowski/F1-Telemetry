@@ -201,12 +201,15 @@ public sealed class RepositoryFactory : IDisposable
     }
 
     /// <summary>
-    /// Begins a new transaction. This transaction is valid for all created repositories
+    /// Runs the operation in one transaction inside the execution strategy of the provider
     /// </summary>
-    /// <returns>Transaction object</returns>
-    public IDbContextTransaction? BeginTransaction()
+    /// <param name="operation">Operation returning whether it succeeded; the transaction is committed only then</param>
+    /// <returns><c>true</c> when the operation succeeded and the transaction was committed; <c>false</c> without a context</returns>
+    public Task<bool> ExecuteInTransactionAsync(Func<Task<bool>> operation)
     {
-        return _dbContext?.Database.BeginTransaction();
+        return _dbContext is null
+                   ? Task.FromResult(false)
+                   : TransactionRunner.ExecuteAsync(_dbContext, operation);
     }
 
     #endregion // Methods

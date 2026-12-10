@@ -80,6 +80,9 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
 - A session is deleted only when both its database id and its session code are given and belong to the same session.
 - Deleting removes the session's car telemetry, laps, participants, final classification and session attributes, and
   the session itself. Learned track shapes are not deleted.
+- A championship slot that holds the session is emptied; the other slots of the track keep their sessions.
+- All steps run in one transaction inside the database provider's retry strategy: it is committed only when every step
+  succeeded, otherwise it is rolled back and the result is `false`.
 - The result is `true` when the session was deleted, `false` otherwise.
 
 ### Endpoints
@@ -101,11 +104,14 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
   `gameVersionId`, `gameVersion` (name), `trackId`, `track` (name), `formulaType`, `sessionType`, `cars`,
   `aiDifficulty` and `weather` (at the start). The server keeps the list for up to 5 minutes, but reads it again from
   the next request on after a session finished, was removed as invalid or was deleted (also after a delete that
-  failed halfway); a failed read is not kept either, so the next request reads again (see *Limits and errors*).
-- Session type `100` (sprint) never comes from the game: the server reports it for a race it recognises as the sprint
-  race of a sprint weekend.
+  failed); a failed read is not kept either, so the next request reads again (see *Limits and errors*).
+- Session type `100` (sprint) never comes from the game: the server reports a race (`10`) as sprint when, among the
+  finished sessions of the same track and game version, a sprint shootout (`14`–`18`) has a lower database id, or a
+  race 2 (`11`) has a higher database id with no other race between them by database id. No other session type is
+  relabelled, and the decision uses the stored types only. The list, `Session/{id}` and `SessionsOfTrack/{trackId}`
+  apply this one rule. No session endpoint returns the session code.
 - `GET api/Sessions/Session/{id}` returns one session, finished or not, with the fields of a list item.
-- `GET api/Sessions/SessionsOfTrack/{trackId}` returns all sessions of the track, finished or not, newest first.
+- `GET api/Sessions/SessionsOfTrack/{trackId}` returns all sessions of the track, finished or not, newest first, with the fields of a list item.
 - `GET api/Sessions/SessionsCount` returns the number of finished sessions as a plain number.
 - `GET api/Sessions/LastFinishedSession` returns the database id of the newest finished session that is not a
   Supercars session as a plain number, `0` when there is none.
@@ -118,7 +124,8 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
   `arrayIndex`, `driverName`, `carNumber`, `nationality`, `teamName`), and `timeTable`, one entry per participant with a
   final classification (`dbId`, `participantDbId`, `arrayIndex`, `driverName`, `carNumber`, `teamName`, `nationality`,
   `startingPosition`, `finishPosition`, `lapsDriven`, `pitStops`, `numberOfPenalties`, `penaltiesTime`,
-  `totalRaceTime` and `fastestLapTime` as `mm:ss.fff`).
+  `totalRaceTime` and `fastestLapTime` as `mm:ss.fff`), ordered by `finishPosition`. The response has no other
+  fields.
 - `DELETE api/Sessions/DeleteSession/{sessionId}/{sessionCode}` deletes a session (see *Deleting a session*) and
   returns `true` or `false`.
 
@@ -146,13 +153,16 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
   whose lap time is not implausible: the fastest lap with its driver and sector times, the fastest time of each sector
   with its driver, the theoretical best lap (sum of the fastest sectors), the fastest lap of a human player, the track's
   reference lap and sector times, and for every driver-related value whether the driver is human. Lap times are text
-  `mm:ss.fff`, sector times `ss.fff`. For an unknown session only `sessionId` is set.
+  `mm:ss.fff`, sector times `ss.fff`; the differences of the human player's lap and sectors to the reference
+  (`referenceDifferenceHumanLapTime`, `referenceDifferenceHumanSector1Time`–`…Sector3Time`) are human time minus
+  reference time as `+s.fff` / `-s.fff` (from one minute on `+m:ss.fff` / `-m:ss.fff`, `0.000` when equal). For an unknown session only `sessionId` is set.
 - `GET api/FastestLap/FastestLap/{trackId}` returns the fastest laps ever driven on the track, over all game versions
   and all stored sessions: for F1 (formula F1 modern and F1 2026, reported as `formulaType` `0`) and for F2 (F2 and
   F2 2021, reported as `2`) the fastest lap in practice, qualifying and race sessions each (`lapSessionType` `0`, `1`,
   `2`), counting only completed laps that are neither declared invalid by the game nor implausible. Each entry has
   `trackId`, `gameVersionId`, `gameVersionName`, `driverId`, `driverName`, `formulaType`, `lapSessionType`, `lapTime`
-  and `referenceTime` (the track's reference lap time). A combination without such a lap has no entry; without a
+  and `referenceTime` (the track's reference lap time), and `diffReference` (lap time minus reference time in
+  milliseconds, negative when the lap is faster than the reference). A combination without such a lap has no entry; without a
   `trackId` the result is `[]`.
 - `GET api/Games` returns the known game versions ordered by year: `id`, `gameVersion` (name), `gameVersionCode`
   (`major.minor`), `lastUsed` (date and time of last use, UTC, in the server's short format; `-` when unknown) and
@@ -183,6 +193,10 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
 ## Related decisions
 
 - [0004: The session list is cached in HybridCache under a change counter](../decisions/0004-session-list-cache-keyed-by-a-change-counter.md)
+- [0011: The session code of a stored session stays unpublished](../decisions/0011-the-session-code-stays-unpublished.md)
+- [0012: Deleting a session empties its championship slots in one transaction](../decisions/0012-deleting-a-session-empties-its-championship-slots.md)
+- [0013: One sprint race rule over the finished sessions for every session endpoint](../decisions/0013-one-sprint-race-rule-for-every-session-endpoint.md)
+- [0014: The session time table drops the fields it never filled](../decisions/0014-time-table-drops-the-fields-it-never-filled.md)
 
 ## Not here
 

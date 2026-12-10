@@ -6,18 +6,21 @@
       } @else {
         <mat-label>Delete session - unknown</mat-label>
       }
-      <input matInput type="number" placeholder="Session code" [(ngModel)]="sessionCode" cdkFocusInitial>
+      <input matInput type="text" inputmode="numeric" placeholder="Session code" [(ngModel)]="sessionCode" cdkFocusInitial>
       @if (isDeleting) {
         <mat-hint>Deleting session...</mat-hint>
       } @else {
         <mat-hint>Enter session code</mat-hint>
       }
     </mat-form-field>
+    @if (isNotDeleted) {
+      <div class="not-deleted-message">The session was not deleted. Check the session code and try again.</div>
+    }
 
   </div>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-  <button mat-button="elevated" [hidden]="isDeleting" color="primary" (click)="deleteSession()" [disabled]="!sessionCode || isDeleting">Delete</button>
+  <button mat-button="elevated" [hidden]="isDeleting" color="primary" (click)="deleteSession()" [disabled]="!canDelete()">Delete</button>
   <mat-spinner [hidden]="!isDeleting" diameter="52" strokeWidth="2" class="deleting-spinner" />
   <button matButton mat-dialog-close>Cancel</button>
 </mat-dialog-actions>

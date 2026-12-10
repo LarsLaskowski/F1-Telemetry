@@ -66,5 +66,53 @@ public class RaceTimeFormatterTests
         Assert.AreEqual("25:00:00.000", raceTime, "A race time of more than one day should be formatted with the total number of hours!");
     }
 
+    /// <summary>
+    /// Verifies that a negative time difference below one minute is formatted with a minus sign and its seconds
+    /// </summary>
+    /// <param name="differenceMilliseconds">Difference in milliseconds</param>
+    /// <param name="expectedDifference">Expected formatted difference</param>
+    [TestMethod]
+    [TestCategory("AC8")]
+    [DataRow(-1500L, "-1.500")]
+    [DataRow(-16310L, "-16.310")]
+    [DataRow(-59999L, "-59.999")]
+    [DataRow(-1L, "-0.001")]
+    public void RaceTimeFormatterFormatSignedTimeDifferenceNegativeReturnsMinusSign(long differenceMilliseconds, string expectedDifference)
+    {
+        var difference = RaceTimeFormatter.FormatSignedTimeDifference(differenceMilliseconds);
+
+        Assert.AreEqual(expectedDifference, difference, "A negative difference should be formatted as minus sign followed by seconds and milliseconds!");
+    }
+
+    /// <summary>
+    /// Verifies that a time difference of one minute or more is formatted with its sign, minutes and seconds
+    /// </summary>
+    /// <param name="differenceMilliseconds">Difference in milliseconds</param>
+    /// <param name="expectedDifference">Expected formatted difference</param>
+    [TestMethod]
+    [TestCategory("AC8")]
+    [DataRow(60000L, "+1:00.000")]
+    [DataRow(61500L, "+1:01.500")]
+    [DataRow(-61500L, "-1:01.500")]
+    [DataRow(-725123L, "-12:05.123")]
+    public void RaceTimeFormatterFormatSignedTimeDifferenceAboveOneMinuteReturnsMinutes(long differenceMilliseconds, string expectedDifference)
+    {
+        var difference = RaceTimeFormatter.FormatSignedTimeDifference(differenceMilliseconds);
+
+        Assert.AreEqual(expectedDifference, difference, "A difference of one minute or more should be formatted with sign, minutes, seconds and milliseconds!");
+    }
+
+    /// <summary>
+    /// Verifies that equal times are formatted as a difference of zero without a sign
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void RaceTimeFormatterFormatSignedTimeDifferenceZeroReturnsZero()
+    {
+        var difference = RaceTimeFormatter.FormatSignedTimeDifference(0L);
+
+        Assert.AreEqual("0.000", difference, "Equal times should be formatted as zero difference without a sign!");
+    }
+
     #endregion // Methods
 }
