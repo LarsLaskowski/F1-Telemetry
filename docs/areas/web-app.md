@@ -122,7 +122,7 @@ endpoints it calls are described in the domain areas.
   *Career*, *My team* and *Solo championship*; for any other mode value the mode name is left out. With the query parameter
   `championshipId` (`#/championships?championshipId=<id>`) that championship is selected when the page opens.
 - The selected championship is shown as a table with one row per track: the player's race, qualifying, sprint and
-  sprint shootout position and the points of race and sprint together. A cell stays empty when its value is `0`. The
+  sprint shootout position, the AI difficulty of the race and the points of race and sprint together. A cell stays empty when its value is `0`. The
   rows follow the calendar of the game version's year by the game track number; a track that is not in the calendar
   follows the calendar tracks in the order the server returned it and is never dropped, and without a calendar that
   order stays. A track that cannot be loaded (not found or another error) is left out of the table. A championship

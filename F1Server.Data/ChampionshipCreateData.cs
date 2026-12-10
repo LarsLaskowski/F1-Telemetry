@@ -15,7 +15,7 @@ public class ChampionshipCreateData
     /// <summary>
     /// Selected tracks
     /// </summary>
-    public List<long> Tracks { get; set; }
+    public List<long>? Tracks { get; set; }
 
     /// <summary>
     /// Selected championship mode

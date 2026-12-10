@@ -285,7 +285,7 @@ public class ChampionshipService
                                                              .ConfigureAwait(false);
 
             var trackIds = gameVersionExists
-                               ? await LoadTrackIdsAsync(dbFactory, championshipCreateData!.Tracks, _logger).ConfigureAwait(false)
+                               ? await LoadTrackIdsAsync(dbFactory, championshipCreateData!.Tracks!, _logger).ConfigureAwait(false)
                                : null;
 
             if (trackIds == null)

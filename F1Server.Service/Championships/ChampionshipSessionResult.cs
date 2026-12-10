@@ -31,7 +31,7 @@ public enum ChampionshipSessionResult
     NotAdded,
 
     /// <summary>
-    /// The championship of the track is not the running one
+    /// No championship runs for the game version of the session
     /// </summary>
     NoRunningChampionship,
 
