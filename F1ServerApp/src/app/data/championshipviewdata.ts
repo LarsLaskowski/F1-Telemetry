@@ -4,6 +4,14 @@ import { TrackViewApiData } from "./trackviewdata_api";
 import { ChampionshipTrackViewData } from "./championshiptrackviewdata";
 import { ChampionshipTrackViewApiData } from "./championshiptrackdata_api";
 
+// Names of the championship modes by the value the API returns
+const CHAMPIONSHIP_MODE_NAMES: ReadonlyMap<number, string> = new Map<number, string>(
+[
+  [ 0, 'Career' ],
+  [ 1, 'My team' ],
+  [ 2, 'Solo championship' ]
+]);
+
 export class ChampionshipViewData
 {
   championshipData: ChampionshipViewApiData | undefined;
@@ -29,8 +37,12 @@ export class ChampionshipViewData
       this.championshipData = championshipData;
       this.championshipId = championshipData.championshipId;
 
-      // Build display name of championship
-      this.championshipName = championshipData.gameVersionName + ' - Season ' + championshipData.number;
+      // Build display name of championship: game version, mode (when it is a known one) and season
+      const modeName = CHAMPIONSHIP_MODE_NAMES.get(championshipData.mode);
+
+      this.championshipName = championshipData.gameVersionName
+                              + (modeName == undefined ? '' : ' - ' + modeName)
+                              + ' - Season ' + championshipData.number;
     }
   }
 
@@ -42,9 +54,21 @@ export class ChampionshipViewData
       {
         if (this.championshipData)
         {
+          const tracks = this.championshipData.tracks ?? [];
+
+          if (tracks.length == 0)
+          {
+            this.tracks = [];
+            this.isTracksLoaded = true;
+
+            resolve();
+
+            return;
+          }
+
           this.isLoadingTracks = true;
 
-          this.loadTracksInternal(this.championshipData.tracks).then(() =>
+          this.loadTracksInternal(tracks).then(() =>
           {
             this.isTracksLoaded = true;
             this.isLoadingTracks = false;
@@ -68,6 +92,9 @@ export class ChampionshipViewData
   {
     this.tracks = [];
 
+    // Every response is written to the place of its track in the API order, whatever order the responses arrive in
+    const loadedTracks: (ChampionshipTrackViewData | undefined)[] = new Array(tracks.length).fill(undefined);
+
     return new Promise((resolve) =>
     {
       let countTracks = tracks.length;
@@ -79,11 +106,14 @@ export class ChampionshipViewData
 
         if (tracksLoaded == countTracks)
         {
+          // Tracks that failed to load leave an empty place
+          this.tracks = loadedTracks.filter((loadedTrack): loadedTrack is ChampionshipTrackViewData => loadedTrack != undefined);
+
           resolve();
         }
       };
 
-      tracks.forEach((track) =>
+      tracks.forEach((track, trackIndex) =>
       {
         if (this.httpClient != null)
         {
@@ -107,7 +137,7 @@ export class ChampionshipViewData
               championshipTrack.sprintDifficulty = track.sprintDifficulty;
               championshipTrack.raceDifficulty = track.raceDifficulty;
 
-              this.tracks.push(championshipTrack);
+              loadedTracks[trackIndex] = championshipTrack;
             },
             complete: () =>
             {

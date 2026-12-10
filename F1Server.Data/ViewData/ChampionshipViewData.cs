@@ -22,7 +22,7 @@ public class ChampionshipViewData
     /// <summary>
     /// Name of game version (F1 2020 for example)
     /// </summary>
-    public string GameVersionName { get; set; }
+    public string GameVersionName { get; set; } = string.Empty;
 
     /// <summary>
     /// Year of game version
@@ -42,7 +42,7 @@ public class ChampionshipViewData
     /// <summary>
     /// Tracks
     /// </summary>
-    public List<ChampionshipTrackViewData> Tracks { get; set; }
+    public List<ChampionshipTrackViewData> Tracks { get; set; } = [];
 
     #endregion // Properties
 }

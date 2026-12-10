@@ -21,7 +21,7 @@ public class ChampionshipController : ControllerBase
     /// <summary>
     /// Message returned when the given championship data cannot be used to create a championship
     /// </summary>
-    private const string InvalidChampionshipDataMessage = "Invalid championship data. GameVersionId must be greater than 0 and at least 6 tracks are required.";
+    private const string InvalidChampionshipDataMessage = "Invalid championship data. GameVersionId must name a stored game version, mode must be 0, 1 or 2, and tracks must hold 6 to 64 different known track numbers.";
 
     /// <summary>
     /// Message returned when the given session cannot be used
@@ -32,6 +32,16 @@ public class ChampionshipController : ControllerBase
     /// Message returned when the track of the session is not part of a running championship
     /// </summary>
     private const string TrackNotInChampionshipMessage = "Track is not part of the championship!";
+
+    /// <summary>
+    /// Message returned when no championship runs for the game version of the session
+    /// </summary>
+    private const string NoRunningChampionshipMessage = "No running championship for the game version of the session!";
+
+    /// <summary>
+    /// Message returned when the session cannot be assigned to a championship by its type or formula
+    /// </summary>
+    private const string SessionNotEligibleMessage = "Only qualifying, sprint shootout, sprint and race sessions of F1 cars can be added to a championship!";
 
     /// <summary>
     /// Message returned when the session could not be stored at the track of the championship
@@ -184,6 +194,8 @@ public class ChampionshipController : ControllerBase
                    ChampionshipSessionResult.Added => Ok(),
                    ChampionshipSessionResult.InvalidSession or ChampionshipSessionResult.SessionNotFound => BadRequest(InvalidSessionMessage),
                    ChampionshipSessionResult.NotAdded => NotFound(SessionNotAddedMessage),
+                   ChampionshipSessionResult.SessionNotEligible => BadRequest(SessionNotEligibleMessage),
+                   ChampionshipSessionResult.NoRunningChampionship => NotFound(NoRunningChampionshipMessage),
                    _ => NotFound(TrackNotInChampionshipMessage)
                };
     }

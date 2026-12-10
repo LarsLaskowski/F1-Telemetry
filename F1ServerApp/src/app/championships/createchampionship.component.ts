@@ -60,16 +60,15 @@ export class CreateChampionshipComponent
     this.tracks.set(18, new TrackData(18, "Sochi"));
     this.tracks.set(19, new TrackData(19, "Mexico"));
     this.tracks.set(20, new TrackData(20, "Baku (Azerbaijan)"));
-    this.tracks.set(21, new TrackData(25, "Hanoi"));
-    this.tracks.set(22, new TrackData(26, "Zandvoort"));
-    this.tracks.set(23, new TrackData(27, "Imola"));
-    this.tracks.set(24, new TrackData(28, "Portim\u00e3o"));
-    this.tracks.set(25, new TrackData(29, "Jeddah"));
-    this.tracks.set(26, new TrackData(30, "Miami"));
-    this.tracks.set(27, new TrackData(31, "Las Vegas"));
-    this.tracks.set(28, new TrackData(32, "Losail"));
-    this.tracks.set(29, new TrackData(17, "Austria (Steyr)"));
-    this.tracks.set(30, new TrackData(37, "Madrid"));
+    this.tracks.set(25, new TrackData(25, "Hanoi"));
+    this.tracks.set(26, new TrackData(26, "Zandvoort"));
+    this.tracks.set(27, new TrackData(27, "Imola"));
+    this.tracks.set(28, new TrackData(28, "Portim\u00e3o"));
+    this.tracks.set(29, new TrackData(29, "Jeddah"));
+    this.tracks.set(30, new TrackData(30, "Miami"));
+    this.tracks.set(31, new TrackData(31, "Las Vegas"));
+    this.tracks.set(32, new TrackData(32, "Losail"));
+    this.tracks.set(42, new TrackData(42, "Madrid"));
 
     this.adjustTracks();
 
@@ -199,7 +198,8 @@ export class CreateChampionshipComponent
       createData.gameVersionId = this.selectedGame.id;
       createData.mode = this.careerMode;
 
-      this.tracks.forEach(track =>
+      // Only the ticked tracks of the calendar of the chosen game version are sent, in calendar order
+      this.gameTracks.forEach(track =>
       {
         if (track.selected == true)
         {

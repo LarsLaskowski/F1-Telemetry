@@ -118,13 +118,18 @@ endpoints it calls are described in the domain areas.
 
 ### Championships (`#/championships`)
 
-- A selector lists every championship as `<game version name> - Season <number>`. With the query parameter
+- A selector lists every championship as `<game version name> - <mode name> - Season <number>`, with the mode names
+  *Career*, *My team* and *Solo championship*; for any other mode value the mode name is left out. With the query parameter
   `championshipId` (`#/championships?championshipId=<id>`) that championship is selected when the page opens.
 - The selected championship is shown as a table with one row per track: the player's race, qualifying, sprint and
-  sprint shootout position and the points of race and sprint together. A cell stays empty when its value is `0`. A
-  track that cannot be loaded (not found or another error) is left out of the table.
+  sprint shootout position and the points of race and sprint together. A cell stays empty when its value is `0`. The
+  rows follow the calendar of the game version's year by the game track number; a track that is not in the calendar
+  follows the calendar tracks in the order the server returned it and is never dropped, and without a calendar that
+  order stays. A track that cannot be loaded (not found or another error) is left out of the table. A championship
+  without tracks shows an empty table.
 - *Create championship* opens a dialog: choose a game version, a mode (*Career*, *My team*, *Solo championship*) and
-  the tracks from the calendar of the game version's year. Calendars exist for the years 2020 to 2026; for other game
+  the tracks from the calendar of the game version's year, each listed once with its name and game track number
+  (Madrid is `42`). Only the ticked tracks of the chosen game version's calendar are sent, in calendar order. Calendars exist for the years 2020 to 2026; for other game
   versions no tracks are offered. The create button is enabled once a game version and a mode are chosen and at
   least 6 tracks are selected. After the championship was created the dialog closes and the list reloads.
 

@@ -108,8 +108,8 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
 - Session type `100` (sprint) never comes from the game: the server reports a race (`10`) as sprint when, among the
   finished sessions of the same track and game version, a sprint shootout (`14`–`18`) has a lower database id, or a
   race 2 (`11`) has a higher database id with no other race between them by database id. No other session type is
-  relabelled, and the decision uses the stored types only. The list, `Session/{id}` and `SessionsOfTrack/{trackId}`
-  apply this one rule. No session endpoint returns the session code.
+  relabelled, and the decision uses the stored types only. The list, `Session/{id}`, `SessionsOfTrack/{trackId}` and the
+  championship assignment apply this one rule. No session endpoint returns the session code.
 - `GET api/Sessions/Session/{id}` returns one session, finished or not, with the fields of a list item.
 - `GET api/Sessions/SessionsOfTrack/{trackId}` returns all sessions of the track, finished or not, newest first, with the fields of a list item.
 - `GET api/Sessions/SessionsCount` returns the number of finished sessions as a plain number.
