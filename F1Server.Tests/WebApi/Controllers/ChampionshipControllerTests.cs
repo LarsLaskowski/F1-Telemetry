@@ -1155,8 +1155,7 @@ public class ChampionshipControllerTests
                                               .ToDictionaryAsync(t => t.Id, t => (long)t.TrackNumber, TestContext.CancellationToken)
                                               .ConfigureAwait(false);
 
-            return trackIds.Select(id => numbersById[id])
-                           .ToList();
+            return [.. trackIds.Select(id => numbersById[id])];
         }
     }
 
