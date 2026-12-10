@@ -186,3 +186,25 @@ unchanged. No guarantee of `.squad/project.md` is touched: no server, hub, schem
 ## Out of scope / follow-ups
 
 - Why the replay ran slower than real time (the issue excludes it).
+
+## Challenge notes
+
+### Devil's Advocate, mode plan: issue #690 (`specs/issue-690/plan.md`)
+
+The plan holds up on the main points. I checked its claims against the code and the committed data:
+- **Root cause is right.** `record()` in `/home/user/F1-Telemetry/F1ServerApp/demo/export-demo-data.mjs` stamps frames with `elapsed()` (lines 175, 201, 225), and `--skip` runs on the wall clock (line 190). The player plays by `time` (`/home/user/F1-Telemetry/F1ServerApp/src/app/demo/demo-hub-connection.ts` lines 141–192).
+- **Fact 5 is right to drop frame 0.** Frame 0 has the same car data as frame 1 and `frameIdentifier` 0, but its `sessionTime` is 0, so the issue's "strictly increasing" rule would keep it.
+- **I simulated the planned retime on the committed `recording.json` with node.**
+  - It keeps 3321 frames with no duplicate rounded times.
+  - The median gap is 100 ms and the largest 400 ms; the last time is 335167.
+  - The 8 session frames that came before old frame 1 (old times 0 to 7861, all with `sessionTimeLeft` 7200) all map to time 0.
+  - The last session frame (old time 599862, `sessionTimeLeft` 6864) maps inside the range.
+  - So AC1, AC2 and AC3 can be met.
+- **AC5 (a second run gives an identical file) holds.** On a second run, old time equals new time for every frame, and `writeJson` with no names is a plain `JSON.stringify` (lines 114–120).
+- **AC4 needs no `--name`.** `verify` (lines 412–433) runs without names.
+
+#### Objections
+
+1. **minor:** In `record`, compare against the last accepted frame, not the last seen one. Approach (*record*) says a frame must pass `isNextFrame` "against the last seen `sessionTime`", but *retime* compares "against the last kept one". If `lastSessionTime` follows every frame seen, one frame that goes backwards (for example a flashback in the replayed session) lowers the reference point. The frames after it are then accepted with times below ones already recorded, and `findFrameIndex` (`demo-hub-connection.ts` line 186) stalls on a non-increasing `time`. Instruction for the Dev: in `record`, update `lastSessionTime` only for a positions frame that passes `isNextFrame`, the same rule as `retime`.
+
+2. **minor:** Fact 12 is unverified, and the plan has no fallback if importing the 5.8 MB recording into a spec turns out too slow. `/home/user/F1-Telemetry/F1ServerApp/src/demo-data/live/recording.json` is 5,830,197 bytes. A JSON import makes TypeScript infer a literal type for all 3322 positions frames and their car tuples. I could not time it here because `F1ServerApp/node_modules` is not installed. Instruction for the Tester: import the file once, in `demorecording.spec.ts` only, and report *Frontend test* timings with and without the spec. If the type check or the test run slows down noticeably, take that to the Lead before going on. The alternative is to have `verify` check AC2 and AC3 next to the AC4 check and cover them through the Dev's check runs.
