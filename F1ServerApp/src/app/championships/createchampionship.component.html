@@ -28,8 +28,8 @@
     @for (gameTrack of gameTracks; track gameTrack; let i = $index)
       {
       <div>
-        <mat-checkbox [checked]="gameTrack.selected" (change)="onTrackSelected($event.checked, gameTrack.mapIndex)">
-          {{gameTrack.name}} (Game index: {{gameTrack.index}} | Map index: {{gameTrack.mapIndex}})
+        <mat-checkbox [checked]="gameTrack.selected" (change)="onTrackSelected($event.checked, gameTrack.index)">
+          {{gameTrack.name}} (Game index: {{gameTrack.index}})
         </mat-checkbox>
       </div>
     }

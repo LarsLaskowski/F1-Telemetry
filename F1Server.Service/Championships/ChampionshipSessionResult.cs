@@ -28,5 +28,15 @@ public enum ChampionshipSessionResult
     /// <summary>
     /// The session could not be stored at the track of the championship
     /// </summary>
-    NotAdded
+    NotAdded,
+
+    /// <summary>
+    /// No championship runs for the game version of the session
+    /// </summary>
+    NoRunningChampionship,
+
+    /// <summary>
+    /// The type or formula of the session cannot be assigned to a championship
+    /// </summary>
+    SessionNotEligible
 }

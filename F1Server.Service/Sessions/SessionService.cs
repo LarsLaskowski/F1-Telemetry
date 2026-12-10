@@ -455,6 +455,36 @@ public class SessionService
         return isDeleted;
     }
 
+    /// <summary>
+    /// Loads the finished sessions of the track and game version of a session, with the data the sprint rules decide on
+    /// </summary>
+    /// <param name="sessionQuery">Query of the stored sessions</param>
+    /// <param name="attrQuery">Query of the session attributes</param>
+    /// <param name="session">Session whose track and game version are loaded</param>
+    /// <returns>Finished sessions of the same track and game version</returns>
+    internal static async Task<List<SessionViewData>> LoadFinishedSessionsOfTrackAsync(IQueryable<SessionEntity> sessionQuery, IQueryable<SessionAttributesEntity> attrQuery, SessionViewData session)
+    {
+        var trackId = session.TrackId;
+        var gameVersionId = session.GameVersionId;
+
+        return await sessionQuery.Join(attrQuery,
+                                       obj => obj.Id,
+                                       obj => obj.SessionId,
+                                       (obj1, obj2) => obj1)
+                                 .Where(s => s.DbIsFinished == 1
+                                             && s.TrackId == trackId
+                                             && s.GameVersionId == gameVersionId)
+                                 .Select(s => new SessionViewData
+                                              {
+                                                  SessionDbId = s.Id,
+                                                  SessionType = s.SessionType,
+                                                  TrackId = s.TrackId,
+                                                  GameVersionId = s.GameVersionId
+                                              })
+                                 .ToListAsync()
+                                 .ConfigureAwait(false);
+    }
+
     #endregion // Methods
 
     #region Private methods
@@ -638,36 +668,6 @@ public class SessionService
         }
 
         return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// Loads the finished sessions of the track and game version of a session, with the data the sprint rules decide on
-    /// </summary>
-    /// <param name="sessionQuery">Query of the stored sessions</param>
-    /// <param name="attrQuery">Query of the session attributes</param>
-    /// <param name="session">Session whose track and game version are loaded</param>
-    /// <returns>Finished sessions of the same track and game version</returns>
-    private static async Task<List<SessionViewData>> LoadFinishedSessionsOfTrackAsync(IQueryable<SessionEntity> sessionQuery, IQueryable<SessionAttributesEntity> attrQuery, SessionViewData session)
-    {
-        var trackId = session.TrackId;
-        var gameVersionId = session.GameVersionId;
-
-        return await sessionQuery.Join(attrQuery,
-                                       obj => obj.Id,
-                                       obj => obj.SessionId,
-                                       (obj1, obj2) => obj1)
-                                 .Where(s => s.DbIsFinished == 1
-                                             && s.TrackId == trackId
-                                             && s.GameVersionId == gameVersionId)
-                                 .Select(s => new SessionViewData
-                                              {
-                                                  SessionDbId = s.Id,
-                                                  SessionType = s.SessionType,
-                                                  TrackId = s.TrackId,
-                                                  GameVersionId = s.GameVersionId
-                                              })
-                                 .ToListAsync()
-                                 .ConfigureAwait(false);
     }
 
     /// <summary>

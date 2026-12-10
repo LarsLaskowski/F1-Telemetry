@@ -7,5 +7,6 @@ export interface ChampionshipViewApiData
   gameVersionName: string;
   gameVersionYear: number;
   number: number;
+  mode: number;
   tracks: ChampionshipTrackViewApiData[];
 }

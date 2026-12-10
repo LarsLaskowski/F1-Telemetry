@@ -11,9 +11,8 @@ import { MatOption } from '@angular/material/core';
 import { MatFormField, MatSelect } from '@angular/material/select';
 import { MatLabel } from '@angular/material/form-field';
 import { MatButton } from '@angular/material/button'
-import { ChampionshipTrackViewData } from '../data/championshiptrackviewdata'
 import { ActivatedRoute } from '@angular/router';
-import { getTrackOrderForYear } from '../data/track-order';
+import { sortByTrackOrder } from '../data/track-order';
 import { NotificationService } from '../services/notification.service';
 import { LoggerService } from '../services/logger.service';
 
@@ -152,24 +151,7 @@ export class ChampionshipsComponent
   {
     if (championship.tracks != undefined && championship.championshipData != undefined)
     {
-      const tracks = getTrackOrderForYear(championship.championshipData.gameVersionYear);
-
-      let sortedTracks: ChampionshipTrackViewData[] = [];
-
-      tracks.forEach(function(idx)
-      {
-        let trackData = championship.tracks.find(t => t.trackNumber == idx);
-
-        if (trackData != undefined)
-        {
-          sortedTracks.push(trackData);
-        }
-      });
-
-      if (sortedTracks.length > 0)
-      {
-        championship.tracks = sortedTracks;
-      }
+      championship.tracks = sortByTrackOrder(championship.tracks, championship.championshipData.gameVersionYear);
     }
   }
 }

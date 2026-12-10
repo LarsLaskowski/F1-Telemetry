@@ -1,4 +1,6 @@
-﻿namespace F1Server.Data.ViewData;
+﻿using F1Server.Core.Enumerations;
+
+namespace F1Server.Data.ViewData;
 
 /// <summary>
 /// View data of championships
@@ -20,7 +22,7 @@ public class ChampionshipViewData
     /// <summary>
     /// Name of game version (F1 2020 for example)
     /// </summary>
-    public string GameVersionName { get; set; }
+    public string GameVersionName { get; set; } = string.Empty;
 
     /// <summary>
     /// Year of game version
@@ -33,9 +35,14 @@ public class ChampionshipViewData
     public long Number { get; set; }
 
     /// <summary>
+    /// Mode of the championship
+    /// </summary>
+    public ChampionshipMode Mode { get; set; }
+
+    /// <summary>
     /// Tracks
     /// </summary>
-    public List<ChampionshipTrackViewData> Tracks { get; set; }
+    public List<ChampionshipTrackViewData> Tracks { get; set; } = [];
 
     #endregion // Properties
 }
