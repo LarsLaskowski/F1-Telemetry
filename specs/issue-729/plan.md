@@ -1,16 +1,17 @@
 # Plan: Session endpoints return inconsistent data and deletion is unusable
 
 Source: Issue #729
-Tier: security — publishing every session's code removes the only thing that kept an anonymous caller (or any web
-page, under any-origin CORS) from deleting past sessions: a security control changes (Security plan review, finding 1).
+Tier: security — kept because routing never lowers a tier Security raised; by its scope alone the change would be
+`standard`: the session code stays unpublished (Product Manager, answer C) and its check is unchanged, so no security
+control is created, changed or removed — the delete only becomes atomic and empties championship slots.
 Security areas touched: Anonymous Web API and `/live` hub — `SessionsController` DELETE changes what it deletes
-(championship slots) and the session code it checks becomes readable from the session endpoints
+(championship slots) and runs in one transaction
 
 ## Problem / root cause
 
 1. **Delete in the app.** `deletesession.component.html:9` is `<input type="number">`, `deletesession.component.ts:69`
-   types the code as `number` and `:85` concatenates that number into the URL: codes above 2^53 change. No endpoint
-   returns the code (`SessionViewData` has no such field). On `false`, `next` (`:87-93`) only resets `isDeleting`;
+   types the code as `number` and `:85` concatenates that number into the URL: codes above 2^53 change. (No endpoint
+   returns the code of a stored session; it stays so, record 0011.) On `false`, `next` (`:87-93`) only resets `isDeleting`;
    `complete` closes only when deleted, so the dialog stays open silently.
 2. **Partial delete.** `SessionService.DeleteSessionAsync` (`SessionService.cs:401-439`) removes telemetry, laps and
    participants, each `RemoveRangeAsync` saving its tracked deletions on its own (`SaveChangesAsync`, no transaction), then the session row, which a
@@ -45,17 +46,15 @@ Security areas touched: Anonymous Web API and `/live` hub — `SessionsControlle
 | 9 | `SessionsOfTrack` returns `gameVersionId`/`trackId` `0` in real output | `F1ServerApp/src/demo-data/api/sessions/sessionsoftrack/11.json` | confirmed |
 | 10 | The human reference differences wrap in real output | demo `fastestlapdataofsession/1.json`: lap 116641, reference 100331 → `"30.986"` = (2^32 − 16310) mod 60000 ms | confirmed |
 | 11 | `LoadSessionTimeTable` and `DriverViewData` are used by no app code and no other server code | `grep` over `F1ServerApp/src` and `*.cs` | confirmed |
-| 12 | `System.Text.Json` writes a `ulong` as a number; `JsonNumberHandling.WriteAsString` alone cannot read it back | to verify: the Tester's AC1 round-trip test in step 5 (flags `AllowReadingFromString = 1`, `WriteAsString = 2`; HybridCache serializes `SessionViewData`, record 0004) | unverified |
 | 13 | Championship assignment has its own shootout-only copy of the rule | `ChampionshipService.cs:624-643`; related defect, follow-up | confirmed |
 
 ## Acceptance criteria
 
-- AC1: `GET api/Sessions` items, `Session/{id}` and `SessionsOfTrack/{trackId}` items carry `sessionCode`, the
-  stored session code as a JSON string of its decimal digits (exact above 2^53); `SessionsOfTrack` also fills
-  `gameVersionId` and `trackId`. `SessionViewData` reads `sessionCode` back from that string.
-- AC2: The delete dialog shows `Session code: <sessionCode>` (`Session code: unknown` without one) and a text input;
-  *Delete* is enabled only while the trimmed input is 1–20 digits and no delete runs; the request is
-  `api/sessions/deletesession/<sessionId>/<trimmed input>` with the input as typed, never converted to a number.
+- AC1: `SessionsOfTrack/{trackId}` items fill `gameVersionId` and `trackId`. No session endpoint returns the session
+  code.
+- AC2: The delete dialog shows no session code; its input is a text input; *Delete* is enabled only while the trimmed
+  input is 1–20 digits and no delete runs; the request is `api/sessions/deletesession/<sessionId>/<trimmed input>`
+  with the input as typed, never converted to a number (codes above 2^53 arrive unchanged).
 - AC3: On `false` the dialog stays open and shows `The session was not deleted. Check the session code and try again.`
   until the next attempt; on `true` it closes with `true`; an HTTP error keeps today's `Failed to delete session.`
 - AC4: Deleting a session that a championship slot holds returns `true`, removes the session and its data and leaves
@@ -81,9 +80,8 @@ Security areas touched: Anonymous Web API and `/live` hub — `SessionsControlle
 
 | AC | Test(s) | Test file |
 | -- | ------- | --------- |
-| AC1 | `SessionViewDataSerializeWritesSessionCodeAsString` (code 9007199254740993), `SessionViewDataDeserializeReadsSessionCodeFromString` | `F1Server.Tests/Data/SessionViewDataTests.cs` |
-| AC1 | `SessionsControllerGetSessionsReturnsSessionCode`, `SessionsControllerGetSessionReturnsSessionCode`, `SessionsControllerGetSessionsOfTrackReturnsSessionCodeGameVersionAndTrack` | `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs` |
-| AC2 | `shows the session code`, `enables delete only for digits`, `sends the typed code as text` | `F1ServerApp/src/app/sessions/deletesession.component.spec.ts` |
+| AC1 | `SessionsControllerGetSessionsOfTrackReturnsGameVersionAndTrack` | `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs` |
+| AC2 | `enables delete only for digits`, `sends the typed code as text` (code `9007199254740993`) | `F1ServerApp/src/app/sessions/deletesession.component.spec.ts` |
 | AC3 | `shows the message and stays open when nothing was deleted`, `closes with true when deleted` | `F1ServerApp/src/app/sessions/deletesession.component.spec.ts` |
 | AC4 | `SessionsControllerDeleteSessionInChampionshipEmptiesSlotAndDeletes` | `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs` |
 | AC5 | `TransactionRunnerExecuteAsyncRunsOperationInsideExecutionStrategy` (strategy double records that the operation ran inside its `ExecuteAsync`), `TransactionRunnerExecuteAsyncReturnsOperationResult` (`true` and `false` pass through on InMemory), `RepositoryFactoryExecuteInTransactionAsyncRunsOperation`; plus check: the Reviewer reads that `DeleteSessionAsync` runs every step inside the operation (commit and rollback are not observable on InMemory) | `F1Server.Tests/Repositories/TransactionRunnerTests.cs`, `F1Server.Tests/Repositories/RepositoryFactoryTests.cs` |
@@ -97,13 +95,11 @@ Security areas touched: Anonymous Web API and `/live` hub — `SessionsControlle
 
 ## Approach
 
-- **Session code (AC1).** `SessionViewData.SessionCode` (`ulong`, attribute below) set from `SessionEntity.SessionId`
-  in all three loads (the list's EF projection included). Web app: `sessionCode: string` on `SessionViewApiData` and
-  `SessionViewData` (`setSessionApiData` copies it).
-- **Dialog (AC2, AC3).** Layout: the existing label line, then a paragraph `Session code: <code>` above the form field
-  (selectable text), the input `type="text"` with `inputmode="numeric"`, hint `Enter the session code shown above`
-  (while deleting: `Deleting session...`), the message of AC3 as `mat-error`-styled text below the field. The URL
-  segment is the trimmed string (digits only, so no encoding needed).
+- **Track sessions (AC1).** `GetSessionsOfTrackAsync` sets `GameVersionId` and `TrackId` like the other two loads.
+- **Dialog (AC2, AC3).** Layout: the existing label line and form field; the input `type="text"` with
+  `inputmode="numeric"`, hint unchanged (`Enter session code`, while deleting `Deleting session...`), the message of
+  AC3 as `mat-error`-styled text below the field. The URL segment is the trimmed string (digits only, so no encoding
+  needed). Showing the code is the follow-up issue below.
 - **Delete (AC4, AC5).** `DeleteSessionAsync` keeps its signature. The lookup of the session stays outside; then
   `dbFactory.ExecuteInTransactionAsync(operation)` runs the steps: remove content as today, then through
   `ChampionshipTrackRepository.RefreshRangeAsync` set each of the four slot ids equal to the session's id to `null`,
@@ -129,7 +125,7 @@ Early draft PR: no
 
 ## Options considered
 
-Session code, championship delete, labelling and time table: the options of records 0011–0014, each with why it
+Session code (not published), championship delete, labelling and time table: the options of records 0011–0014, each with why it
 lost. Differences: one option — a signed type and an explicit sign are the only correct fix; the direction lap −
 reference follows the existing `diffReference` and the final classification's `+` differences.
 
@@ -138,13 +134,12 @@ reference follows the existing `diffReference` and the final classification's `+
 | Project | Type / file | Change |
 | ------- | ----------- | ------ |
 | `F1Server.Db` | `Entity/RepositoryFactory.cs`, new `Entity/TransactionRunner.cs` | transaction method added, `BeginTransaction` deleted |
-| `F1Server.Data` | `ViewData/SessionViewData.cs`, `FastestLapOfTrackViewData.cs`, `SessionTimeTableViewData.cs`, `DriverViewData.cs` | field added, type changed, fields deleted |
+| `F1Server.Data` | `ViewData/SessionViewData.cs`, `FastestLapOfTrackViewData.cs`, `SessionTimeTableViewData.cs`, `DriverViewData.cs` | fields set, type changed, fields deleted |
 | `F1Server.Service` | `Sessions/SessionService.cs`, new `Sessions/SprintRaceDetector.cs`, `Core/RaceTimeFormatter.cs`, `Cache/FastestLapPerSessionCache.cs`, `FastestLaps/FastestLapService.cs` | as *Approach* |
-| `F1ServerApp` | `data/sessiondata_api.ts`, `data/sessionviewdata.ts`, `sessions/deletesession.component.{ts,html,css}`, `utils/calculatetimes.ts`, demo data | as *Approach* |
+| `F1ServerApp` | `sessions/deletesession.component.{ts,html,css}`, `utils/calculatetimes.ts`, demo data | as *Approach* |
 
 ## Signatures (for the Dev's skeleton)
 
-- `[JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)] public ulong SessionCode { get; set; }` on `SessionViewData`
 - `public static class SprintRaceDetector` with `public static void MarkSprintRaces(IReadOnlyList<SessionViewData> sessions, IReadOnlyCollection<SessionViewData> finishedSessions)`
 - `public static string FormatSignedTimeDifference(long differenceMilliseconds)` on `RaceTimeFormatter`
 - `public long DiffReference { get; set; }` on `FastestLapOfTrackViewData` (was `uint`)
@@ -158,12 +153,11 @@ Deleted: `RepositoryFactory.BeginTransaction()`. Deleted: `SessionTimeTableViewD
 `SessionService.MarkSprintRacesBeforeSecondRaces`, `MarkSprintRacesWithSprintQualifying`, `AdjustSessionTypes`,
 `AdjustSessionTypeAsync`.
 
-Web app (no skeleton): `sessionCode: string` on `SessionViewApiData` and `SessionViewData`; on
-`DeleteSessionComponent` `sessionCode: string = ''`, `isNotDeleted: boolean = false`, `canDelete(): boolean`.
+Web app (no skeleton): on `DeleteSessionComponent` `sessionCode: string = ''`, `isNotDeleted: boolean = false`, `canDelete(): boolean`.
 
 ## Test files
 
-`F1Server.Tests/Data/SessionViewDataTests.cs` (new), `F1Server.Tests/Service/SprintRaceDetectorTests.cs` (new),
+`F1Server.Tests/Service/SprintRaceDetectorTests.cs` (new),
 `F1Server.Tests/Service/RaceTimeFormatterTests.cs`, `F1Server.Tests/Cache/FastestLapPerSessionCacheTests.cs`,
 `F1Server.Tests/WebApi/Controllers/SessionsControllerTests.cs`, `F1Server.Tests/WebApi/Controllers/FastestLapControllerTests.cs`,
 `F1ServerApp/src/app/sessions/deletesession.component.spec.ts` (new), `F1ServerApp/src/app/utils/calculatetimes.spec.ts` (new),
@@ -179,20 +173,20 @@ Files no unit test can cover: none.
 
 ## Areas
 
-- `docs/areas/sessions.md (+260 words)`: `sessionCode` in the list item; `Session/{id}` and `SessionsOfTrack` "with the
-  fields of a list item"; the sprint rule of AC6 replacing the sprint sentence; *Deleting a session* with slots and
+- `docs/areas/sessions.md (+240 words)`: `SessionsOfTrack` "with the fields of a list item"; the sprint rule of AC6 replacing the sprint sentence; *Deleting a session* with slots and
   all-or-nothing; the list re-read sentence without "failed halfway"; `diffReference` and the human differences
   signed; time table fields and order; related decisions 0011–0014.
-- `docs/areas/web-api.md (+30 words)`: *No authentication* (`:59`) no longer calls the verb rule the only protection
-  against cross-site changes: under any-origin CORS a preflighted `DELETE` from another site passes, and every session
-  can be deleted by any caller that reads the session list.
-- `docs/areas/web-app.md (+70 words)`: the delete dialog (code shown, typed, message); the Tracks difference sign.
+- `docs/areas/web-api.md (+25 words)`: *No authentication* (`:59`) is wrong today, whatever this change does: the verb
+  rule stops only changes through a cross-site `GET`; under any-origin CORS a preflighted `POST` or `DELETE` from
+  another site passes (Security finding 1).
+- `docs/areas/web-app.md (+50 words)`: the delete dialog (code typed as text, message of AC3; the app does not show
+  the code); the Tracks difference sign.
 - `docs/areas/championships-statistics.md (+25 words)`: a slot is emptied when its session is deleted.
 
 ## Documentation updates
 
-Dev, after the code is green: the three area documents as *Areas*; demo data — `sessions.json`, `session/1.json`
-and `sessionsoftrack/11.json` get `"sessionCode": "9007199254740993"` (11.json also `gameVersionId` 1, `trackId` 11),
+Dev, after the code is green: the four area documents as *Areas*; demo data — `sessionsoftrack/11.json` gets
+`gameVersionId` 1 and `trackId` 11,
 `fastestlap/fastestlapdataofsession/1.json` the differences `+16.310`, `+3.965`, `+8.366`, `+3.978`, `fastestlap/fastestlap/11.json`
 unchanged. Tester: `docs/UNIT_TESTS.md (Test doubles +30 words)`, one line for the two strategy doubles.
 `docs/ARCHITECTURE.md`, `README.md`, `.squad/project.md`: no change (sweep: no enumeration of session fields,
@@ -207,11 +201,12 @@ execution strategy (`TransactionRunner`), no schema change. Guarantees of `.squa
 ## Security considerations
 
 - [ ] Limits: the dialog accepts 1–20 digits before any request; the route still rejects a non-`ulong` with `400`.
+- [ ] No endpoint, log or demo file of this change carries a stored session's code (record 0011).
 - [ ] Exceptions reaching a user: none new; the dialog shows only the fixed texts of AC3.
 
 ## Decision records
 
-- `docs/decisions/0011-session-code-is-returned-as-text-and-shown-for-deleting.md` (Proposed)
+- `docs/decisions/0011-the-session-code-stays-unpublished.md` (Proposed; rewritten in place, unreleased)
 - `docs/decisions/0012-deleting-a-session-empties-its-championship-slots.md` (Proposed)
 - `docs/decisions/0013-one-sprint-race-rule-for-every-session-endpoint.md` (Proposed)
 - `docs/decisions/0014-time-table-drops-the-fields-it-never-filled.md` (Proposed)
@@ -220,9 +215,19 @@ execution strategy (`TransactionRunner`), no schema change. Guarantees of `.squa
 
 Proposed issues for the orchestrator:
 
+- "Delete a session from the web app with a code the user can see" — split from #729 by the Product Manager (record
+  0011). Until it is done, deleting from the app stays unusable in practice: the app shows no session code, so a user
+  can delete only with a code obtained outside the app (for the running session: `sessionGameId`). A safe
+  design first restricts who can call the API from where: cross-origin access limited to the configured web app
+  origin (today `WebHosting.cs:302-305` allows every origin, so any web page a user on the network opens could read a
+  published code and send the `DELETE`), and then, if the code is to protect anything, it is returned only where a
+  caller is entitled to delete (an authenticated or same-origin request) — otherwise the code is only a confirmation
+  and the record says so. Includes: return the code as a JSON string (a `ulong` loses precision as a JavaScript
+  number; `JsonNumberHandling.AllowReadingFromString | WriteAsString`, so the HybridCache round-trip of the session
+  list still reads it), show it in the dialog, demo data with a made-up code above 2^53.
 - "Restrict cross-origin access to the configured web app origin" — `WebHosting.cs:302-305` allows every origin, so
-  any web page a user on the network opens can read the session list and delete sessions (record 0011); depends on
-  the Product Manager's answer to the escalation.
+  any web page a user on the network opens can call every changing endpoint (create championships, assign sessions);
+  a prerequisite of the issue above.
 
 - "Sprint shootout rule marks every later race at the track as sprint" — the rule of AC6 (a) has no time window, so a
   shootout of an earlier weekend at the same track and game version relabels later Grand Prix races (record 0013).
@@ -248,6 +253,10 @@ Proposed issues for the orchestrator:
   0011 carries the required consequence verbatim. (d) Accepting the risk that any web page can delete every session is
   a product decision the issue's wording does not settle, so it goes to the Product Manager (this revision's `RESULT`);
   the CORS restriction is proposed as a follow-up either way. `docs/areas/web-api.md` is added under *Areas*.
+  **Product Manager's answer: C.** Codes stay unpublished; AC1's `sessionCode` and AC2's display moved to a follow-up
+  issue (*Out of scope*); record 0011 rewritten as the decision not to publish the code; fact 12 dropped; the dialog
+  keeps the text input and the message of AC3, which publish nothing. The `web-api.md` correction stays (the sentence
+  is wrong today). The tier stays `security` (never lowered), though no security control changes any more.
 - **Finding 2 (transaction defect; fact 4 wrong): accepted.** As DA major 1; `ExecuteInTransactionAsync` and
   `TransactionRunner.ExecuteAsync` are under *Signatures*; `TransactionRunnerExecuteAsyncRunsOperationInsideExecutionStrategy`
   fails on the `BeginTransaction` approach (no strategy runs); fact 4 corrected (`RemoveRangeAsync` saves tracked
