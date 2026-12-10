@@ -1,0 +1,239 @@
+# Plan: Championships assign sessions to the wrong tracks and championship
+
+Source: Issue #730
+Tier: standard — behavior of the championship endpoints and pages changes (validation, assignment rule, answers); no security control is created, changed or removed.
+Security areas touched: Anonymous Web API (`ChampionshipController` POST actions: input validation and answers of `CreateChampionship` and `AddToChampionship`)
+
+## Problem / root cause
+
+- **Create dialog.** `createchampionship.component.ts:42-72` keys its track map by a private position (`mapIndex`)
+  and sends `TrackData.index`: Madrid as `37` (`:72`, the game and the seed use `42`: `TrackSeedConfiguration.cs:384`,
+  `PacketToSessionData.cs:274`), "Austria (Steyr)" as `17` (`:71`, a second Austria). `track-order.ts:6-12` holds
+  those map keys, not game track numbers; its comment (`:3`) says otherwise. `createChampionship` (`:202-208`)
+  iterates `this.tracks`, every track ever ticked, not `gameTracks`.
+- **Championships page.** `sortTracks` (`championships.component.ts:151-174`) compares the map keys with the game
+  track numbers of the loaded tracks: every track above 20 lands on a wrong slot or none, and an unmatched track is
+  dropped (`:169-172`). The name (`championshipviewdata.ts:33`) has no mode, and the API returns none.
+- **Create service.** `CreateChampionshipAsync` checks the count on the request (`ChampionshipService.cs:269-273`),
+  then skips unknown numbers (`:517-545`) and ignores a failed track insert (`:533-538`); duplicates pass; `mode` is
+  cast unchecked (`:287`, `:299`). `LoadTracks` (`:484-488`) leaves `Tracks` `null` for a championship without
+  tracks; the app then throws on `tracks.length` (`championshipviewdata.ts:73`), and with `[]` it never resolves
+  (`:73-84`): the spinner stays.
+- **Assignment.** Both lookups take `FirstOrDefaultAsync` without order over the unfinished championships of the game
+  version (`:121-122`, `:248-249`); nothing writes `IsFinished`. `GetActiveChampionshipIdAsync` requires formula `0`
+  (`:115`); `AddSessionToChampionshipAsync` checks neither formula nor type, and the controller's default arm
+  (`ChampionshipController.cs:187`) answers "Track is not part of the championship!" also for no championship
+  (`:584-586`) and a type without slot (`SetChampionShipSession` default, `:689-693`).
+- **Difficulty.** `LoadTracks` (`:494-501`) never sets the four difficulty fields.
+- Related defect found: `GetChampionshipsAsync` orders by game version only (`:67`), so seasons of one game version
+  come in no defined order.
+
+## Verified facts
+
+| # | Claim | Evidence | Status |
+| - | ----- | -------- | ------ |
+| 1 | Madrid is `42` in the game and seed; the dialog sends `37` | `TrackSeedConfiguration.cs:384`, `PacketToSessionData.cs:274`, dialog `:72` | confirmed |
+| 2 | The game has no separate Steyr track number; the dialog sends `17` twice | `PacketToSessionData.cs:236-275` (only `17` Austria), dialog `:59`, `:71` | confirmed |
+| 3 | `track-order.ts` holds dialog map keys; `sortTracks` compares them with `trackNumber` from `api/tracks/track/{id}` (game number, `TrackService.cs:84`) | `track-order.ts:6-12`, `championships.component.ts:159-167` | confirmed |
+| 4 | Unmatched tracks are dropped when at least one matched | `championships.component.ts:169-172` | confirmed |
+| 5 | Ticks of another game version are sent | dialog `:202-208` iterates `tracks`; `checkIsCreateable` counts `gameTracks` (`:174`) | confirmed |
+| 6 | The API returns no mode; the name leaves it out | `ChampionshipViewData.cs`, `championshipviewdata.ts:33` | confirmed |
+| 7 | Count checked before unknown numbers are skipped; duplicates accepted; insert failure ignored | `ChampionshipService.cs:269-273`, `:517-545` | confirmed |
+| 8 | `tracks` is `null` without tracks; the app hangs on `null` and on `[]` | `ChampionshipService.cs:484-488`, `ChampionshipViewData.cs` (no initializer), `championshipviewdata.ts:47-84` | confirmed |
+| 9 | `mode` is not validated | `ChampionshipService.cs:287`, `:299` | confirmed |
+| 10 | Nothing writes `IsFinished`; lookups are unordered | grep `DbIsFinished`/`IsFinished`: reads at `:122`, `:249` only | confirmed |
+| 11 | F1 26 sessions have formula `13`; F1 code elsewhere treats `0` and `13` as F1 | `Formula.cs:61`, `FastestLapService.cs:138-139` | confirmed |
+| 12 | `AddToChampionship` checks neither formula nor type; misleading 404 | `ChampionshipService.cs:242-254`, `:584-598`, controller `:182-188` | confirmed |
+| 13 | Stored sessions carry an AI difficulty; the page shows `raceDifficulty` when `> 0` | `SessionEntity.cs:81`, `championships.component.html:69-71` | confirmed |
+| 14 | Enums serialize as numbers (no `JsonStringEnumConverter`) | grep over `F1Server.WebApi`, `F1Server` | confirmed |
+| 15 | The sprint rule's shared form (`SprintRaceDetector`) exists only on PR #761's branch | `git show origin/main:F1Server.Service/Sessions/SprintRaceDetector.cs` fails; present on `claude/ecstatic-thompson-q2olq3` | confirmed |
+| 16 | The existing championship controller tests each use their own game version | `ChampionshipControllerTests.cs:326-490` (`AddGameVersion(3782…3795)`) | confirmed |
+| 17 | The demo's `championship.json` is `[]`; no demo data change | `F1ServerApp/src/demo-data/api/championship.json` | confirmed |
+| 18 | With the EF in-memory provider an unordered `FirstOrDefaultAsync` returns the first inserted championship, so the AC8 tests fail on the current code | to verify: the Tester, step 5 (the AC8 tests must fail before the fix) | unverified |
+
+## Acceptance criteria
+
+- AC1: The create dialog lists each track of a calendar once, keyed and sent by its game track number: Madrid is sent
+  as `42`, there is no "Austria (Steyr)" entry, and every calendar of `track-order.ts` holds game track numbers (the
+  2021 calendar lists Austria `17` once).
+- AC2: Creating sends exactly the ticked tracks of the chosen game version's calendar, in calendar order; a track
+  ticked under another game version is not sent.
+- AC3: The Championships page orders a championship's tracks by the calendar of its game year, matching game track
+  numbers (2026: Zandvoort `26`, Las Vegas `31`, Madrid `42` at their calendar positions); a track not in the calendar
+  follows the calendar tracks in stored order and is never dropped; without a calendar the stored order stays.
+- AC4: `GET api/Championship` returns `mode` (`0`, `1`, `2`) per championship; the app names it
+  `<game version name> - <mode name> - Season <number>` with the mode names `Career`, `My team`, `Solo championship`,
+  and `<game version name> - Season <number>` for any other mode value.
+- AC5: `CreateChampionship` answers `400` with `Invalid championship data. GameVersionId must name a stored game
+  version, mode must be 0, 1 or 2, and tracks must hold at least 6 different known track numbers.` when `tracks` is
+  missing, `gameVersionId` is not greater than `0` or names no stored game version, `mode` is not `0`, `1` or `2`,
+  `tracks` has fewer than 6 entries, a number appears twice, or a number names no stored track; nothing is stored.
+- AC6: A valid request stores the championship with exactly the requested tracks, in request order.
+- AC7: `GET api/Championship` returns `tracks: []` for a championship without tracks; the app's championship finishes
+  loading with an empty track list when `tracks` is empty or missing.
+- AC8: Of the championships of a game version not marked finished, the one with the highest id is the running one:
+  `IsActiveChampionship` returns it and `AddToChampionship` assigns to it; a championship marked finished never.
+- AC9: A session counts for a championship only with formula `0` (F1 modern) or `13` (F1 26) and a type that has a
+  slot: `IsActiveChampionship` returns the id for both formulas and `0` otherwise; `AddToChampionship` answers `400`
+  with `Only qualifying, sprint shootout, sprint and race sessions of F1 cars can be added to a championship!` for any
+  other session, and stores nothing.
+- AC10: `AddToChampionship` answers `404` with `No running championship for the game version of the session!` when no
+  championship runs for the session's game version, and `404` with `Track is not part of the championship!` only when
+  the running championship lacks the session's track.
+- AC11: `GET api/Championship` fills `qualifyingDifficulty`, `sprintQualifyingDifficulty`, `sprintDifficulty` and
+  `raceDifficulty` with the stored AI difficulty of the session in that slot, `0` for an empty slot.
+- AC12: `GET api/Championship` orders by game version id, then by championship id.
+
+## Tests per criterion
+
+| AC | Test(s) | Test file |
+| -- | ------- | --------- |
+| AC1 | `AC1: sends Madrid as track 42`, `AC1: offers Austria once in the 2021 calendar`; `AC1: holds game track numbers in every calendar` | `createchampionship.component.spec.ts`; `track-order.spec.ts` |
+| AC2 | `AC2: sends only the ticked tracks of the chosen game version in calendar order` | `createchampionship.component.spec.ts` |
+| AC3 | `AC3: orders tracks above 20 by the calendar`, `AC3: keeps tracks outside the calendar after the calendar tracks`, `AC3: keeps the stored order without a calendar` | `track-order.spec.ts` |
+| AC4 | `ChampionshipControllerGetReturnsModeOfChampionship`; `AC4: names the championship with its mode`, `AC4: leaves out an unknown mode` | `ChampionshipControllerTests.cs`; `championshipviewdata.spec.ts` |
+| AC5 | `ChampionshipServiceCreateChampionshipWithUndefinedModeReturnsInvalidData`, `ChampionshipServiceCreateChampionshipWithDuplicateTrackReturnsInvalidData`; `ChampionshipControllerCreateChampionshipWithUnknownTrackReturnsBadRequest`, `ChampionshipControllerCreateChampionshipWithUnknownGameVersionReturnsBadRequest` (both assert the text and that no championship is stored) | `ChampionshipServiceTests.cs`; `ChampionshipControllerTests.cs` |
+| AC6 | `ChampionshipControllerCreateChampionshipStoresTracksInRequestOrder` | `ChampionshipControllerTests.cs` |
+| AC7 | `ChampionshipControllerGetReturnsEmptyTracksWithoutTracks`; `AC7: finishes loading without tracks`, `AC7: finishes loading when tracks are missing` | `ChampionshipControllerTests.cs`; `championshipviewdata.spec.ts` |
+| AC8 | `ChampionshipControllerIsActiveChampionshipReturnsNewestRunningChampionship`, `ChampionshipControllerAddToChampionshipAssignsToNewestRunningChampionship`, `ChampionshipControllerIsActiveChampionshipIgnoresFinishedChampionship` | `ChampionshipControllerTests.cs` |
+| AC9 | `ChampionshipControllerIsActiveChampionshipForF126SessionReturnsChampionshipId`, `ChampionshipControllerIsActiveChampionshipForF2SessionReturnsZero`, `ChampionshipControllerAddToChampionshipForF2SessionReturnsBadRequest`, `ChampionshipControllerAddToChampionshipForPracticeSessionReturnsBadRequest` | `ChampionshipControllerTests.cs` |
+| AC10 | `ChampionshipControllerAddToChampionshipWithoutRunningChampionshipReturnsNotFound`, `ChampionshipControllerAddToChampionshipForTrackOutsideChampionshipReturnsNotFound` (both assert the text) | `ChampionshipControllerTests.cs` |
+| AC11 | `ChampionshipControllerGetReturnsAiDifficultyOfSlotSessions`, `ChampionshipControllerGetReturnsZeroDifficultyForEmptySlots` | `ChampionshipControllerTests.cs` |
+| AC12 | `ChampionshipControllerGetOrdersSeasonsOfOneGameVersionById` | `ChampionshipControllerTests.cs` |
+
+The C# tests carry `[TestCategory("ACn")]`; the Vitest titles start with the id. AC12's test is deferred if it
+cannot fail on the in-memory provider (insertion order).
+
+## Approach
+
+Backend, `ChampionshipService` (all private helpers static, in *Private methods*):
+
+- `IsCreateDataValid(ChampionshipCreateData? data)`: not null, `Tracks` not null, `GameVersionId > 0`,
+  `Enum.IsDefined((ChampionshipMode)data.Mode)`, at least `MinimumTrackCount` entries, no duplicate number. Checked
+  before any database access.
+- `LoadTrackIdsAsync(RepositoryFactory dbFactory, List<long> trackNumbers)`: reads number and id of **all** stored
+  tracks (one query; the table holds the seeded tracks only, decision 0009) into a dictionary (`TryAdd`, first wins),
+  returns the ids in request order, or `null` when a number is unknown (logged with `UnknownTrackNumber`). No `IN`
+  list built from the request, so the request length needs no cap.
+- `CreateChampionshipAsync`: `IsCreateDataValid` → game version exists (`GameVersionRepository`, `AnyAsync`) →
+  `LoadTrackIdsAsync` → `InvalidData` on any failure, before anything is written. `AddTracksToChampionshipAsync` takes
+  the resolved ids and returns `false` on the first failed insert → `NotCreated` (500). Not unit-tested: the in-memory
+  provider cannot fail an insert.
+- `FindRunningChampionshipAsync(RepositoryFactory dbFactory, long gameVersionId)`: `DbIsFinished == 0`,
+  `OrderByDescending(c => c.Id)`, first; used by both lookups (record 0015).
+- `IsSessionEligible(SessionBaseData session)`: `IsSessionTypeValid` and formula `F1Modern` or `F12026`; used by both
+  lookups. `GetActiveChampionshipIdAsync` projects `SessionBaseData` like the others.
+- `AddSessionToChampionshipAsync` order: invalid id → not found → `SessionNotEligible` → `NoRunningChampionship` →
+  sprint adjustment (unchanged) → `TrackNotInChampionship` → store. `SaveSessionToChampionshipAsync` takes a non-null
+  championship.
+- `GetChampionshipsAsync`: `.ThenBy(c => c.Id)`; `Mode` filled; session ids collected once and passed to
+  `LoadGridPositionsAsync` and a new `LoadDifficultiesAsync(RepositoryFactory dbFactory, List<long> sessionIds)`
+  (`Dictionary<long, int>`, `SessionEntity.AiDifficulty`, record 0016); `LoadTracks` takes both dictionaries.
+- `ChampionshipViewData.Tracks` gets the initializer `= []`.
+
+`ChampionshipController.AddToChampionship`: `SessionNotEligible` → `BadRequest(SessionNotEligibleMessage)`,
+`NoRunningChampionship` → `NotFound(NoRunningChampionshipMessage)`, `TrackNotInChampionship` → the existing text; the
+default arm stays the existing 404. `InvalidChampionshipDataMessage` gets AC5's text. Activity status `Ok` for every
+result but `InvalidSession`, as now.
+
+Web app:
+
+- `track-order.ts`: values become game track numbers (map key → number: 21→25, 22→26, 23→27, 24→28, 25→29, 26→30,
+  27→31, 28→32, 30→42; 2021 loses `29`); comment corrected. New `sortByTrackOrder` (Signatures): calendar tracks in
+  calendar order, then the others in their given order.
+- `createchampionship.component.ts`: `tracks` keyed by game track number, Steyr removed, Madrid `42`; `TrackData`
+  loses `mapIndex`; the checkbox passes `gameTrack.index`; `createChampionship` pushes the selected entries of
+  `gameTracks` (calendar order). Label layout: `{{gameTrack.name}} (Game index: {{gameTrack.index}})`.
+- `championships.component.ts`: `sortTracks` assigns `sortByTrackOrder(championship.tracks, year)`.
+- `championshipviewdata.ts`: the mode name from a module constant; `loadTracks` resolves at once with `tracks = []`
+  and `isTracksLoaded = true` when `championshipData.tracks` is empty or missing.
+
+Early draft PR: no
+
+## Options considered
+
+- Running championship and difficulty: see records 0015 (four options) and 0016 (two).
+- **App track numbers: the server returns each calendar** — the server knows no calendars; a larger contract change
+  for the same result. Lost to fixing the app's numbers.
+- **Skip unknown or duplicate numbers and check the count afterwards** — the request still differs from what is
+  stored without telling the caller; the dialog sends only known numbers anyway. Lost to rejecting the request (AC5).
+- **Clear all ticks when the game version changes** — also fixes AC2, but loses ticks when switching back; sending
+  only the chosen calendar's ticks is the smaller change.
+- **Include the sprint rule (#759) here** — needs `SprintRaceDetector`, which exists only on the unmerged PR #761
+  (fact 15): this branch would have to stack on it or copy the class. Left to #759 and #758 (the time window the issue's
+  "same weekend" point asks for).
+
+## Affected projects and types
+
+| Project | Type / file | Change |
+| ------- | ----------- | ------ |
+| `F1Server.Service` | `Championships/ChampionshipService.cs`, `ChampionshipSessionResult.cs` | validation, running rule, eligibility, difficulty, order |
+| `F1Server.Data` | `ViewData/ChampionshipViewData.cs` | `Mode`, `Tracks` initializer |
+| `F1Server.WebApi` | `Controllers/ChampionshipController.cs` | messages, result mapping |
+| `F1ServerApp` | `data/track-order.ts`, `data/trackdata.ts`, `data/championshipdata_api.ts`, `data/championshipviewdata.ts`, `championships/championships.component.ts`, `championships/createchampionship.component.ts` and `.html` | as *Approach* |
+
+## Signatures (for the Dev's skeleton)
+
+- `ChampionshipSessionResult`, appended after `NotAdded`: `NoRunningChampionship`, `SessionNotEligible`.
+- `ChampionshipViewData`: `public ChampionshipMode Mode { get; set; }`.
+- `track-order.ts`: `export function sortByTrackOrder<T extends { trackNumber: number }>(tracks: readonly T[], gameVersionYear: number): T[]`.
+- `ChampionshipViewApiData`: `mode: number;`.
+- `TrackData`: `constructor(idx: number, name: string)`; `TrackData.mapIndex` is removed.
+
+No public C# method signature changes. The rest is private (*Approach*).
+
+## Test files
+
+`F1Server.Tests/WebApi/Controllers/ChampionshipControllerTests.cs`, `F1Server.Tests/Championships/ChampionshipServiceTests.cs`,
+`F1ServerApp/src/app/data/track-order.spec.ts` (new), `F1ServerApp/src/app/data/championshipviewdata.spec.ts`,
+`F1ServerApp/src/app/championships/createchampionship.component.spec.ts` (new). The Tester adds the helpers it needs to
+`ControllerTestData.cs` (a session with formula and AI difficulty, a finished championship, a championship with given
+tracks); PR #761 also edits that file, so the orchestrator expects a merge there. Where the Tester's hook refuses a
+`*.spec.ts` path (issue #762), the orchestrator copies the file in.
+
+Existing call sites: none of a changed signature. `TrackData`'s constructor is called only in the dialog (Dev).
+Existing tests keep their inputs valid (fact 16; their track numbers are created by `AddTracks`).
+
+Files no unit test can cover: none.
+
+## Areas
+
+- `docs/areas/championships-statistics.md (+220 words)`: running championship (newest not finished, record 0015);
+  creation rules and AC5's text, nothing stored on rejection, 500 on a failed track insert; eligibility (formula `0`
+  and `13`, types with a slot); the new `AddToChampionship` answers; `mode`, the order, `tracks` `[]`, the four
+  difficulty fields (record 0016); *Related decisions* lists 0015 and 0016. Sprint labelling unchanged.
+- `docs/areas/web-app.md (+80 words)`: Championships page — name with mode, calendar order with other tracks after,
+  difficulty column, a championship without tracks shows an empty table; dialog — track name and game number, only the
+  chosen calendar's ticks are sent, in calendar order.
+
+## Documentation updates
+
+- The two area documents above (Dev, after the code is green). No `README.md`, `ARCHITECTURE.md` or
+  `.squad/project.md` change: no guarantee, flow, endpoint or security area changes (the `ChampionshipController`
+  POST line stays true). No changelog file exists; the release-notes label is the orchestrator's.
+
+## Architecture check
+
+No schema change (the `IsFinished` column exists), so no migration; repository access through `RepositoryFactory`;
+the controller stays thin. No guarantee of `.squad/project.md` is touched.
+
+## Security considerations
+
+- [x] No byte or length limit: the track list is checked in memory against the stored tracks, never sent as a query
+  list.
+- [x] No exception text reaches the user: the answers are the fixed texts of AC5, AC9 and AC10.
+
+## Decision records
+
+- `docs/decisions/0015-the-newest-running-championship-receives-sessions.md` (Proposed)
+- `docs/decisions/0016-championship-difficulty-is-the-sessions-ai-difficulty.md` (Proposed)
+
+Numbers 0011–0014 are taken by PR #761.
+
+## Out of scope / follow-ups
+
+- Sprint rule (issue item 7): issues #759 (shared rule) and #758 (one weekend); the PR says so and does not close
+  that item.
+- Follow-up issue: create a championship and its tracks in one transaction once PR #761's `TransactionRunner` is on
+  `main` (a failed track insert now answers 500 but leaves the rows already written).
+- A finish action for championships: a feature, not planned (record 0015).

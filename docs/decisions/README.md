@@ -77,4 +77,6 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0008](0008-time-trial-processor-removed.md) | Time trial sessions stay unrecorded and the time trial processor is removed | Accepted | 2026-12-09 |
 | [0009](0009-sessions-on-unknown-tracks-are-not-recorded.md) | Sessions on unknown tracks are not recorded | Accepted | 2026-12-09 |
 | [0010](0010-held-back-packets-are-released-by-the-next-session.md) | Packets held back after a session end are released by the next session | Accepted | 2026-12-09 |
+| [0015](0015-the-newest-running-championship-receives-sessions.md) | The newest running championship of a game version receives its sessions | Proposed | 2026-12-10 |
+| [0016](0016-championship-difficulty-is-the-sessions-ai-difficulty.md) | A championship track's difficulty is the AI difficulty of the session in each slot | Proposed | 2026-12-10 |
 <!-- project:end index -->
