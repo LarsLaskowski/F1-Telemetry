@@ -72,6 +72,11 @@ internal static class ControllerTestData
     /// </summary>
     public const int ParticipantCount = 2;
 
+    /// <summary>
+    /// AI difficulty of a session that is not given one
+    /// </summary>
+    private const ushort DefaultAiDifficulty = 95;
+
     #endregion // Constants
 
     #region Fields
@@ -310,6 +315,63 @@ internal static class ControllerTestData
             Assert.IsTrue(dbFactory.GetRepository<GameVersionRepository>()?.Add(gameVersionEntity), "Game version entity could not be added to the database!");
 
             return gameVersionEntity.Id;
+        }
+    }
+
+    /// <summary>
+    /// Adds a championship of the given mode and state, with one championship track when a track is given
+    /// </summary>
+    /// <param name="gameVersionId">Database id of the game version of the championship</param>
+    /// <param name="mode">Mode of the championship</param>
+    /// <param name="isFinished">Is the championship marked as finished?</param>
+    /// <param name="trackId">Database id of the track of the one championship track, or <see langword="null"/> for a championship without tracks</param>
+    /// <returns>Database id of the created championship</returns>
+    public static long AddChampionshipWithState(long gameVersionId, ChampionshipMode mode, bool isFinished, long? trackId)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var championshipEntity = new ChampionshipEntity
+                                     {
+                                         GameVersionId = gameVersionId,
+                                         Mode = mode,
+                                         Number = 1,
+                                         DbIsFinished = isFinished
+                                                            ? (ushort)1
+                                                            : (ushort)0
+                                     };
+
+            Assert.IsTrue(dbFactory.GetRepository<ChampionshipRepository>()?.Add(championshipEntity), "Championship entity could not be added to the database!");
+
+            if (trackId.HasValue)
+            {
+                var championshipTrackEntity = new ChampionshipTrackEntity
+                                              {
+                                                  ChampionshipId = championshipEntity.Id,
+                                                  TrackId = trackId.Value
+                                              };
+
+                Assert.IsTrue(dbFactory.GetRepository<ChampionshipTrackRepository>()?.Add(championshipTrackEntity), "Championship track entity could not be added to the database!");
+            }
+
+            return championshipEntity.Id;
+        }
+    }
+
+    /// <summary>
+    /// Adds a session of the given type, formula and AI difficulty for the given track
+    /// </summary>
+    /// <param name="sessionType">Type of the session</param>
+    /// <param name="isFinished">Is the session finished?</param>
+    /// <param name="gameVersionId">Database id of the game version of the session</param>
+    /// <param name="trackId">Database id of the track of the session</param>
+    /// <param name="formulaType">Formula type of the session</param>
+    /// <param name="aiDifficulty">AI difficulty of the session</param>
+    /// <returns>Database id of the created session</returns>
+    public static long AddSessionOfTrack(SessionType sessionType, bool isFinished, long gameVersionId, long trackId, Formula formulaType, ushort aiDifficulty = DefaultAiDifficulty)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            return AddSessionEntity(dbFactory, sessionType, isFinished, gameVersionId, trackId, formulaType, aiDifficulty).Id;
         }
     }
 
@@ -555,7 +617,33 @@ internal static class ControllerTestData
                                    Formula formulaType,
                                    out ulong sessionCode)
     {
-        sessionCode = (ulong)Interlocked.Increment(ref _lastSessionCode);
+        var sessionEntity = AddSessionEntity(dbFactory, sessionType, isFinished, gameVersionId, trackId, formulaType, DefaultAiDifficulty);
+
+        sessionCode = sessionEntity.SessionId;
+
+        return sessionEntity.Id;
+    }
+
+    /// <summary>
+    /// Adds a session together with its session attributes
+    /// </summary>
+    /// <param name="dbFactory">Repository factory used to store the entities</param>
+    /// <param name="sessionType">Type of the session</param>
+    /// <param name="isFinished">Is the session finished?</param>
+    /// <param name="gameVersionId">Database id of the game version of the session</param>
+    /// <param name="trackId">Database id of the track of the session</param>
+    /// <param name="formulaType">Formula type of the session</param>
+    /// <param name="aiDifficulty">AI difficulty of the session</param>
+    /// <returns>Created session</returns>
+    private static SessionEntity AddSessionEntity(RepositoryFactory dbFactory,
+                                                  SessionType sessionType,
+                                                  bool isFinished,
+                                                  long gameVersionId,
+                                                  long trackId,
+                                                  Formula formulaType,
+                                                  ushort aiDifficulty)
+    {
+        var sessionCode = (ulong)Interlocked.Increment(ref _lastSessionCode);
 
         var sessionEntity = new SessionEntity
                             {
@@ -566,7 +654,7 @@ internal static class ControllerTestData
                                 TrackId = trackId,
                                 GameVersionId = gameVersionId,
                                 ActiveCars = ParticipantCount,
-                                AiDifficulty = 95,
+                                AiDifficulty = aiDifficulty,
                                 DbIsFinished = isFinished
                                                    ? 1
                                                    : 0
@@ -584,7 +672,7 @@ internal static class ControllerTestData
 
         Assert.IsTrue(dbFactory.GetRepository<SessionAttributesRepository>()?.Add(sessionAttributesEntity), "Session attributes entity could not be added to the database!");
 
-        return sessionEntity.Id;
+        return sessionEntity;
     }
 
     /// <summary>
