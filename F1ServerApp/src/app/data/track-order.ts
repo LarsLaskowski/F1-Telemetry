@@ -31,3 +31,11 @@ export function parseGameVersionYear(gameVersion: string): number | undefined
 
   return match ? Number(match[1]) : undefined;
 }
+
+/**
+ * Sorts the given tracks: the tracks of the calendar of the game year in calendar order, then the others in their given order.
+ */
+export function sortByTrackOrder<T extends { trackNumber: number }>(tracks: readonly T[], gameVersionYear: number): T[]
+{
+  throw new Error("Not implemented");
+}

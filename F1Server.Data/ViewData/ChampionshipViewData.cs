@@ -1,4 +1,6 @@
-﻿namespace F1Server.Data.ViewData;
+﻿using F1Server.Core.Enumerations;
+
+namespace F1Server.Data.ViewData;
 
 /// <summary>
 /// View data of championships
@@ -31,6 +33,11 @@ public class ChampionshipViewData
     /// Number of championship
     /// </summary>
     public long Number { get; set; }
+
+    /// <summary>
+    /// Mode of the championship
+    /// </summary>
+    public ChampionshipMode Mode { get; set; }
 
     /// <summary>
     /// Tracks
