@@ -664,6 +664,30 @@ public class ChampionshipControllerTests
     }
 
     /// <summary>
+    /// Verifies that a request without a track list is answered with the invalid data text and nothing is stored
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task ChampionshipControllerCreateChampionshipWithoutTracksReturnsBadRequest()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3819);
+
+        var result = await CreateController().CreateChampionship(new ChampionshipCreateData
+                                                                 {
+                                                                     GameVersionId = gameVersionId,
+                                                                     Mode = (int)ChampionshipMode.Career,
+                                                                     Tracks = null
+                                                                 })
+                                             .ConfigureAwait(false);
+
+        var badRequest = Assert.IsInstanceOfType<BadRequestObjectResult>(result, "A request without tracks should be rejected!");
+
+        Assert.AreEqual(InvalidChampionshipDataMessage, badRequest.Value, "The answer should carry the invalid data text!");
+        Assert.AreEqual(0, await CountChampionshipsAsync(gameVersionId).ConfigureAwait(false), "No championship should be stored!");
+    }
+
+    /// <summary>
     /// Verifies that a championship without tracks is returned with an empty track list
     /// </summary>
     /// <returns>Task</returns>

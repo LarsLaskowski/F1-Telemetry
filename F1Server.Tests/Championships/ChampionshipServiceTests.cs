@@ -136,6 +136,25 @@ public class ChampionshipServiceTests
     }
 
     /// <summary>
+    /// Verifies that data without a track list is rejected before any database access
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task ChampionshipServiceCreateChampionshipWithoutTracksReturnsInvalidData()
+    {
+        var result = await CreateService().CreateChampionshipAsync(new ChampionshipCreateData
+                                                                   {
+                                                                       GameVersionId = 1,
+                                                                       Mode = (int)ChampionshipMode.Career,
+                                                                       Tracks = null
+                                                                   })
+                                          .ConfigureAwait(false);
+
+        Assert.AreEqual(ChampionshipCreateResult.InvalidData, result, "Data without a track list should be rejected!");
+    }
+
+    /// <summary>
     /// Verifies that a track number named twice is rejected
     /// </summary>
     /// <returns>Task</returns>
