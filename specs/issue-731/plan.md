@@ -177,3 +177,36 @@ Proposed issues (the orchestrator creates them):
 - **"Track sessions page requests NaN without trackId"** — body: `#/tracksessionsview` without `trackId` requests
   `api/sessions/sessionsoftrack/NaN` (`tracksessions.component.ts:39,43`). Show an empty list without a request when
   `trackId` is not a positive integer.
+
+## Challenge notes
+
+Devil's Advocate, plan mode, issue #731 (/home/user/F1-Telemetry/specs/issue-731/plan.md, records /home/user/F1-Telemetry/docs/decisions/0017-dialogs-have-no-address-of-their-own.md and 0018-session-filter-searches-the-loaded-page.md)
+
+The plan holds up apart from one minor gap in the filter. I found no major objection.
+
+**Claims I checked in the code (all confirmed):**
+- **Sessions filter.** `sessions.component.html:16` binds `[dataSource]="sessions"`, while `sessions.component.ts:92` sets `this.dataSource.filter`. `dataSource` is untyped `new MatTableDataSource()` and is never given data.
+- **Dialog routes.** `app.module.ts:11-13,16` hold the four dialog routes, and there is no wildcard route. A grep of `src/app` for `routerLink` and `navigate` finds no caller of any of the four. The dialogs are opened by class in `sessions.component.ts:207,247,257`.
+- **Session details as a page.** 0017 says the session details already open as `#/lastsession?session=<id>`. That is true: `lastsession.component.ts:48-56` reads the `session` query parameter.
+- **Wildcard redirect is safe.** The page-reload code in `home.component.ts:154-161` and `nav-menu.component.ts:90-95` only re-navigates to the current URL, so a `**` redirect does not interfere with it.
+- **Track sessions page.** `tracksessionsview` is linked only by its own Back link (`tracksessions.component.html:3`).
+- **Tracks switch.**
+  - `tracks.component.ts:94-99` reloads only when the switch is turned on.
+  - `:60-61` keeps a track only when `hasSession == onlyTracksWithSessions`.
+  - `:49` clears the set before the request is answered, so two quick reloads can show the same track twice.
+  - `trackviewdata.ts:46-59` starts the shape and fastest-lap requests for every track, including filtered-out ones.
+- **Classification columns.**
+  - `showsession.component.ts:103,107,209` compares against `SessionType.Race` and `SessionType.Qualifying1`.
+  - `lastsession.component.ts:138,142,250` compares against the literals 10, 5 and `> 9`.
+  - The enum values in `data/enums.ts:20-42` match the plan's AC7 table.
+  - No other component has column sets or an `isRaceSession` check (grep for `raceColumns` and `isRace`), so there is no missed sibling path.
+- **Negative differences already fixed by #761.** Confirmed. PR #761 was merged on 2026-12-10 and its commit af37999 changed `F1ServerApp/src/app/utils/calculatetimes.ts` (+2) and `calculatetimes.spec.ts` (+14). `matchTimeDiffOutput` (`calculatetimes.ts:51-84`) sets the sign and then formats `Math.abs`. Leaving this item out is correct. One small slip: the plan's file is under `utils/`, not `data/`.
+- **#760 is the same defect as the `deletesession` item.** Confirmed: #760 is open and its body names the `#/deletesession` route.
+
+**Alternatives considered:** `FastestLapSessionType` (`enums.ts:77`) already has Practice, Qualifying and Race values. The server groups those types differently, though: `FastestLapService.cs:37-56` puts no shootouts in Qualifying and no sprint in Race. A separate `ClassificationKind` avoids mixing up the two meanings, so I raise no objection. Scope and tier (standard) fit the issue.
+
+**Objections**
+
+1. **minor: the filter is not re-applied when the fastest-lap driver arrives later.** AC2 includes the fastest-lap driver among the fields the filter matches. That value is loaded per row after the page arrives: `sessions.component.ts` calls `session.loadFastestTimes(...)` after building each row, and `sessionviewdataex.ts:33-42` sets `fastestLapDriver` in the HTTP callback. `MatTableDataSource` filters only when `data` or `filter` changes. So when a filter is active and another page loads (AC3), every row is checked while `fastestLapDriver` is still `""`. A row that matches only by driver is hidden and stays hidden until the user types again. That is the reason this is minor and not major.
+   - Instruction for the Dev: when a row's fastest times finish loading and `dataSource.filter` is not empty, run the filter again (for example, assign `dataSource.data = dataSource.data` in the `loadFastestTimes` callback).
+   - Instruction for the Tester: add an AC3 case where the filter text matches only a driver name, and answer the fastest-lap request after the page request. The row must show once the driver is known.
