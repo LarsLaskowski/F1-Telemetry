@@ -170,4 +170,31 @@ describe('DeleteSessionComponent', () =>
 
     nextRequest.flush(true);
   });
+
+  // AC3
+  it('closes with true when deleted', () =>
+  {
+    deleteWith('42').flush(true);
+    fixture.detectChanges();
+
+    expect(dialogRef.closedWith).toEqual([true]);
+    expect(isNotDeletedMessageShown()).toBe(false);
+  });
+
+  // AC3
+  it('shows the error notification and stays open when the request fails', () =>
+  {
+    const notificationService = TestBed.inject(NotificationService) as unknown as FakeNotificationService;
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    deleteWith('42').flush('Server error', { status: 500, statusText: 'Internal Server Error' });
+    fixture.detectChanges();
+
+    consoleError.mockRestore();
+
+    expect(notificationService.errors).toEqual(['Failed to delete session.']);
+    expect(dialogRef.closedWith).toEqual([]);
+    expect(isNotDeletedMessageShown()).toBe(false);
+    expect(getDeleteButton().disabled).toBe(false);
+  });
 });

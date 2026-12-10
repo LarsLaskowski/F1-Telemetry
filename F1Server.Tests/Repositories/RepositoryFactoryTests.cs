@@ -150,5 +150,31 @@ public class RepositoryFactoryTests
         }
     }
 
+    /// <summary>
+    /// Verifies that a factory without a context (after its disposal) reports failure and does not run the operation
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task RepositoryFactoryExecuteInTransactionAsyncWithoutContextReturnsFalse()
+    {
+        var isOperationRun = false;
+
+        var dbFactory = RepositoryFactory.CreateInstance();
+
+        dbFactory.Dispose();
+
+        var result = await dbFactory.ExecuteInTransactionAsync(() =>
+                                                               {
+                                                                   isOperationRun = true;
+
+                                                                   return Task.FromResult(true);
+                                                               })
+                                    .ConfigureAwait(false);
+
+        Assert.IsFalse(result, "A factory without a context should report failure!");
+        Assert.IsFalse(isOperationRun, "A factory without a context must not run the operation!");
+    }
+
     #endregion // Methods
 }

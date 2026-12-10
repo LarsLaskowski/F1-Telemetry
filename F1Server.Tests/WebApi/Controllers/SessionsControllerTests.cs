@@ -829,6 +829,41 @@ public class SessionsControllerTests
     }
 
     /// <summary>
+    /// Verifies that deleting a session held by the sprint slot of a championship track deletes it and empties that slot
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task SessionsControllerDeleteSessionInSprintSlotEmptiesSlotAndDeletes()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3771011);
+        var sessionId = ControllerTestData.AddDeletableSession(out var sessionCode);
+        var otherSessionId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+        var championshipId = ControllerTestData.AddChampionship(gameVersionId);
+        var trackId = ControllerTestData.AddChampionshipTrack(championshipId, otherSessionId, null, sessionId, null);
+
+        var result = await CreateController().DeleteSession(sessionId, sessionCode).ConfigureAwait(false);
+
+        Assert.IsTrue((result as OkObjectResult)?.Value as bool?, "Deleting a session held by a sprint slot should report success!");
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var sessionQuery = dbFactory.GetRepository<SessionRepository>()?.GetQuery();
+            var championshipTrackQuery = dbFactory.GetRepository<ChampionshipTrackRepository>()?.GetQuery();
+
+            Assert.IsNotNull(sessionQuery, "Session query should be resolvable!");
+            Assert.IsNotNull(championshipTrackQuery, "Championship track query should be resolvable!");
+
+            var isSessionPresent = await sessionQuery.AnyAsync(s => s.Id == sessionId, TestContext.CancellationToken).ConfigureAwait(false);
+            var track = await championshipTrackQuery.AsNoTracking().FirstAsync(t => t.Id == trackId, TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.IsFalse(isSessionPresent, "The deleted session must no longer be stored!");
+            Assert.IsNull(track.SprintSessionId, "The sprint slot that held the deleted session must be empty!");
+            Assert.AreEqual(otherSessionId, track.QualifyingSessionId, "A slot holding another session must keep it!");
+        }
+    }
+
+    /// <summary>
     /// Verifies that a single race followed by a race 2 is reported as sprint race
     /// </summary>
     /// <returns>Task</returns>
