@@ -2,7 +2,8 @@
 //
 //   record  Records the live session (SignalR) while a session is replayed into the server
 //   export  Exports the responses of all API endpoints used by the web app
-//   verify  Checks that none of the anonymized names is left in the demo data
+//   verify  Checks that none of the anonymized names is left in the demo data and that the recording is timed by its session time
+//   retime  Times an existing recording by its session time
 //
 // Every string value is anonymized before it is written, so the real names never reach the disk.
 // See F1ServerApp/README.md for the complete workflow.
@@ -26,15 +27,38 @@ const sessionsPageSize = 100;
 // Interval of the live positions broadcast of the server in milliseconds
 const positionsInterval = 100;
 
-const usage = `Usage: node demo/export-demo-data.mjs <record|export|verify> [options]
+// Maximum relative difference between the played time and the session time of a recording
+const spanTolerance = 0.02;
+
+// True for a frame with a session time after the last accepted one, a session time of 0 is a stale snapshot
+function isNextFrame(sessionTime, lastSessionTime)
+{
+  return sessionTime > 0 && (lastSessionTime === null || sessionTime > lastSessionTime);
+}
+
+// Time of a frame in milliseconds since the first frame of the recording
+function toFrameTime(sessionTime, firstSessionTime)
+{
+  return Math.round((sessionTime - firstSessionTime) * 1000);
+}
+
+// Duration of a recording in milliseconds
+function recordingDuration(positions)
+{
+  return positions[positions.length - 1].time + positionsInterval;
+}
+
+const usage = `Usage: node demo/export-demo-data.mjs <record|export|verify|retime> [options]
 
 Options:
   --server <url>        URL of the F1 server API (default: ${defaultServerUrl})
   --name <name>         Name to anonymize, repeatable; "Real Name=Replacement" sets the replacement
                         (default replacement: "${defaultReplacement}", "${defaultReplacement} 2", ...)
   --out <folder>        Output folder (default: src/demo-data)
-  --duration <seconds>  record: length of the recording (default: 300)
-  --skip <seconds>      record: seconds to skip after the first live positions (default: 0)`;
+  --duration <seconds>  record: length of the recording in session seconds (default: 300)
+  --skip <seconds>      record: session seconds to skip after the first live positions (default: 0)
+
+retime times an existing recording by its session time (uses --out only).`;
 
 // Parses the command line
 function readOptions()
@@ -165,14 +189,14 @@ async function record(options)
   const positions = [];
   const sessions = [];
   let session = null;
-  let firstPositionsTime = null;
-  let startTime = null;
+  let lastSessionTime = null;
+  let skipStartSessionTime = null;
+  let firstSessionTime = null;
+  let lastFrameTime = 0;
   let lastProgress = 0;
   let finish;
 
   const finished = new Promise(resolveFinished => { finish = resolveFinished; });
-
-  const elapsed = () => Date.now() - startTime;
 
   connection.on('livepositionsupdated', livePositions =>
   {
@@ -182,36 +206,48 @@ async function record(options)
       if (session === null)
       {
         session = { sessionDbId: livePositions.sessionDbId, trackDbId: livePositions.trackDbId, gameVersionDbId: livePositions.gameVersionDbId };
-        firstPositionsTime = Date.now();
 
         console.log(`Live session ${session.sessionDbId} found, skipping ${options.skip / 1000} s and recording ${options.duration / 1000} s...`);
       }
 
-      if (livePositions.sessionDbId !== session.sessionDbId || Date.now() - firstPositionsTime < options.skip)
+      if (livePositions.sessionDbId !== session.sessionDbId || isNextFrame(livePositions.sessionTime, lastSessionTime) === false)
       {
         return;
       }
 
-      startTime ??= Date.now();
+      lastSessionTime = livePositions.sessionTime;
+      skipStartSessionTime ??= livePositions.sessionTime;
+
+      if (firstSessionTime === null)
+      {
+        if (livePositions.sessionTime - skipStartSessionTime < options.skip / 1000)
+        {
+          return;
+        }
+
+        firstSessionTime = livePositions.sessionTime;
+      }
+
+      lastFrameTime = toFrameTime(livePositions.sessionTime, firstSessionTime);
 
       livePositions.cars.forEach(car => cars.set(car.arrayIndex, { arrayIndex: car.arrayIndex, driverName: car.driverName, teamName: car.teamName, carNumber: car.carNumber, isPlayer: car.isPlayer }));
 
       positions.push(
       {
-        time: elapsed(),
+        time: lastFrameTime,
         sessionTime: livePositions.sessionTime,
         frameIdentifier: livePositions.frameIdentifier,
         cars: livePositions.cars.map(car => [car.arrayIndex, car.carPosition, car.driverStatus, round(car.positionX), round(car.positionZ)])
       });
 
-      if (elapsed() - lastProgress >= 10000)
+      if (lastFrameTime - lastProgress >= 10000)
       {
-        lastProgress = elapsed();
+        lastProgress = lastFrameTime;
 
         console.log(`Recorded ${Math.round(lastProgress / 1000)} s (${positions.length} positions, ${sessions.length} session frames)`);
       }
 
-      if (elapsed() >= options.duration)
+      if (lastFrameTime >= options.duration)
       {
         finish();
       }
@@ -220,9 +256,9 @@ async function record(options)
 
   connection.on('livesessiondataupdated', liveSessionData =>
   {
-    if (startTime !== null && liveSessionData?.dbId === session.sessionDbId)
+    if (positions.length > 0 && liveSessionData?.dbId === session.sessionDbId)
     {
-      sessions.push({ time: elapsed(), data: liveSessionData });
+      sessions.push({ time: lastFrameTime, data: liveSessionData });
     }
   });
 
@@ -255,7 +291,7 @@ async function record(options)
   const recording =
   {
     ...session,
-    duration: positions[positions.length - 1].time + positionsInterval,
+    duration: recordingDuration(positions),
     cars: [...cars.values()].sort((first, second) => first.arrayIndex - second.arrayIndex),
     positions: positions,
     sessions: sessions
@@ -265,6 +301,68 @@ async function record(options)
   await writeJson(options.outputFolder, toDemoFile('livesessiondata'), sessions[0].data, options.names);
 
   console.log(`Recording of ${Math.round(recording.duration / 1000)} s written to ${join(options.outputFolder, recordingFile)}`);
+
+  await verify(options);
+}
+
+// Times an existing recording by its session time
+async function retime(options)
+{
+  const path = join(options.outputFolder, recordingFile);
+  const recording = await readJsonIfExists(path);
+
+  if (recording === null)
+  {
+    throw new Error(`No recording found at ${path}.`);
+  }
+
+  const kept = [];
+  const oldTimes = [];
+  let lastSessionTime = null;
+
+  for (const frame of recording.positions)
+  {
+    if (isNextFrame(frame.sessionTime, lastSessionTime))
+    {
+      lastSessionTime = frame.sessionTime;
+      kept.push(frame);
+      oldTimes.push(frame.time);
+    }
+  }
+
+  if (kept.length === 0)
+  {
+    throw new Error('The recording has no positions frame with a session time.');
+  }
+
+  const firstSessionTime = kept[0].sessionTime;
+
+  kept.forEach(frame => frame.time = toFrameTime(frame.sessionTime, firstSessionTime));
+
+  // A session data frame takes the new time of the last positions frame that was before it
+  let pointer = -1;
+
+  for (const frame of recording.sessions)
+  {
+    while (pointer + 1 < kept.length && oldTimes[pointer + 1] <= frame.time)
+    {
+      pointer++;
+    }
+
+    frame.time = pointer >= 0 ? kept[pointer].time : 0;
+  }
+
+  recording.positions = kept;
+  recording.duration = recordingDuration(kept);
+
+  if (recording.sessions.length > 0)
+  {
+    recording.sessions[0].time = 0;
+  }
+
+  await writeJson(options.outputFolder, recordingFile, recording, options.names);
+
+  console.log(`Recording of ${Math.round(recording.duration / 1000)} s written to ${path}`);
 
   await verify(options);
 }
@@ -429,7 +527,30 @@ async function verify(options)
     throw new Error('The demo data is not anonymized.');
   }
 
+  await verifyRecordingTime(options.outputFolder);
+
   console.log(`${files.length} files checked, none of the ${options.names.length} names found.`);
+}
+
+// Checks that the recording plays as long as the session it shows
+async function verifyRecordingTime(outputFolder)
+{
+  const recording = await readJsonIfExists(join(outputFolder, recordingFile));
+
+  if (recording === null || recording.positions.length < 2)
+  {
+    return;
+  }
+
+  const first = recording.positions[0];
+  const last = recording.positions[recording.positions.length - 1];
+  const playedSeconds = (last.time - first.time) / 1000;
+  const sessionSeconds = last.sessionTime - first.sessionTime;
+
+  if (Math.abs(playedSeconds - sessionSeconds) > spanTolerance * sessionSeconds)
+  {
+    throw new Error(`${recordingFile.replace('\\', '/')} plays ${playedSeconds.toFixed(1)} s but covers ${sessionSeconds.toFixed(1)} s of session time; run "npm run demo:retime".`);
+  }
 }
 
 async function listFiles(folder)
@@ -456,6 +577,13 @@ async function main()
     case 'export':
     {
       await exportApi(options);
+
+      break;
+    }
+
+    case 'retime':
+    {
+      await retime(options);
 
       break;
     }

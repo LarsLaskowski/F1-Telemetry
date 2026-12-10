@@ -169,10 +169,13 @@ endpoints it calls are described in the domain areas.
   session, creating a championship and adding a session to one show the page's error message.
 - The live hub is replaced by a replay of `demo-data/live/recording.json`: a live session is always in progress, and
   the recorded live session data and positions are sent at their recorded times, starting over at the end of the
-  recording (see [Live session](live-session.md) for the messages).
+  recording. A positions frame's time is its session time since the first frame and a session data frame takes the
+  time of the positions frame before it, so the replay runs at the speed of the session (see
+  [Live session](live-session.md) for the messages).
 - The demo data is real server output with every configured name replaced; it is recorded and exported from a
   running server with `F1ServerApp/demo/export-demo-data.mjs` (`npm run demo:record`, `demo:export`, `demo:verify`,
-  described in `F1ServerApp/README.md`).
+  `demo:retime`, described in `F1ServerApp/README.md`); `demo:verify` fails when the recording's played time and its
+  session time differ by more than 2 %, `demo:retime` repairs a recording made with arrival times.
 
 ## Limits and errors
 
@@ -186,6 +189,8 @@ endpoints it calls are described in the domain areas.
 
 - [0017 Dialogs have no address of their own](../decisions/0017-dialogs-have-no-address-of-their-own.md)
 - [0018 The session filter searches the loaded page](../decisions/0018-session-filter-searches-the-loaded-page.md)
+- [0019 The demo recording is timed by the session time](../decisions/0019-the-demo-recording-is-timed-by-the-session-time.md)
+- [0020 The demo data script is checked by running it](../decisions/0020-the-demo-data-script-is-checked-by-running-it.md)
 
 ## Not here
 
