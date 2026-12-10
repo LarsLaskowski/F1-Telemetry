@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { SessionViewApiData } from '../data/sessiondata_api';
 import { SessionPageResultApi } from '../data/sessionpageresult_api';
 import { SessionViewDataEx } from '../data/sessionviewdataex';
+import { sessionMatchesFilter } from './session-filter';
 import { MatTableDataSource, MatTableModule, MatHeaderCell, MatHeaderCellDef, MatRow, MatRowDef, MatCell, MatCellDef, MatColumnDef } from '@angular/material/table';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
@@ -50,7 +51,6 @@ import { LoggerService } from '../services/logger.service';
 export class SessionsComponent implements AfterViewInit, OnDestroy
 {
   displayedColumns: string[] = ['gameInfo', 'track', 'sessionType', 'fastestLap', 'aiDifficulty', 'weather', 'laps', 'telemetry', 'championship', 'delete'];
-  sessions: SessionViewDataEx[] = [];
   dataSource = new MatTableDataSource<SessionViewDataEx>();
   sessionsCount = 0;
   isLoading = false;
@@ -63,6 +63,7 @@ export class SessionsComponent implements AfterViewInit, OnDestroy
 
   constructor(public http: HttpClient, @Inject('BASE_URL') public baseUrl: string, public dialog: MatDialog, private readonly router: Router, private readonly changeDetector: ChangeDetectorRef, private readonly notificationService: NotificationService, private readonly logger: LoggerService)
   {
+    this.dataSource.filterPredicate = sessionMatchesFilter;
   }
 
   // After view initialization
@@ -160,12 +161,12 @@ export class SessionsComponent implements AfterViewInit, OnDestroy
         {
           this.sessionsCount = result.totalCount;
 
-          this.sessions = result.items.map(item =>
+          this.dataSource.data = result.items.map(item =>
           {
             const session = new SessionViewDataEx(this.http, this.baseUrl);
 
             session.setSessionApiData(item, () => this.changeDetector.markForCheck());
-            session.loadFastestTimes(() => this.changeDetector.markForCheck()); // optional
+            session.loadFastestTimes(() => this.onFastestTimesLoaded()); // optional
 
             return session;
           });
@@ -192,6 +193,17 @@ export class SessionsComponent implements AfterViewInit, OnDestroy
         }
       });
     }
+  }
+
+  // The fastest lap driver is part of the filter, so a non-empty filter is applied again once it is known
+  private onFastestTimesLoaded()
+  {
+    if (this.dataSource.filter.length > 0)
+    {
+      this.dataSource.data = this.dataSource.data;
+    }
+
+    this.changeDetector.markForCheck();
   }
 
   // Show telemetry data dialog

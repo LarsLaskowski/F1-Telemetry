@@ -32,7 +32,9 @@ endpoints it calls are described in the domain areas.
 - The footer shows `F1 Telemetry © e-networld.com - version: <version>`. The version is the release version in a
   released Docker image and `0.0.0` in every other build.
 - Session details, car telemetry, deleting a session and creating a championship open as dialogs on top of the page
-  they are started from.
+  they are started from; they have no address of their own. An address that matches no page opens Home, so the
+  old addresses `#/showsession`, `#/deletesession`, `#/cartelemetry` and `#/createchampionship` do too. The session
+  details are also available as a page, `#/lastsession?session=<id>`.
 - When a request of a page fails, the page shows a short error message (for example `Failed to load sessions.`) for
   5 seconds with a *Dismiss* button; the page keeps what it showed before. Exceptions are named per page below.
 
@@ -54,6 +56,10 @@ endpoints it calls are described in the domain areas.
 
 - Lists the stored sessions page by page, 15 per page by default; 15, 30 or 50 per page can be chosen, with buttons
   for the first, previous, next and last page. Changing the page or the page size loads that page from the server.
+- The *Filter* field narrows the rows of the loaded page, not the stored sessions of other pages: a row stays when
+  the trimmed filter text, ignoring case, is contained in its game version, formula, track, session type or fastest
+  lap driver. An empty filter shows every row; the filter stays when another page loads, and a row that matches only
+  by its driver appears once the driver has arrived.
 - Every row shows the game version and formula, the track, the session type, the fastest lap with its driver, the AI
   difficulty and the weather as an icon. The fastest lap is loaded separately per row; a spinner stands in for it
   until it arrives.
@@ -82,12 +88,12 @@ endpoints it calls are described in the domain areas.
 
   | Session type | Columns |
   | ------------ | ------- |
-  | Practice | Position, Driver (car number), Team, Fastest lap time, Laps driven |
-  | Qualifying | Position, Driver (car number), Team, Fastest lap time |
+  | Practice, time trial | Position, Driver (car number), Team, Fastest lap time, Laps driven |
+  | Qualifying, sprint shootout | Position, Driver (car number), Team, Fastest lap time |
   | Race and sprint | Position, Driver (car number), Team, Grid, Fastest lap time, Pit stops, Laps driven, Total race time |
 
 - The Last session page adds a *Difference* column (gap to the fastest lap) for practice and qualifying sessions.
-- The session's fastest lap time is highlighted. In race and sprint sessions the position carries an arrow up or
+- The session's fastest lap time is highlighted. In race and sprint sessions only the position carries an arrow up or
   down, or an equal sign, comparing it with the grid position; *Total race time* shows the winner's total time and
   the gap to the winner for everybody else.
 
@@ -105,7 +111,10 @@ endpoints it calls are described in the domain areas.
 - The card shows the learned outline of the track's most recent game version, drawn with its start/finish line; a
   track without a learned outline shows a stored picture instead (see [Track shapes](track-shapes.md)).
 - The switch *Tracks with sessions* is on when the page opens; then only tracks with at least one stored session
-  are shown.
+  are shown. Switching it off shows every track, and every change of either switch reloads the list; a newer load
+  replaces a pending one, and fastest laps and outlines are requested only for the tracks shown.
+- The line `<n> Sessions` of a track with sessions is a link to its Track sessions page; a track without sessions
+  shows the line as plain text.
 - The switch *With reference time* adds the track's reference lap time to the card and the difference to it to every
   fastest lap, with `+` when the lap is slower than the reference and `-` when it is faster; switching it reloads the list.
 
@@ -114,6 +123,7 @@ endpoints it calls are described in the domain areas.
 - Opened with the query parameters `trackId` (database id of the track) and `trackName` (shown in the title), it
   lists the stored sessions of that track with game version, track, formula, session type, number of cars and AI
   difficulty. Clicking a row shows or hides its participants with car number, driver, team and nationality.
+- Reached from the `<n> Sessions` link of a track card on the Tracks page.
 - A *Back* link leads to the Tracks page.
 
 ### Championships (`#/championships`)
@@ -174,7 +184,8 @@ endpoints it calls are described in the domain areas.
 
 ## Related decisions
 
-None recorded yet.
+- [0017 Dialogs have no address of their own](../decisions/0017-dialogs-have-no-address-of-their-own.md)
+- [0018 The session filter searches the loaded page](../decisions/0018-session-filter-searches-the-loaded-page.md)
 
 ## Not here
 

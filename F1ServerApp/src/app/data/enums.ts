@@ -336,5 +336,25 @@ export enum ClassificationKind
 
 export function matchClassificationKind(sessionType: SessionType): ClassificationKind
 {
-  throw new Error('not implemented');
+  switch (sessionType)
+  {
+    case SessionType.Qualifying1:
+    case SessionType.Qualifying2:
+    case SessionType.Qualifying3:
+    case SessionType.ShortQualifying:
+    case SessionType.OneShotQualifying:
+    case SessionType.SprintShootout1:
+    case SessionType.SprintShootout2:
+    case SessionType.SprintShootout3:
+    case SessionType.ShortSprintShootout:
+    case SessionType.OneShotSprintShootout:
+      return ClassificationKind.Qualifying;
+    case SessionType.Race:
+    case SessionType.Race2:
+    case SessionType.Race3:
+    case SessionType.Sprint:
+      return ClassificationKind.Race;
+    default:
+      return ClassificationKind.Practice;
+  }
 }

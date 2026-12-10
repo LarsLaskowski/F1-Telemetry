@@ -1,9 +1,5 @@
 <h2 id="tableLabel">Sessions</h2>
 
-@if (!sessions) {
-  <p><em>Loading...</em></p>
-}
-
 <mat-form-field>
   <mat-label>Filter</mat-label>
   <input matInput (keyup)="applyFilter($event)" #input>
@@ -13,7 +9,7 @@
   <mat-spinner class="loading-spinner"></mat-spinner>
 }
 
-<table mat-table [dataSource]="sessions" multiTemplateDataRows class="mat-elevation-z2 session-table">
+<table mat-table [dataSource]="dataSource" multiTemplateDataRows class="mat-elevation-z2 session-table">
 
   <!-- Game version / Formula type -->
   <ng-container matColumnDef="gameInfo">
