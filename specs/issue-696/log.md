@@ -20,3 +20,4 @@ are quoted in full.
 | 2026-12-11 22:39 | 6 Coverage skipped | Orchestrator | skipped — Coverage gate passes (new code 98.5%, overall 94.6%), 1881 tests green, no deferred tests, no unbounded-resource gap; skip-count value unasserted is noted for review |
 | 2026-12-11 22:39 | 6 Documentation | Orchestrator | written in 6 Implement |
 | 2026-12-11 22:40 | 7 Gate stamp | Orchestrator | PASS on c9b04cf9561caaa5238fb63f4917a7ea5187fafd (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 1 hit(s) |
+| 2026-12-11 22:41 | 7 Doc fix | Tester | RESULT: DONE — RecordingHubContext entry in UNIT_TESTS.md shortened to a pointer (sonnet/medium · 1,851 tokens · 3 tool uses · 10 s · 8 in · 848 out · 280,780 cache read · 74,426 cache write · 125,358 weighted · continued) |

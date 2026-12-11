@@ -15,8 +15,8 @@ data (`docs/ARCHITECTURE.md`, *Web API & real-time updates*).
 
 ## Options considered
 
-1. **`SubscribeLivePositions` sends the current snapshot to the caller after joining the group** — one read and one
-   send in the hub, the same message and handler as the broadcasts; the caller's message and a group broadcast are
+1. **`SubscribeLivePositions` sends the current snapshot to the caller after subscribing it** — one read and one
+   send in the hub, the same message and handler as the broadcasts; the caller's message and a broadcast are
    written by two senders, so their order is not guaranteed.
 2. **The broadcaster sends the current snapshot to new subscribers on its next tick** — one writer keeps the order of
    all position messages; needs a queue of new connections shared by hub and broadcaster, a second registration of

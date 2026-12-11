@@ -63,13 +63,9 @@ real collaborators wherever possible.
 The hand-written fakes and stubs the tests reuse (no mocking library, see *Test stack*), one line each: the double,
 where it lives and what it stands in for; how it behaves is read in its code.
 
-- `RecordingHubContext` — `F1Server.Tests/WebApi/Controllers/`; an `IHubContext<LiveSessionHub>` recording every
-  message sent, also an `IHubCallerClients` whose `GetRecipients(method)` returns each message's recipient (`caller`,
-  `client:{id}`, `group:{name}`, `others`, `others-in-group:{name}`, `all`, `unrecorded` for the addressing methods it
-  does not record); `GetArguments(method)` returns the arguments of each message of a method in sending order, a `null`
-  argument included; `SetSendResult(connectionId, task)` makes the sends to that connection return the task (a stalled
-  send), `GetArguments(method, recipient)` and `WaitForMessages(method, recipient, count, timeout)` read the messages of one
-  recipient.
+- `RecordingHubContext` — `F1Server.Tests/WebApi/Controllers/`; an `IHubContext<LiveSessionHub>` and
+  `IHubCallerClients` recording each message with its recipient (`caller`, `client:{id}`, `group:{name}`, `all`, ...);
+  `GetRecipients`, `GetArguments`, `WaitForMessages` read them, `SetSendResult` stalls the sends to one connection.
 - `FailingSessionService` — `F1Server.Tests/WebApi/Controllers/`; a `SessionService` counting its session list loads
   (`LoadCount`) and failing the first given number of them.
 - `FailingTrackService` — `F1Server.Tests/WebApi/Controllers/`; a `TrackService` whose track shape deletion fails
