@@ -1,6 +1,6 @@
 # 0024: Live positions are sent per connection, with at most one pending send each
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 - **Area:** Live session
 - **Source:** Issue #696

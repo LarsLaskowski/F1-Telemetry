@@ -98,8 +98,8 @@ this plan's ids, because the ids belong to this plan from now on.
   A new subscription starts with `LastSnapshot` `null`, so it gets nothing while there is no snapshot, and otherwise
   gets the current one with the next tick. That second copy, after the hub's copy, is already allowed by decision
   0023. `SendToConnectionAsync` (private, `async Task`) awaits `_hub.Clients.Client(id).SendAsync(...)` with
-  `ConfigureAwait(false)` and catches `Exception ex when (ex is not OperationCanceledException)` into
-  `LivePositionsBroadcastFailed`. A synchronous throw from SignalR is therefore logged the same way, once.
+  `ConfigureAwait(false)`, swallows an `OperationCanceledException` without logging (the task then completes
+  normally) and catches every other exception into `LivePositionsBroadcastFailed`. A synchronous throw from SignalR is therefore logged the same way, once.
   `ExecuteAsync` calls `Broadcast(stoppingToken)` each tick without try/catch (nothing in `Broadcast` throws any
   more) and does not await pending sends on stop.
 - **Hub** `LiveSessionHub` takes the registry. `SubscribeLivePositionsAsync` calls `Subscribe(Context.ConnectionId)`.
