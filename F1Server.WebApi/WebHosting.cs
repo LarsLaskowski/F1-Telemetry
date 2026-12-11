@@ -45,7 +45,28 @@ public class WebHosting : IWebHosting
 
     #endregion // Fields
 
+    #region Constants
+
+    /// <summary>
+    /// Name of the CORS policy
+    /// </summary>
+    internal const string CorsPolicyName = "F1ServerAllowSpecification";
+
+    #endregion // Constants
+
     #region Static methods
+
+    // Skeleton: removed with the implementation
+#pragma warning disable RH2003
+    /// <summary>
+    /// Registers the CORS policy
+    /// </summary>
+    /// <param name="services">Service collection</param>
+    internal static void AddCorsPolicy(IServiceCollection services)
+    {
+        throw new NotImplementedException();
+    }
+#pragma warning restore RH2003
 
     /// <summary>
     /// Configures the tracer provider of the web host: the HTTP instrumentation only, without the sources of the service

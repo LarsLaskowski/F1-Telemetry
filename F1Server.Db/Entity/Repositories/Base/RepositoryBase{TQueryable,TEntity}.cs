@@ -663,6 +663,21 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         return removedCount;
     }
 
+    // Skeleton: removed with the implementation
+#pragma warning disable RH2003
+    /// <summary>
+    /// Remove all entity objects matching the expression with a single set-based statement without blocking the calling thread
+    /// </summary>
+    /// <param name="expression">Expression</param>
+    /// <returns>Number of removed entities, or -1 if an exception occurred (see <see cref="LastError"/>)</returns>
+    public async Task<int> RemoveWhereAsync(Expression<Func<TEntity, bool>> expression)
+    {
+        await Task.CompletedTask.ConfigureAwait(false);
+
+        throw new NotImplementedException();
+    }
+#pragma warning restore RH2003
+
     /// <summary>
     /// Execute a raw SQL statement against the database. <paramref name="sqlStatement"/> must be a fixed
     /// statement using positional placeholders (e.g. <c>@p0</c>); <paramref name="parameters"/> are passed

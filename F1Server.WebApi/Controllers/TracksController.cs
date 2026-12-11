@@ -135,5 +135,23 @@ public class TracksController : ControllerBase
                    : Ok(points);
     }
 
+    // Skeleton: removed with the implementation
+#pragma warning disable RH2003
+    /// <summary>
+    /// Delete the learned shape of a track for a game version, the next session learns it again
+    /// </summary>
+    /// <param name="trackId">Database id of the track</param>
+    /// <param name="gameVersionId">Database id of the game version</param>
+    /// <returns>No content if the shape was deleted; not found if no shape existed; an error status if the deletion failed</returns>
+    [Route("Track/{trackId}/Shape/{gameVersionId}")]
+    [HttpDelete]
+    public async Task<IActionResult> DeleteTrackShape(long trackId, long gameVersionId)
+    {
+        await Task.CompletedTask.ConfigureAwait(false);
+
+        throw new NotImplementedException();
+    }
+#pragma warning restore RH2003
+
     #endregion // Controller methods
 }

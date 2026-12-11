@@ -168,6 +168,22 @@ public class TrackService
         return points;
     }
 
+    // Skeleton: removed with the implementation
+#pragma warning disable RH2003
+    /// <summary>
+    /// Deletes the learned shape of a track for a game version, the shape is learned again by the next session
+    /// </summary>
+    /// <param name="trackId">Database id of the track</param>
+    /// <param name="gameVersionId">Database id of the game version</param>
+    /// <returns>Number of removed shapes, 0 if none existed, -1 if the deletion failed</returns>
+    public virtual async Task<int> DeleteTrackShapeAsync(long trackId, long gameVersionId)
+    {
+        await Task.CompletedTask.ConfigureAwait(false);
+
+        throw new NotImplementedException();
+    }
+#pragma warning restore RH2003
+
     #endregion // Methods
 
     #region Private methods
