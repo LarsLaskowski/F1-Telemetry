@@ -82,7 +82,8 @@ list), not the game's track number; `gameVersionId` is the database id of a game
 
 - `GET api/Tracks` returns all tracks ordered by `trackId`. Each entry has `trackId`, `trackNumber` (the game's
   track number), `trackName`, `hasSession` (at least one stored session on this track), `sessions` (number of stored
-  sessions on this track) and `referenceLapTime` (the track's reference lap time as `mm:ss.fff`).
+  sessions on this track), `hasShape` (at least one stored shape of any game version) and `referenceLapTime` (the
+  track's reference lap time as `mm:ss.fff`).
 - `GET api/Tracks/Track/{trackId}` returns `trackId`, `trackNumber` and `trackName` of one track.
 - `GET api/Tracks/Track/{trackId}/Shape/{gameVersionId}` returns the shape of the track for exactly that game version.
 - `GET api/Tracks/Track/{trackId}/Shape` returns the shape of the track for the newest game (the highest game year)

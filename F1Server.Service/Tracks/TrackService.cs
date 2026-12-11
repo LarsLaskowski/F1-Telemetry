@@ -37,6 +37,8 @@ public class TrackService
                                                               .ToListAsync()
                                                               .ConfigureAwait(false);
 
+            var trackIdsWithShape = await LoadTrackIdsWithShapeAsync(dbFactory).ConfigureAwait(false);
+
             var trackQuery = dbFactory.GetRepository<TrackRepository>()?.GetQuery();
 
             if (trackQuery != null)
@@ -48,6 +50,7 @@ public class TrackService
                                                             TrackNumber = obj.TrackNumber,
                                                             TrackName = obj.Name,
                                                             HasSession = uniqueSessionTracks != null && uniqueSessionTracks.Contains(obj.Id),
+                                                            HasShape = trackIdsWithShape.Contains(obj.Id),
                                                             Sessions = sessionQuery != null ? sessionQuery.Count(s => s.TrackId == obj.Id) : 0,
                                                             ReferenceLapTime = TimeSpan.FromMilliseconds(obj.LapReferenceTime, 0).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture)
                                                         })
@@ -60,7 +63,8 @@ public class TrackService
     }
 
     /// <summary>
-    /// Loads the data of a single track
+    /// Loads the data of a single track; the fields filled only in the track list (<c>HasSession</c>, <c>Sessions</c>,
+    /// <c>ReferenceLapTime</c> and <c>HasShape</c>) keep their defaults
     /// </summary>
     /// <param name="trackId">Database id of the track</param>
     /// <returns>Track data, or <see langword="null"/> when the track is unknown</returns>
@@ -195,6 +199,26 @@ public class TrackService
     #endregion // Methods
 
     #region Private methods
+
+    /// <summary>
+    /// Loads the database ids of the tracks with a stored shape of any game version
+    /// </summary>
+    /// <param name="dbFactory">Repository factory of the current unit of work</param>
+    /// <returns>Distinct track ids, empty when the shape repository is missing</returns>
+    private static async Task<List<long>> LoadTrackIdsWithShapeAsync(RepositoryFactory dbFactory)
+    {
+        var shapeQuery = dbFactory.GetRepository<TrackShapeRepository>()?.GetQuery();
+
+        if (shapeQuery == null)
+        {
+            return [];
+        }
+
+        return await shapeQuery.Select(s => s.TrackId)
+                               .Distinct()
+                               .ToListAsync()
+                               .ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Converts the points of a stored shape
