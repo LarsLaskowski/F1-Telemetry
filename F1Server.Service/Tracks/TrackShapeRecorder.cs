@@ -12,6 +12,25 @@ namespace F1Server.Service.Tracks;
 /// </summary>
 public class TrackShapeRecorder
 {
+    #region Constants
+
+    /// <summary>
+    /// Minimum share of the segments of the builder that must have a position before the shape is ready to be stored
+    /// </summary>
+    public const float MinFilledRatio = 0.9f;
+
+    /// <summary>
+    /// Minimum number of completed laps before the shape is ready to be stored
+    /// </summary>
+    public const int MinCompletedLaps = 2;
+
+    /// <summary>
+    /// Minimum distance in meters between two positions of the same car that are both taken over
+    /// </summary>
+    public const float MinSampleDistance = 0.5f;
+
+    #endregion // Constants
+
     #region Fields
 
     /// <summary>
@@ -77,6 +96,14 @@ public class TrackShapeRecorder
     /// Is the learned shape ready to be stored? The lap is covered completely and a car crossed the start/finish line afterwards
     /// </summary>
     public bool IsReadyToStore { get; private set; }
+
+    // Skeleton: removed with the implementation
+#pragma warning disable S1144
+    /// <summary>
+    /// Number of laps a car completed across the start/finish line while recording
+    /// </summary>
+    public int CompletedLaps { get; private set; }
+#pragma warning restore S1144
 
     #endregion // Properties
 

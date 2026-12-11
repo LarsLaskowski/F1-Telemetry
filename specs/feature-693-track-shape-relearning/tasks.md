@@ -4,7 +4,7 @@ Plan: [plan.md](plan.md)
 
 | # | Group | Task | Files | Criteria | Depends on | Owner | Done |
 | - | ----- | ---- | ----- | -------- | ---------- | ----- | ---- |
-| 1 | G1 | Skeleton: `float FilledRatio`, the `const float` / `const int` recorder thresholds and `int CompletedLaps` | `F1Server.Service/Tracks/TrackShapeBuilder.cs`, `F1Server.Service/Tracks/TrackShapeRecorder.cs` | AC1, AC2 | — | Dev | [ ] |
+| 1 | G1 | Skeleton: `float FilledRatio`, the `const float` / `const int` recorder thresholds and `int CompletedLaps` | `F1Server.Service/Tracks/TrackShapeBuilder.cs`, `F1Server.Service/Tracks/TrackShapeRecorder.cs` | AC1, AC2 | — | Dev | [x] |
 | 2 | G1 | Failing tests for the store rule, completed laps, in-lap, standing car and ring buffer; adapt `TrackShapeBuilderAddSampleFullSegmentReturnsFalse` | `F1Server.Tests/Service/TrackShapeRecorderTests.cs`, `F1Server.Tests/Service/TrackShapeBuilderTests.cs` | AC1, AC2, AC3, AC4, AC5 | 1 | Tester | [ ] |
 | 3 | G1 | Adapt the replay test (no shape stored, outline quality from the builder) and the motion processor lap test (three laps store, one lap does not) | `F1Server.Tests/Runtime/PacketProcessorTrackShapeTests.cs`, `F1Server.Tests/Processors/MotionProcessorTests.cs` | AC8 | 1 | Tester | [ ] |
 | 4 | G1 | Ring buffer, filled ratio, recorder rules (thresholds, completed laps, flashback, in-lap, 0.5 m), coverage | `F1Server.Service/Tracks/TrackShapeBuilder.cs`, `F1Server.Service/Tracks/TrackShapeRecorder.cs` | AC1, AC2, AC3, AC4, AC5, AC8 | 2, 3 | Dev | [ ] |

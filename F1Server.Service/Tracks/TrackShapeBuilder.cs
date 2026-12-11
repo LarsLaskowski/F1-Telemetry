@@ -117,6 +117,14 @@ public class TrackShapeBuilder
     /// </summary>
     public bool IsComplete { get; private set; }
 
+    // Skeleton: removed with the implementation
+#pragma warning disable CA1065, RH2003
+    /// <summary>
+    /// Share of the segments with at least one position, between 0 and 1
+    /// </summary>
+    public float FilledRatio => throw new NotImplementedException();
+#pragma warning restore CA1065, RH2003
+
     #endregion // Properties
 
     #region Methods
