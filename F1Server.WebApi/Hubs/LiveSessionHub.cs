@@ -21,11 +21,11 @@ public class LiveSessionHub : Hub
 
     #region Fields
 
+    // Skeleton: removed with the implementation
+#pragma warning disable S4487
     /// <summary>
     /// Application data holding the current live session snapshot
     /// </summary>
-    // Skeleton: removed with the implementation
-#pragma warning disable S4487
     private readonly F1ServerApplicationData _appData;
 #pragma warning restore S4487
 
