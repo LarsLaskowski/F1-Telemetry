@@ -83,6 +83,26 @@ public class LiveSessionHubTests
     }
 
     /// <summary>
+    /// Verifies that a subscribing client joins the group but receives nothing while there is no snapshot
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task LiveSessionHubSubscribeLivePositionsWithoutSnapshotSendsNothingAsync()
+    {
+        using (var hubContext = new RecordingHubContext())
+        {
+            using (var hub = CreateHub(hubContext, new F1ServerApplicationData()))
+            {
+                await hub.SubscribeLivePositionsAsync().ConfigureAwait(false);
+            }
+
+            Assert.AreSequenceEqual([(ConnectionId, LiveSessionHub.LivePositionsGroup, true)], hubContext.GroupChanges.ToList(), "The client must be added to the group of the live positions!");
+            Assert.IsEmpty(hubContext.GetArguments(LivePositionsBroadcaster.LivePositionsMethod), "Nothing must be sent without a snapshot!");
+        }
+    }
+
+    /// <summary>
     /// Creates a hub whose group manager and clients are the given recording context
     /// </summary>
     /// <param name="hubContext">Recording hub context</param>
