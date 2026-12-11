@@ -20,7 +20,7 @@ public class TrackViewData
     /// <summary>
     /// Name of track
     /// </summary>
-    public string TrackName { get; set; }
+    public string TrackName { get; set; } = string.Empty;
 
     /// <summary>
     /// Flag session exists
@@ -40,7 +40,7 @@ public class TrackViewData
     /// <summary>
     /// Lap reference time
     /// </summary>
-    public string ReferenceLapTime { get; set; }
+    public string? ReferenceLapTime { get; set; }
 
     #endregion // Properties
 }
