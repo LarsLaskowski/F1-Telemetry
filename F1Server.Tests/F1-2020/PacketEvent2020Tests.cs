@@ -16,8 +16,8 @@ public class PacketEvent2020Tests
 {
     #region Fields
 
-    private static PacketAnalyzer _packetAnalyzer;
-    private static ReceivedPacketData _packetData;
+    private static PacketAnalyzer _packetAnalyzer = null!;
+    private static ReceivedPacketData _packetData = null!;
 
     #endregion // Fields
 
@@ -109,7 +109,7 @@ public class PacketEvent2020Tests
 
         if (packetData is EventData eventData)
         {
-            Assert.IsTrue(eventData.EventCode.Equals("SPTP"), "No top speed event packet!");
+            Assert.IsTrue(string.Equals(eventData.EventCode, "SPTP", StringComparison.Ordinal), "No top speed event packet!");
         }
         else
         {

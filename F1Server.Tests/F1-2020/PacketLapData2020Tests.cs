@@ -25,8 +25,8 @@ public class PacketLapData2020Tests
 
     #region Fields
 
-    private static PacketAnalyzer _packetAnalyzer;
-    private static ReceivedPacketData _packetData;
+    private static PacketAnalyzer _packetAnalyzer = null!;
+    private static ReceivedPacketData _packetData = null!;
 
     #endregion // Fields
 

@@ -15,9 +15,9 @@ public class PacketFinalClassification2021Tests
 {
     #region Fields
 
-    private static PacketAnalyzer _packetAnalyzer;
-    private static ReceivedPacketData _packetData;
-    private static byte[] _packetContent;
+    private static PacketAnalyzer _packetAnalyzer = null!;
+    private static ReceivedPacketData _packetData = null!;
+    private static byte[] _packetContent = null!;
 
     #endregion // Fields
 

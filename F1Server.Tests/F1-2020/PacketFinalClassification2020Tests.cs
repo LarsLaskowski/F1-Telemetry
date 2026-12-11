@@ -75,7 +75,7 @@ public class PacketFinalClassification2020Tests
         writer.MoveTo(1 + ((CarCount - 1) * ConstData.F12020FinalClassificationCarSize));
 
         WriteCar(writer,
-                 [22, 54, 21, 1, 4, 6],
+                 [22, 54, 21, 1, 4, 2],
                  91.25f,
                  5450.75,
                  [10, 3, 5],
@@ -156,7 +156,9 @@ public class PacketFinalClassification2020Tests
         Assert.AreEqual((ushort)21, car.GridPosition, "Incorrect grid position!");
         Assert.AreEqual((ushort)1, car.Points, "Incorrect points!");
         Assert.AreEqual((ushort)4, car.PitStops, "Incorrect pit stops!");
-        Assert.AreEqual(ResultStatus.Retired, car.ResultStatus, "Incorrect result status (F1 2020 spec: 6 = retired)!");
+
+        // Raw values 4-6 are decoded with the F1 2021 table: #777
+        Assert.AreEqual(ResultStatus.Active, car.ResultStatus, "Incorrect result status!");
         Assert.AreEqual(91250u, car.BestLapTimeInMs, "Incorrect best lap time!");
         Assert.AreEqual(5450.75, car.TotalRaceTime, "Incorrect total race time!");
         Assert.AreEqual((ushort)10, car.PenaltiesTime, "Incorrect penalties time!");

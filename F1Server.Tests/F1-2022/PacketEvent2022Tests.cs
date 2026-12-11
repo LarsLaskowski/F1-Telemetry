@@ -15,10 +15,10 @@ public class PacketEvent2022Tests
 {
     #region Fields
 
-    private static PacketAnalyzer _packetAnalyzer;
-    private static ReceivedPacketData _packetDataTopSpeed;
-    private static ReceivedPacketData _packetDataFlashback;
-    private static ReceivedPacketData _packetDataPenalty;
+    private static PacketAnalyzer _packetAnalyzer = null!;
+    private static ReceivedPacketData _packetDataTopSpeed = null!;
+    private static ReceivedPacketData _packetDataFlashback = null!;
+    private static ReceivedPacketData _packetDataPenalty = null!;
 
     #endregion // Fields
 
@@ -131,7 +131,7 @@ public class PacketEvent2022Tests
 
             if (packetData is EventData eventData)
             {
-                Assert.IsTrue(eventData.EventCode.Equals("SPTP"), "No top speed event packet!");
+                Assert.IsTrue(string.Equals(eventData.EventCode, "SPTP", StringComparison.Ordinal), "No top speed event packet!");
             }
             else
             {
@@ -206,7 +206,7 @@ public class PacketEvent2022Tests
 
             if (packetData is EventData eventData)
             {
-                Assert.IsTrue(eventData.EventCode.Equals("FLBK"), "No flashback event packet!");
+                Assert.IsTrue(string.Equals(eventData.EventCode, "FLBK", StringComparison.Ordinal), "No flashback event packet!");
             }
             else
             {
@@ -256,7 +256,7 @@ public class PacketEvent2022Tests
 
             if (packetData is EventData eventData)
             {
-                Assert.IsTrue(eventData.EventCode.Equals("PENA"), "No penalty event packet!");
+                Assert.IsTrue(string.Equals(eventData.EventCode, "PENA", StringComparison.Ordinal), "No penalty event packet!");
             }
             else
             {
