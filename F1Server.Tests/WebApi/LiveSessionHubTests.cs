@@ -47,7 +47,7 @@ public class LiveSessionHubTests
                 await hub.UnsubscribeLivePositionsAsync().ConfigureAwait(false);
             }
 
-            Assert.AreSequenceEqual(expectedChanges, hubContext.GroupChanges.ToList(), "The client must be added to the group of the live positions and removed again!");
+            Assert.AreSequenceEqual(expectedChanges, [.. hubContext.GroupChanges], "The client must be added to the group of the live positions and removed again!");
         }
     }
 
