@@ -172,3 +172,63 @@ anonymous clients.
 
 - The ordering window of record 0023 (option 2 would close it); no issue unless it is observed.
 - The demo build replays its own positions and needs no initial snapshot.
+
+## Challenge notes
+
+### Devil's Advocate, plan challenge: issue #695 (`/home/user/F1-Telemetry/specs/issue-695/plan.md`)
+
+The plan holds up. I found no major objections and two minor ones.
+
+**Claims I checked in the code:**
+- **Subscribe only joins the group:** confirmed (`F1Server.WebApi/Hubs/LiveSessionHub.cs:27-30`).
+- **The issue's claim that the broadcaster ignores `null` is wrong:** `BroadcastAsync` (`F1Server.WebApi/Core/LivePositionsBroadcaster.cs:78-94`) compares by `ReferenceEquals` and sends `null` once after a clear.
+- **Not building `LivePositionsCleared` is right:** accepted record `docs/decisions/0005-cleared-live-positions-are-sent-as-null.md` weighed exactly that message as its option 2 and rejected it.
+- **The track map keeps the outline on `null`:** confirmed (`F1ServerApp/src/app/trackmap/trackmap.component.ts:91-96`). The template shows the waiting text only when `geometry()` is null (`trackmap.component.html:1,32`), so the planned `geometry.set(null)`, `shapeKey = ''` and `state.set('waiting')` give the waiting state.
+- **AC4 holds:** clearing `shapeKey` makes the next snapshot request the outline again (`trackmap.component.ts:102`).
+- **No other consumer of `livePositions$`:** a search finds only `TrackMapComponent`, so the new `null` handling has no sibling path. The initial `null` from the BehaviorSubject (`signalr.service.ts:16`) goes through the new branch harmlessly.
+- **`RecordingHubContext` implements only `IHubClients`:** confirmed (`F1Server.Tests/WebApi/Controllers/RecordingHubContext.cs:12`). It returns `this` for every proxy, so the plan is right that the Tester must add recipient recording for AC1.
+- **The only `new LiveSessionHub()` call** is at `F1Server.Tests/WebApi/LiveSessionHubTests.cs:39`.
+- **The outdated doc lines are covered by the plan's *Areas* section:** `docs/areas/live-session.md:24`, `:108` ("the outline stays") and `:124` ("A client cannot request a snapshot").
+- **The ordering window** is stated openly in record 0023's *Consequences*.
+
+**Objections:**
+
+1. `minor`: `docs/ARCHITECTURE.md:153-155` (*Live positions*, "Why the processing thread never waits") says "sending is the broadcaster's job". After this change the hub also sends, so the sentence becomes partly false, and the plan's documentation list does not name this bullet. Why minor: a doc sentence the Dev can fix without a plan change. Instruction for the Dev: reword the bullet so the packet thread still only replaces the reference, sending is done by the broadcaster and, on subscribe, by the hub for the caller, and neither delays packet processing.
+
+2. `minor`: record 0023 accepts a window in which a subscriber who joins during a session end keeps the old session's cars until the next session starts. That is the frozen-dots symptom of this issue, only rarer. The record lists four options but not a cheap fifth one inside option 1: after the caller send, read `_appData.LivePositions` again and, if the reference changed, send that newer value (including `null`) to the caller once more. This narrows the window but does not close it. Why minor: the window is very small and already accepted in writing, so the plan does not build the wrong thing. Instruction for the Lead: add this option to 0023's *Options considered* with a reason to adopt or reject it. If it is adopted, the Dev adds it to `SubscribeLivePositionsAsync` and the Tester adds a case where the snapshot changes between the hub's read and its send.
+
+## Security notes
+
+Security review, mode `plan`: /home/user/F1-Telemetry/specs/issue-695/plan.md (Issue #695)
+
+**Result: approved, no blocking and no non-blocking findings.**
+
+**Tier and areas**
+- Tier `standard` is correct. The change adds no security control and does not change or remove one: no authentication, CORS, HTTP verb rules, limits or validation are touched.
+- *Security areas touched* lists "Anonymous Web API and `/live` hub", which is right. No other area applies:
+  - The hub method takes no input, so nothing new is parsed.
+  - Nothing new is logged, and there are no outbound calls, file writes, credentials, or CI, Docker or dependency changes.
+  - The track map change is client-side state handling only.
+
+**Data exposure**
+- `SubscribeLivePositions` already puts any anonymous connection in the `LivePositions` group. That group receives every snapshot, including `null`.
+- The new caller-only send (`Clients.Caller.SendAsync(LivePositionsMethod, snapshot)`) delivers the same `LivePositionsData` instance the caller would get at the next broadcast. Its fields are session/track/game-version ids, session time, frame id and car positions (/home/user/F1-Telemetry/F1Server.Data/LivePositionsData.cs).
+- So no new data reaches anonymous clients, and the plan's claim holds.
+- Reading `_appData.LivePositions` once into a local and sending that is correct: the checked value and the sent value are the same reference. Joining the group before the read is also correct.
+
+**Exception text reaching the caller (plan fact 11, *Security considerations*)**
+This rests on library behavior, so I measured it once.
+- `grep -rn "EnableDetailedErrors\|HubOptions\|AddHubOptions" --include=*.cs --include=*.json .` had no hits. `AddSignalR()` is called without options (/home/user/F1-Telemetry/F1Server.WebApi/WebHosting.cs).
+- I wrote a minimal app in /tmp/claude-0/s/109042088405/scratchpad/sigr/Program.cs: `net11.0`, SDK 11.0.101, `AddSignalR()` with defaults. Its hub method `SubscribeLivePositions` joins a group and then throws `InvalidOperationException("SECRET-DETAIL")`. A raw `ClientWebSocket` client ran the JSON-protocol handshake and invoked it.
+- Command: `dotnet run` in that folder. Output:
+  ```
+  HS: {}
+  R1: {"type":3,"invocationId":"1","error":"An unexpected error occurred invoking 'SubscribeLivePositions' on the server."}
+  ```
+- The exception text does not reach the caller, so the plan's claim is confirmed.
+
+**Test double**
+The `RecordingHubContext` extension is a recording fake of `IHubCallerClients`. It models no security property, so no measurement is needed. Plan fact 8 (`Clients.Caller` binds to `ISingleClientProxy`) is a binding question and the Tester's AC1 test pins it.
+
+**Observation only (not a finding)**
+Each `SubscribeLivePositions` call now makes one snapshot send to the calling connection. An anonymous client looping the call gets one small message per call, only to itself. That is no amplification toward third parties and is no worse than the existing anonymous REST endpoints. Rate limiting of the anonymous surface would be general hardening and belongs in an issue if it is wanted at all.
