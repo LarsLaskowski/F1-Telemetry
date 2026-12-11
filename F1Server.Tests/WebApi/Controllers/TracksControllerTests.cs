@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Globalization;
 
+using F1Server.Core.Observability;
 using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
@@ -62,6 +64,33 @@ public class TracksControllerTests
         {
             Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, recorder, gameVersionDbId), "The test shape must be stored!");
         }
+    }
+
+    /// <summary>
+    /// Deletes a track shape that was never learned while an activity listener records the activities of the Web API
+    /// </summary>
+    /// <param name="trackService">Track service of the controller</param>
+    /// <returns>Status of the traced deletion</returns>
+    private static async Task<ActivityStatusCode> DeleteTrackShapeTracedStatusAsync(TrackService trackService)
+    {
+        var stoppedActivities = new List<Activity>();
+
+        using (var listener = new ActivityListener
+                              {
+                                  ShouldListenTo = source => source.Name == AppActivity.ApiSource.Name,
+                                  Sample = (ref _) => ActivitySamplingResult.AllData,
+                                  ActivityStopped = stoppedActivities.Add
+                              })
+        {
+            ActivitySource.AddActivityListener(listener);
+
+            var controller = new TracksController(NullLogger<TracksController>.Instance, trackService);
+
+            await controller.DeleteTrackShape(771999991L, 771999990L).ConfigureAwait(false);
+        }
+
+        return stoppedActivities.Single(activity => activity.OperationName == nameof(TracksController.DeleteTrackShape))
+                                .Status;
     }
 
     #endregion // Static methods
@@ -344,6 +373,47 @@ public class TracksControllerTests
         await controller.DeleteTrackShape(771999993L, 771999992L).ConfigureAwait(false);
 
         Assert.AreSequenceEqual(["DeletingTrackShape", "TrackShapeDeleted"], logger.EventNames.ToList(), "The deletion must log its request and its result!");
+    }
+
+    /// <summary>
+    /// Verifies that a failed deletion is traced with an error status
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TracksControllerDeleteTrackShapeFailingDeleteTracesError()
+    {
+        var status = await DeleteTrackShapeTracedStatusAsync(new FailingTrackService()).ConfigureAwait(false);
+
+        Assert.AreEqual(ActivityStatusCode.Error, status, "A failed deletion must be traced with an error status!");
+    }
+
+    /// <summary>
+    /// Verifies that a deletion that finds no shape is traced with an ok status, as the deletion itself succeeded
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TracksControllerDeleteTrackShapeMissingShapeTracesOk()
+    {
+        var status = await DeleteTrackShapeTracedStatusAsync(new TrackService()).ConfigureAwait(false);
+
+        Assert.AreEqual(ActivityStatusCode.Ok, status, "A deletion that finds no shape must be traced with an ok status!");
+    }
+
+    /// <summary>
+    /// Verifies that a controller without a logger still answers a deletion
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TracksControllerDeleteTrackShapeWithoutLoggerReturnsNotFound()
+    {
+        var controller = new TracksController(null!, new TrackService());
+
+        var result = await controller.DeleteTrackShape(771999989L, 771999988L).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<NotFoundResult>(result, "A controller without a logger must still answer a deletion that finds no shape with not found!");
     }
 
     #endregion // Methods

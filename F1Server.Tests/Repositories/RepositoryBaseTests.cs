@@ -274,6 +274,49 @@ public class RepositoryBaseTests
     }
 
     /// <summary>
+    /// Verifies that a failing set-based delete is reported by RemoveWhereAsync as -1 with the last error instead of
+    /// throwing, and keeps the entity
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task RepositoryBaseRemoveWhereAsyncFailingQueryReturnsMinusOne()
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var repository = dbFactory.GetRepository<NationalityRepository>();
+
+            Assert.IsNotNull(repository, "Repository should be resolvable!");
+
+            var isAdded = await repository.AddAsync(new NationalityEntity
+                                                    {
+                                                        NationalityGameId = 9020,
+                                                        Name = "RemoveWhereAsyncFailingTest"
+                                                    })
+                                          .ConfigureAwait(false);
+
+            Assert.IsTrue(isAdded, "Adding the test entity should succeed!");
+
+            // The in-memory provider evaluates the predicate on every row, so the division by zero fails the query
+            var divisor = 0;
+
+            var removedCount = await repository.RemoveWhereAsync(n => n.NationalityGameId / divisor == 1)
+                                               .ConfigureAwait(false);
+
+            Assert.AreEqual(-1, removedCount, "RemoveWhereAsync should report a failing delete as -1 instead of throwing!");
+            Assert.Contains(nameof(DivideByZeroException), repository.LastError ?? string.Empty, "A failing delete should be reported through the last error!");
+
+            var query = repository.GetQuery();
+
+            Assert.IsNotNull(query, "Query should be resolvable!");
+
+            var isPresent = await query.AnyAsync(n => n.NationalityGameId == 9020, TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.IsTrue(isPresent, "A failed delete must keep the entity!");
+        }
+    }
+
+    /// <summary>
     /// Verifies that RemoveRange removes all matching entities and leaves non-matching entities untouched
     /// </summary>
     [TestMethod]
