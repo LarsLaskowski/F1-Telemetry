@@ -29,33 +29,25 @@ public sealed class LivePositionsBroadcaster : BackgroundService
 
     #region Fields
 
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Application data holding the latest snapshot
     /// </summary>
     private readonly F1ServerApplicationData _appData;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
 
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Live session SignalR hub
     /// </summary>
     private readonly IHubContext<LiveSessionHub> _hub;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
 
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Logging interface
     /// </summary>
     private readonly ILogger<LivePositionsBroadcaster> _logger;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
 
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Registry of the subscribed connections
     /// </summary>
     private readonly LivePositionsSubscribers _subscribers;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -80,7 +72,6 @@ public sealed class LivePositionsBroadcaster : BackgroundService
 
     #region Methods
 
-#pragma warning disable RH2003 // Skeleton: removed with the implementation
     /// <summary>
     /// Starts the send of the latest snapshot to every subscribed connection that has not received it and has no send
     /// pending, without waiting for the sends; a snapshot cleared since the last send is sent as <see langword="null"/> once
@@ -89,9 +80,61 @@ public sealed class LivePositionsBroadcaster : BackgroundService
     /// <returns><see langword="true"/> if at least one send was started</returns>
     internal bool Broadcast(CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var snapshot = _appData.LivePositions;
+        var started = false;
+        var skippedCount = 0;
+
+        foreach (var subscription in _subscribers.GetSubscriptions())
+        {
+            if (ReferenceEquals(snapshot, subscription.LastSnapshot))
+            {
+                continue;
+            }
+
+            if (subscription.PendingSend.IsCompleted == false)
+            {
+                skippedCount++;
+
+                continue;
+            }
+
+            subscription.LastSnapshot = snapshot;
+            subscription.PendingSend = SendToConnectionAsync(subscription.ConnectionId, snapshot, cancellationToken);
+            started = true;
+        }
+
+        if (skippedCount > 0)
+        {
+            _logger.LivePositionsSnapshotSkipped(skippedCount);
+        }
+
+        return started;
     }
-#pragma warning restore RH2003 // Skeleton: removed with the implementation
+
+    /// <summary>
+    /// Sends the snapshot to one connection and logs a failure of the send once
+    /// </summary>
+    /// <param name="connectionId">Id of the SignalR connection</param>
+    /// <param name="snapshot">Snapshot to send, <see langword="null"/> when it was cleared</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task SendToConnectionAsync(string connectionId, LivePositionsData? snapshot, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _hub.Clients.Client(connectionId)
+                              .SendAsync(LivePositionsMethod, snapshot, cancellationToken)
+                              .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The broadcaster is stopping, a cancelled send is not a failure
+        }
+        catch (Exception ex)
+        {
+            _logger.LivePositionsBroadcastFailed(ex);
+        }
+    }
 
     #endregion // Methods
 

@@ -14,19 +14,15 @@ public class LiveSessionHub : Hub
 {
     #region Fields
 
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Application data holding the current live session snapshot
     /// </summary>
     private readonly F1ServerApplicationData _appData;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
 
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Registry of the connections subscribed to the live positions
     /// </summary>
     private readonly LivePositionsSubscribers _subscribers;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -52,36 +48,49 @@ public class LiveSessionHub : Hub
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [HubMethodName("SubscribeLivePositions")]
-#pragma warning disable RH2003 // Skeleton: removed with the implementation
-    public Task SubscribeLivePositionsAsync()
+    public async Task SubscribeLivePositionsAsync()
     {
-        throw new NotImplementedException();
+        _subscribers.Subscribe(Context.ConnectionId);
+
+        if (Context.ConnectionAborted.IsCancellationRequested)
+        {
+            // The disconnect handler may already have run, so the entry just added would never be removed
+            _subscribers.Remove(Context.ConnectionId);
+
+            return;
+        }
+
+        var snapshot = _appData.LivePositions;
+
+        if (snapshot is not null)
+        {
+            await Clients.Caller.SendAsync(LivePositionsBroadcaster.LivePositionsMethod, snapshot).ConfigureAwait(false);
+        }
     }
-#pragma warning restore RH2003 // Skeleton: removed with the implementation
 
     /// <summary>
     /// Unsubscribes the calling client from the live positions of the cars and keeps its entry
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [HubMethodName("UnsubscribeLivePositions")]
-#pragma warning disable RH2003 // Skeleton: removed with the implementation
     public Task UnsubscribeLivePositionsAsync()
     {
-        throw new NotImplementedException();
+        _subscribers.Unsubscribe(Context.ConnectionId);
+
+        return Task.CompletedTask;
     }
-#pragma warning restore RH2003 // Skeleton: removed with the implementation
 
     #endregion // Methods
 
     #region Hub
 
-#pragma warning disable RH2003 // Skeleton: removed with the implementation
     /// <inheritdoc/>
     public override Task OnDisconnectedAsync(Exception? exception)
     {
-        throw new NotImplementedException();
+        _subscribers.Remove(Context.ConnectionId);
+
+        return base.OnDisconnectedAsync(exception);
     }
-#pragma warning restore RH2003 // Skeleton: removed with the implementation
 
     #endregion // Hub
 }
