@@ -30,7 +30,7 @@ using System.Diagnostics.CodeAnalysis;
 // visitor's behalf. The API and the Angular frontend also ship as two independently addressable
 // Docker images (see docs/ARCHITECTURE.md), and each self-hosted deployment picks its own
 // hostname/port, so a fixed trusted-origin allow-list cannot be hardcoded here.
-[assembly: SuppressMessage("Vulnerability", "S5122:Restrict this CORS policy by trusted origins", Justification = "The API has no authentication and is already reachable directly by any client, so restricting CORS origins would not add real access control; the API and the Angular frontend also ship as separate Docker images with a self-chosen hostname per deployment, so no fixed origin allow-list can be hardcoded", Scope = "member", Target = "~M:F1Server.WebApi.WebHosting.StartWebHosting(System.IServiceProvider)")]
+[assembly: SuppressMessage("Vulnerability", "S5122:Restrict this CORS policy by trusted origins", Justification = "The API has no authentication and is already reachable directly by any client, so restricting CORS origins would not add real access control; the API and the Angular frontend also ship as separate Docker images with a self-chosen hostname per deployment, so no fixed origin allow-list can be hardcoded", Scope = "member", Target = "~M:F1Server.WebApi.WebHosting.AddCorsPolicy(Microsoft.Extensions.DependencyInjection.IServiceCollection)")]
 
 // S5332 flags the plain "http://+:4812" URL binding. It only runs in the Development branch of
 // StartWebHosting; the Production branch takes the other path and calls UseHsts()/

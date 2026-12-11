@@ -23,7 +23,7 @@ limits, patterns or sequences.
   never logged; MSSQL certificate trust via `F1SERVER_DB_MSSQL_TRUST_SERVER_CERTIFICATE` —
   [README](../README.md#service-configuration)
 - Anonymous Web API and `/live` hub: no authentication; mutating actions (`ChampionshipController` POST,
-  `SessionsController` DELETE) need the matching HTTP verb; CORS in `F1Server.WebApi/WebHosting.cs` —
+  `SessionsController` DELETE, `TracksController` DELETE (no CORS)) need the matching HTTP verb; CORS in `F1Server.WebApi/WebHosting.cs` —
   [Web API & real-time updates](../docs/ARCHITECTURE.md#web-api--real-time-updates)
 - Parsing of external input: UDP and replay TCP packets in `F1Server.Service/TelemetryClient.cs`, byte parsing in
   `F1Server.Core/PacketAnalyzer.cs` and `F1Server.Core/Packets/PacketToObject/` (`ReadOnlySpan<byte>` bounds, expected

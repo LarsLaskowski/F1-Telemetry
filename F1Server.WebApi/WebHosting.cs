@@ -56,17 +56,17 @@ public class WebHosting : IWebHosting
 
     #region Static methods
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
     /// <summary>
     /// Registers the CORS policy
     /// </summary>
     /// <param name="services">Service collection</param>
     internal static void AddCorsPolicy(IServiceCollection services)
     {
-        throw new NotImplementedException();
+        services.AddCors(options => options.AddPolicy(CorsPolicyName,
+                                                      build => build.AllowAnyMethod()
+                                                                    .AllowAnyHeader()
+                                                                    .AllowAnyOrigin()));
     }
-#pragma warning restore RH2003
 
     /// <summary>
     /// Configures the tracer provider of the web host: the HTTP instrumentation only, without the sources of the service
@@ -320,10 +320,7 @@ public class WebHosting : IWebHosting
                                                                               };
                                             });
 
-            builder.Services.AddCors(options => options.AddPolicy("F1ServerAllowSpecification",
-                                                                  build => build.AllowAnyMethod()
-                                                                                .AllowAnyHeader()
-                                                                                .AllowAnyOrigin()));
+            AddCorsPolicy(builder.Services);
 
             builder.Services.AddControllersWithViews().AddApplicationPart(typeof(WebHosting).Assembly);
             builder.Services.AddEndpointsApiExplorer();
@@ -359,7 +356,7 @@ public class WebHosting : IWebHosting
             _webApplication.UseRouting();
             _webApplication.UseStatusCodePages();
 
-            _webApplication.UseCors("F1ServerAllowSpecification");
+            _webApplication.UseCors(CorsPolicyName);
 
             _webApplication.UseResponseCaching();
 

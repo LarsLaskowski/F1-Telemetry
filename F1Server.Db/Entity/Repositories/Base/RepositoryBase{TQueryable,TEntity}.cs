@@ -553,10 +553,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
 
         try
         {
-            // Auto-included navigations are not needed for deleting and would drop rows whose principals are missing
-            var query = _dbContext.Set<TEntity>()
-                                  .IgnoreAutoIncludes()
-                                  .Where(expression);
+            var query = GetRemoveQuery(expression);
 
             if (_dbContext.Database.IsRelational())
             {
@@ -663,8 +660,6 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         return removedCount;
     }
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
     /// <summary>
     /// Remove all entity objects matching the expression with a single set-based statement without blocking the calling thread
     /// </summary>
@@ -672,11 +667,40 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
     /// <returns>Number of removed entities, or -1 if an exception occurred (see <see cref="LastError"/>)</returns>
     public async Task<int> RemoveWhereAsync(Expression<Func<TEntity, bool>> expression)
     {
-        await Task.CompletedTask.ConfigureAwait(false);
+        var removedCount = -1;
 
-        throw new NotImplementedException();
+        LastError = string.Empty;
+
+        try
+        {
+            var query = GetRemoveQuery(expression);
+
+            if (_dbContext.Database.IsRelational())
+            {
+                removedCount = await query.ExecuteDeleteAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                // Set-based deletes are not supported by non-relational providers (e.g. InMemory), so fall back to load-and-remove
+                var entities = await query.ToListAsync().ConfigureAwait(false);
+
+                _dbContext.Set<TEntity>()
+                          .RemoveRange(entities);
+
+                await _dbContext.SaveChangesAsync().ConfigureAwait(false);
+
+                removedCount = entities.Count;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger?.LogError(ex, "Error removing entity objects with a set-based delete!");
+
+            LastError = ex.ToString();
+        }
+
+        return removedCount;
     }
-#pragma warning restore RH2003
 
     /// <summary>
     /// Execute a raw SQL statement against the database. <paramref name="sqlStatement"/> must be a fixed
@@ -730,6 +754,19 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
 
         return Expression.Lambda<Func<IQueryable<TEntity>, TQueryable>>(Expression.New(constructor, parameter), parameter)
                          .Compile();
+    }
+
+    /// <summary>
+    /// Creates the query selecting the entities to remove. Auto-included navigations are not needed for deleting and
+    /// would drop rows whose principals are missing
+    /// </summary>
+    /// <param name="expression">Expression</param>
+    /// <returns>Query</returns>
+    private IQueryable<TEntity> GetRemoveQuery(Expression<Func<TEntity, bool>> expression)
+    {
+        return _dbContext.Set<TEntity>()
+                         .IgnoreAutoIncludes()
+                         .Where(expression);
     }
 
     #endregion // Methods

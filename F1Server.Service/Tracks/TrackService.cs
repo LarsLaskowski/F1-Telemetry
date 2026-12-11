@@ -168,8 +168,6 @@ public class TrackService
         return points;
     }
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
     /// <summary>
     /// Deletes the learned shape of a track for a game version, the shape is learned again by the next session
     /// </summary>
@@ -178,11 +176,19 @@ public class TrackService
     /// <returns>Number of removed shapes, 0 if none existed, -1 if the deletion failed</returns>
     public virtual async Task<int> DeleteTrackShapeAsync(long trackId, long gameVersionId)
     {
-        await Task.CompletedTask.ConfigureAwait(false);
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var shapeRepository = dbFactory.GetRepository<TrackShapeRepository>();
 
-        throw new NotImplementedException();
+            if (shapeRepository is null)
+            {
+                return -1;
+            }
+
+            // The points are removed by the foreign key cascade of the same statement
+            return await shapeRepository.RemoveWhereAsync(s => s.TrackId == trackId && s.GameVersionId == gameVersionId).ConfigureAwait(false);
+        }
     }
-#pragma warning restore RH2003
 
     #endregion // Methods
 

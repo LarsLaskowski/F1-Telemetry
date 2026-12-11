@@ -4,6 +4,7 @@ using F1Server.Core.Observability;
 using F1Server.Data.ViewData;
 using F1Server.Service.Tracks;
 
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 
 namespace F1Server.WebApi.Controllers;
@@ -135,23 +136,38 @@ public class TracksController : ControllerBase
                    : Ok(points);
     }
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
     /// <summary>
-    /// Delete the learned shape of a track for a game version, the next session learns it again
+    /// Delete the learned shape of a track for a game version, the next session learns it again. Grants no cross-origin access
     /// </summary>
     /// <param name="trackId">Database id of the track</param>
     /// <param name="gameVersionId">Database id of the game version</param>
     /// <returns>No content if the shape was deleted; not found if no shape existed; an error status if the deletion failed</returns>
     [Route("Track/{trackId}/Shape/{gameVersionId}")]
     [HttpDelete]
+    [DisableCors]
     public async Task<IActionResult> DeleteTrackShape(long trackId, long gameVersionId)
     {
-        await Task.CompletedTask.ConfigureAwait(false);
+        using var currentActivity = AppActivity.ApiSource.StartActivity(nameof(DeleteTrackShape));
 
-        throw new NotImplementedException();
+        _logger?.DeletingTrackShape(trackId, gameVersionId);
+
+        var deletedShapes = await _trackService.DeleteTrackShapeAsync(trackId, gameVersionId).ConfigureAwait(false);
+
+        currentActivity?.SetStatus(deletedShapes < 0
+                                       ? ActivityStatusCode.Error
+                                       : ActivityStatusCode.Ok);
+
+        _logger?.TrackShapeDeleted(deletedShapes);
+
+        if (deletedShapes < 0)
+        {
+            return StatusCode(StatusCodes.Status500InternalServerError);
+        }
+
+        return deletedShapes > 0
+                   ? NoContent()
+                   : NotFound();
     }
-#pragma warning restore RH2003
 
     #endregion // Controller methods
 }
