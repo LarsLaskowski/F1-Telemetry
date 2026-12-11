@@ -134,13 +134,13 @@ No guarantee of `docs/ARCHITECTURE.md` or `.squad/project.md` touched; productio
 ## Out of scope / follow-ups
 
 - SessionData 2025 (fact 7): no field was added; its reads are `ExtractSessionData2024`'s, asserted by the 2024 tests.
-- Follow-up issue for the orchestrator to create — title: "Decode the collision severity of the F1 2026 event packet";
+- Follow-up issue #778 (created) — title: "Decode the collision severity of the F1 2026 event packet";
   body: "The F1 2026 spec (`docs/F1 2026 Telemetry.md`, `EventDataDetails.Collision`) adds `uint8 severity` (0 low,
   1 medium, 2 high) after `vehicle2Idx`. `PacketToEventData.ExtractEventDataSince2024` reads only the two vehicle
   indexes and `EventDataDetails2026` has no property for it. Add the property, decode it for 2026 and assert it.
   Found while planning #694."
-- Follow-up issue (fact 12) for the orchestrator to create before the Tester's fix round, its number passed to the
-  Tester — title and body in the Lead's `decide` result of step 6.
+- Follow-up issue #777 (fact 12, created): "F1 2020 final classification decodes the result status with the F1 2021
+  table"; AC3's test points to it.
 
 ## Amendments
 
