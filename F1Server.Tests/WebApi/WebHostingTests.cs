@@ -1,9 +1,9 @@
 using System.Net;
 
 using F1Server.Core.Observability;
-using F1Server.Db.Entity;
 using F1Server.Observability;
 using F1Server.Service.Tracks;
+using F1Server.Tests.Data;
 using F1Server.Tests.Observability;
 using F1Server.WebApi;
 
@@ -80,28 +80,6 @@ public class WebHostingTests
                    OpenTelemetryTarget = TracingTarget.Console,
                    OpenTelemetryMetricsEndpoint = null
                };
-    }
-
-    /// <summary>
-    /// Stores a complete straight test shape of a track for a game version
-    /// </summary>
-    /// <param name="trackDbId">Database id of the track</param>
-    /// <param name="gameVersionDbId">Database id of the game version</param>
-    private static void StoreTestShape(long trackDbId, long gameVersionDbId)
-    {
-        const int trackLength = 300;
-
-        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
-
-        foreach (var lapDistance in Enumerable.Range(0, trackLength))
-        {
-            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, lapDistance, 0f, 0f));
-        }
-
-        using (var dbFactory = RepositoryFactory.CreateInstance())
-        {
-            Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, recorder, gameVersionDbId), "The test shape must be stored!");
-        }
     }
 
     /// <summary>
@@ -192,7 +170,7 @@ public class WebHostingTests
         const long trackDbId = 771900021;
         const long gameVersionDbId = 771900022;
 
-        StoreTestShape(trackDbId, gameVersionDbId);
+        TrackShapeTestData.StoreTestShape(trackDbId, gameVersionDbId);
 
         var allowedOrigins = await SendTrackShapePreflightAsync("DELETE", trackDbId, gameVersionDbId).ConfigureAwait(false);
 

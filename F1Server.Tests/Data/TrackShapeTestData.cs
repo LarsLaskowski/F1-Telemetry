@@ -1,11 +1,14 @@
 using F1Server.Core.Enumerations;
 using F1Server.Core.Packets.Data;
 using F1Server.Core.Packets.Interfaces;
+using F1Server.Db.Entity;
+using F1Server.Service.Tracks;
 
 namespace F1Server.Tests.Data;
 
 /// <summary>
-/// Provides motion and lap data of every game version with decoded motion packets (F1 2021 - F1 2026) for the track shape tests
+/// Provides motion and lap data of every game version with decoded motion packets (F1 2021 - F1 2026) and stored test
+/// shapes for the track shape tests
 /// </summary>
 internal static class TrackShapeTestData
 {
@@ -115,6 +118,28 @@ internal static class TrackShapeTestData
                    2026 => new LapDataComplete2026(),
                    _ => throw new ArgumentOutOfRangeException(nameof(gameVersion))
                };
+    }
+
+    /// <summary>
+    /// Stores a complete straight test shape of a track for a game version
+    /// </summary>
+    /// <param name="trackDbId">Database id of the track</param>
+    /// <param name="gameVersionDbId">Database id of the game version</param>
+    public static void StoreTestShape(long trackDbId, long gameVersionDbId)
+    {
+        const int trackLength = 300;
+
+        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
+
+        foreach (var lapDistance in Enumerable.Range(0, trackLength))
+        {
+            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, lapDistance, 0f, 0f));
+        }
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, recorder, gameVersionDbId), "The test shape must be stored!");
+        }
     }
 
     #endregion // Methods

@@ -45,28 +45,6 @@ public class TracksControllerTests
     }
 
     /// <summary>
-    /// Stores a complete straight test shape of a track for a game version
-    /// </summary>
-    /// <param name="trackDbId">Database id of the track</param>
-    /// <param name="gameVersionDbId">Database id of the game version</param>
-    private static void StoreTestShape(long trackDbId, long gameVersionDbId)
-    {
-        const int trackLength = 300;
-
-        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
-
-        foreach (var lapDistance in Enumerable.Range(0, trackLength))
-        {
-            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, lapDistance, 0f, 0f));
-        }
-
-        using (var dbFactory = RepositoryFactory.CreateInstance())
-        {
-            Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, recorder, gameVersionDbId), "The test shape must be stored!");
-        }
-    }
-
-    /// <summary>
     /// Deletes a track shape that was never learned while an activity listener records the activities of the Web API
     /// </summary>
     /// <param name="trackService">Track service of the controller</param>
@@ -283,7 +261,7 @@ public class TracksControllerTests
         const long trackDbId = 771900011;
         const long gameVersionDbId = 771900012;
 
-        StoreTestShape(trackDbId, gameVersionDbId);
+        TrackShapeTestData.StoreTestShape(trackDbId, gameVersionDbId);
 
         var controller = CreateController();
 
@@ -321,7 +299,7 @@ public class TracksControllerTests
         const long trackDbId = 771900013;
         const long gameVersionDbId = 771900014;
 
-        StoreTestShape(trackDbId, gameVersionDbId);
+        TrackShapeTestData.StoreTestShape(trackDbId, gameVersionDbId);
 
         var controller = CreateController();
 
@@ -345,7 +323,7 @@ public class TracksControllerTests
         const long trackDbId = 771900015;
         const long gameVersionDbId = 771900016;
 
-        StoreTestShape(trackDbId, gameVersionDbId);
+        TrackShapeTestData.StoreTestShape(trackDbId, gameVersionDbId);
 
         var controller = new TracksController(NullLogger<TracksController>.Instance, new FailingTrackService());
 
