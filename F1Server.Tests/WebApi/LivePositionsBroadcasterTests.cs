@@ -340,6 +340,42 @@ public class LivePositionsBroadcasterTests
     }
 
     /// <summary>
+    /// Verifies that the skips of several stalled subscribers are logged once per tick with the number of skipped subscribers
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void LivePositionsBroadcasterBroadcastWithTwoStalledSubscribersLogsOncePerTickWithCount()
+    {
+        var appData = new F1ServerApplicationData
+                      {
+                          LivePositions = CreateSnapshot(1)
+                      };
+        var logger = new TypedRecordingLogger<LivePositionsBroadcaster>();
+
+        using (var hub = new RecordingHubContext())
+        {
+            hub.SetSendResult(ConnectionA, new TaskCompletionSource().Task);
+            hub.SetSendResult(ConnectionB, new TaskCompletionSource().Task);
+
+            using (var broadcaster = new LivePositionsBroadcaster(appData, CreateSubscribers(ConnectionA, ConnectionB), hub, logger))
+            {
+                broadcaster.Broadcast(CancellationToken.None);
+
+                appData.LivePositions = CreateSnapshot(2);
+                broadcaster.Broadcast(CancellationToken.None);
+
+                appData.LivePositions = CreateSnapshot(3);
+                broadcaster.Broadcast(CancellationToken.None);
+
+                var skipped = logger.Records.Where(record => record.EventName == SkippedEvent).ToList();
+
+                Assert.HasCount(2, skipped, "Exactly one skip record per tick must be written!");
+                Assert.IsTrue(skipped.All(record => record.State.Any(pair => pair.Key == "SkippedCount" && Equals(pair.Value, 2))), "Each record must state both skipped subscribers!");
+            }
+        }
+    }
+
+    /// <summary>
     /// Verifies that after the pending send completed only the current snapshot is sent
     /// </summary>
     [TestMethod]
