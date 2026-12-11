@@ -7,25 +7,26 @@ namespace F1Server.WebApi.Hubs;
 
 /// <summary>
 /// SignalR-Hub for live sessions. The live positions of the cars are sent about 10 times per second, so only the
-/// clients that subscribed to them receive them; a subscriber also gets the current positions at once
+/// connections registered as subscribers receive them, each one separately; a subscriber also gets the current
+/// positions at once and is forgotten when its connection closes
 /// </summary>
 public class LiveSessionHub : Hub
 {
-    #region Constants
-
-    /// <summary>
-    /// Name of the group of the clients receiving the live positions
-    /// </summary>
-    public const string LivePositionsGroup = "LivePositions";
-
-    #endregion // Constants
-
     #region Fields
 
+#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Application data holding the current live session snapshot
     /// </summary>
     private readonly F1ServerApplicationData _appData;
+#pragma warning restore S4487 // Skeleton: removed with the implementation
+
+#pragma warning disable S4487 // Skeleton: removed with the implementation
+    /// <summary>
+    /// Registry of the connections subscribed to the live positions
+    /// </summary>
+    private readonly LivePositionsSubscribers _subscribers;
+#pragma warning restore S4487 // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -35,9 +36,11 @@ public class LiveSessionHub : Hub
     /// Initializes a new instance of the <see cref="LiveSessionHub"/> class
     /// </summary>
     /// <param name="appData">Application data holding the current live session snapshot</param>
-    public LiveSessionHub(F1ServerApplicationData appData)
+    /// <param name="subscribers">Registry of the connections subscribed to the live positions</param>
+    public LiveSessionHub(F1ServerApplicationData appData, LivePositionsSubscribers subscribers)
     {
         _appData = appData;
+        _subscribers = subscribers;
     }
 
     #endregion // Constructors
@@ -49,27 +52,36 @@ public class LiveSessionHub : Hub
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [HubMethodName("SubscribeLivePositions")]
-    public async Task SubscribeLivePositionsAsync()
+#pragma warning disable RH2003 // Skeleton: removed with the implementation
+    public Task SubscribeLivePositionsAsync()
     {
-        await Groups.AddToGroupAsync(Context.ConnectionId, LivePositionsGroup).ConfigureAwait(false);
-
-        var snapshot = _appData.LivePositions;
-
-        if (snapshot is not null)
-        {
-            await Clients.Caller.SendAsync(LivePositionsBroadcaster.LivePositionsMethod, snapshot).ConfigureAwait(false);
-        }
+        throw new NotImplementedException();
     }
+#pragma warning restore RH2003 // Skeleton: removed with the implementation
 
     /// <summary>
-    /// Unsubscribes the calling client from the live positions of the cars
+    /// Unsubscribes the calling client from the live positions of the cars and keeps its entry
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [HubMethodName("UnsubscribeLivePositions")]
+#pragma warning disable RH2003 // Skeleton: removed with the implementation
     public Task UnsubscribeLivePositionsAsync()
     {
-        return Groups.RemoveFromGroupAsync(Context.ConnectionId, LivePositionsGroup);
+        throw new NotImplementedException();
     }
+#pragma warning restore RH2003 // Skeleton: removed with the implementation
 
     #endregion // Methods
+
+    #region Hub
+
+#pragma warning disable RH2003 // Skeleton: removed with the implementation
+    /// <inheritdoc/>
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        throw new NotImplementedException();
+    }
+#pragma warning restore RH2003 // Skeleton: removed with the implementation
+
+    #endregion // Hub
 }

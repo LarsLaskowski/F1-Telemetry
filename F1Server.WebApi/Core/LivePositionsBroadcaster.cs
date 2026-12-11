@@ -6,9 +6,10 @@ using Microsoft.AspNetCore.SignalR;
 namespace F1Server.WebApi.Core;
 
 /// <summary>
-/// Sends the latest snapshot of the live positions every 100 milliseconds to the clients subscribed to
-/// <see cref="LiveSessionHub.LivePositionsGroup"/>. The packet processing only replaces the snapshot, so a slow client
-/// never delays the processing and a snapshot is sent at most once. A cleared snapshot is sent once as <see langword="null"/>
+/// Sends the latest snapshot of the live positions every 100 milliseconds to each subscribed connection separately, with
+/// at most one send pending per connection: a stalled connection skips snapshots and delays no other one. The packet
+/// processing only replaces the snapshot, so a slow client never delays the processing and a snapshot is sent at most
+/// once per connection. A cleared snapshot is sent once as <see langword="null"/>
 /// </summary>
 public sealed class LivePositionsBroadcaster : BackgroundService
 {
@@ -28,25 +29,33 @@ public sealed class LivePositionsBroadcaster : BackgroundService
 
     #region Fields
 
+#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Application data holding the latest snapshot
     /// </summary>
     private readonly F1ServerApplicationData _appData;
+#pragma warning restore S4487 // Skeleton: removed with the implementation
 
+#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Live session SignalR hub
     /// </summary>
     private readonly IHubContext<LiveSessionHub> _hub;
+#pragma warning restore S4487 // Skeleton: removed with the implementation
 
+#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// Logging interface
     /// </summary>
     private readonly ILogger<LivePositionsBroadcaster> _logger;
+#pragma warning restore S4487 // Skeleton: removed with the implementation
 
+#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
-    /// Last sent snapshot
+    /// Registry of the subscribed connections
     /// </summary>
-    private LivePositionsData? _lastSnapshot;
+    private readonly LivePositionsSubscribers _subscribers;
+#pragma warning restore S4487 // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -56,11 +65,13 @@ public sealed class LivePositionsBroadcaster : BackgroundService
     /// Constructor
     /// </summary>
     /// <param name="appData">Application data</param>
+    /// <param name="subscribers">Registry of the subscribed connections</param>
     /// <param name="hub">Live session SignalR hub</param>
     /// <param name="logger">Logging interface</param>
-    public LivePositionsBroadcaster(F1ServerApplicationData appData, IHubContext<LiveSessionHub> hub, ILogger<LivePositionsBroadcaster> logger)
+    public LivePositionsBroadcaster(F1ServerApplicationData appData, LivePositionsSubscribers subscribers, IHubContext<LiveSessionHub> hub, ILogger<LivePositionsBroadcaster> logger)
     {
         _appData = appData;
+        _subscribers = subscribers;
         _hub = hub;
         _logger = logger;
     }
@@ -69,29 +80,18 @@ public sealed class LivePositionsBroadcaster : BackgroundService
 
     #region Methods
 
+#pragma warning disable RH2003 // Skeleton: removed with the implementation
     /// <summary>
-    /// Sends the latest snapshot if it was not sent yet, a snapshot cleared since the last send is sent as
-    /// <see langword="null"/> once
+    /// Starts the send of the latest snapshot to every subscribed connection that has not received it and has no send
+    /// pending, without waiting for the sends; a snapshot cleared since the last send is sent as <see langword="null"/> once
     /// </summary>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns><see langword="true"/> if a snapshot or the clearing of it was sent</returns>
-    internal async Task<bool> BroadcastAsync(CancellationToken cancellationToken)
+    /// <returns><see langword="true"/> if at least one send was started</returns>
+    internal bool Broadcast(CancellationToken cancellationToken)
     {
-        var snapshot = _appData.LivePositions;
-
-        if (ReferenceEquals(snapshot, _lastSnapshot))
-        {
-            return false;
-        }
-
-        _lastSnapshot = snapshot;
-
-        await _hub.Clients.Group(LiveSessionHub.LivePositionsGroup)
-                          .SendAsync(LivePositionsMethod, snapshot, cancellationToken)
-                          .ConfigureAwait(false);
-
-        return true;
+        throw new NotImplementedException();
     }
+#pragma warning restore RH2003 // Skeleton: removed with the implementation
 
     #endregion // Methods
 
@@ -104,15 +104,7 @@ public sealed class LivePositionsBroadcaster : BackgroundService
         {
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
             {
-                try
-                {
-                    await BroadcastAsync(stoppingToken).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    // A failing broadcast must not end the loop, the next snapshot is sent with the next tick
-                    _logger.LivePositionsBroadcastFailed(ex);
-                }
+                Broadcast(stoppingToken);
             }
         }
     }
