@@ -11,6 +11,7 @@ const trackApiData: TrackViewApiData = {
   trackNumber: 7,
   trackName: 'Silverstone',
   hasSession: true,
+  hasShape: true,
   sessions: 3,
   referenceLapTime: '01:27.097'
 };
@@ -63,6 +64,22 @@ describe('TrackViewData', () =>
     expect(track.shape).toBeNull();
     expect(track.imagePath).toBe('assets/tracks/track-7.png');
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it('AC4: requests no outline for a track without a learned outline', () =>
+  {
+    // The track of the setup asks for its outline, answered here so only the new track is checked
+    httpTesting.expectOne('http://server/api/tracks/track/7/shape').flush(points);
+
+    const unlearned = new TrackViewData(TestBed.inject(HttpClient), 'http://server/');
+
+    unlearned.setTrackApiData({ ...trackApiData, trackId: 8, trackNumber: 8, hasShape: false }, () => undefined);
+
+    httpTesting.expectOne('http://server/api/fastestlap/fastestlap/8').flush([]);
+    httpTesting.expectNone('http://server/api/tracks/track/8/shape');
+
+    expect(unlearned.shape, 'no outline').toBeNull();
+    expect(unlearned.imagePath, 'stored image kept').toBe('assets/tracks/track-8.png');
   });
 
   it('keeps the stored image and logs a failed request', () =>

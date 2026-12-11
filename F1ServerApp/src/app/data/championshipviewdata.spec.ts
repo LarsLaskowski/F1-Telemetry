@@ -18,6 +18,7 @@ const trackApiData: TrackViewApiData = {
   trackNumber: 7,
   trackName: 'Silverstone',
   hasSession: true,
+  hasShape: false,
   sessions: 3,
   referenceLapTime: '01:27.097'
 };
