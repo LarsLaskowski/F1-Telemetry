@@ -6,3 +6,5 @@ are quoted in full.
 | Date | Step | Member | Result |
 | ---- | ---- | ------ | ------ |
 | 2026-12-11 22:17 | 1 Intake | Orchestrator | Bug issue #696 (open, labels robustness/.NET); branch claude/funny-gauss-rpqipg off main 69ca11c |
+| 2026-12-11 22:20 | 2 Plan | Lead | RESULT: ESCALATE — prescribed fix (skip while send pending) does not stop a stalled subscriber freezing all viewers; design choice needed (per-connection sends vs. issue design vs. fire-and-forget) (opus/medium · 81,701 tokens · 17 tool uses · 186 s · 30 in · 18,914 out · 826,272 cache read · 79,323 cache write · 470,135 weighted) |
+| 2026-12-11 22:21 | 2 Plan | Product Manager | Answer to ESCALATE: option 2, per-connection sends in scope (subscriber registry fed by LiveSessionHub, one pending send and last-sent snapshot per connection) |
