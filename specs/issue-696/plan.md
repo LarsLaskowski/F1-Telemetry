@@ -7,13 +7,9 @@ per-connection registry; an anonymous client must not be able to make the server
 
 ## Problem / root cause
 
-`F1Server.WebApi/Core/LivePositionsBroadcaster.cs:89-91` awaits `Clients.Group(LivePositionsGroup).SendAsync(...)`
-inside the timer loop (lines 108-116). SignalR's group send returns `Task.WhenAll` over the per-connection writes
-(fact 1), so one connection whose transport stopped draining keeps the task pending until SignalR aborts that
-connection. That takes at least the client timeout, and forever for a client that keeps pinging but never reads.
-Meanwhile no snapshot reaches any other subscriber. Skipping snapshots while the group send is pending (the issue's
-first design) would leave that symptom as it is. The Product Manager chose per-connection sends (log, escalation
-answer).
+`F1Server.WebApi/Core/LivePositionsBroadcaster.cs:89-91` awaits the group send inside the timer loop (lines 108-116).
+A group send stays pending while any one connection does not drain (fact 1), so no subscriber receives snapshots
+until SignalR aborts the stalled connection. The Product Manager chose per-connection sends (log, escalation answer).
 
 ## Verified facts
 
@@ -29,7 +25,7 @@ answer).
 | 8 | `RecordingHubContext.SendCoreAsync` always returns a completed task, and `Client(id)` records the recipient `unrecorded`, which no test asserts | `RecordingHubContext.cs`; grep for `unrecorded` in tests | confirmed |
 | 9 | Decisions 0005 and 0023 are unreleased | `git tag --contains` of their adding commits: empty (latest tag v1.19.1) | confirmed |
 | 10 | The issue's step 1 ("the broadcaster still attempts to send" a second snapshot while the first send is pending) contradicts its skip rule; per connection, a healthy subscriber gets the second snapshot and the stalled one skips it | issue body | confirmed |
-| 11 | `SubscribeLivePositions` can run after `OnDisconnectedAsync` removed the connection (SignalR does not wait for a running hub call); `HubConnectionContext.AbortConnection` cancels `ConnectionAborted` before the disconnect handler runs, so a subscribe checking `Context.ConnectionAborted` after registering and removing its entry then leaves no entry | aspnetcore `main` source read (Security plan review) | confirmed |
+| 11 | `OnDisconnectedAsync` can run while a `SubscribeLivePositions` call of the same connection is still running, because SignalR does not wait for running hub calls. `ConnectionAborted` is cancelled before the disconnect handler runs, so a subscribe that checks it after registering sees the abort whenever its `Subscribe` came after the `Remove` | aspnetcore `main`, read by Security: `HubConnectionHandler.cs` 444-453 (`await connection.AbortAsync()`, `_ = ActiveInvocationLimit.TryAcquire()`, then `OnDisconnectedAsync`); `ChannelBasedSemaphore.RunAsync` (`_ = RunTask(...)`); `HubConnectionContext.cs` 873-898 (token cancelled before `_abortCompletedTcs` is set) | confirmed |
 
 ## Acceptance criteria
 
@@ -45,7 +41,7 @@ answer).
 - AC4: The background loop keeps sending to healthy subscribers while one is stalled, and `StopAsync` ends it
   (`ExecuteTask` completed).
 - AC5: Subscriptions are per connection: `SubscribeLivePositions` registers the connection, `UnsubscribeLivePositions`
-  stops sends to it, and a disconnect forgets it. A connection keeps its pending send across unsubscribe and
+  stops sends to it, and a disconnect forgets it. A subscribe on a connection that is already aborted leaves no entry (fact 11). A connection keeps its pending send across unsubscribe and
   re-subscribe, so a stalled connection never has two sends pending. No SignalR group is used any more.
 - AC6: Unchanged behavior per subscriber: a new snapshot is sent once, nothing is sent without a snapshot or without
   subscribers, a cleared snapshot is sent once as `null`, and a subscribing client gets the current snapshot from the
@@ -67,8 +63,13 @@ answer).
 | AC7 | check: Reviewer reads the summaries and both documents against the code (step 8) | — |
 
 The tests call `Broadcast` directly, so they need no timer. AC4 is the only test that runs the real 100 ms timer, as
-the existing start test does. It waits for B's message with `WaitForMessage` and stops with a token that cancels
-after `BroadcastTimeout`. The stalled send is a `TaskCompletionSource` task that the test never completes (AC1, AC4)
+the existing start test does. It waits until a message addressed to `client:{B}` exists (a recipient-aware wait added to `RecordingHubContext`, or
+`GetRecipients` polled against a deadline), since `WaitForMessage` would return A's recorded attempt. After A's first
+send is pending, it publishes a second snapshot, asserts that B receives that same reference, and then stops with a
+token that cancels after `BroadcastTimeout` and asserts that `ExecuteTask` is completed. The adapted hub test
+`…RegistersSubscriberAsync` keeps its unsubscribe step. After `UnsubscribeLivePositionsAsync` it asserts that
+`GetSubscriptions()` no longer holds the connection and that `Count` still counts it. The aborted-connection test uses
+a `TestHubCallerContext` whose `ConnectionAborted` is already cancelled and asserts that `Count` is 0. The stalled send is a `TaskCompletionSource` task that the test never completes (AC1, AC4)
 or completes later (AC2). The adapted existing tests replace their old ids (`AC7` of #693, `AC1`/`AC2` of #695) with
 this plan's ids, because the ids belong to this plan from now on.
 
@@ -81,7 +82,7 @@ this plan's ids, because the ids belong to this plan from now on.
     subscribe/unsubscribe loops cannot start a second send to a stalled connection.
   - `Remove(id)` (on disconnect) drops the entry. Its abandoned pending task is completed by SignalR's abort.
   - `GetSubscriptions()` returns a copied list of the active entries.
-  - Entries are bounded by the open connections.
+  - Entries are bounded by the open connections: `Remove` on disconnect, plus the hub's aborted-connection guard.
 - **Subscription** `LivePositionsSubscription` holds `ConnectionId`, `IsSubscribed` (`volatile` backing field: the
   hub writes it, the loop reads it, and a stale read costs one tick), `LastSnapshot` and `PendingSend`
   (initially `Task.CompletedTask`). Only `Broadcast` writes `LastSnapshot` and `PendingSend`, and it runs one call
@@ -101,8 +102,10 @@ this plan's ids, because the ids belong to this plan from now on.
   `LivePositionsBroadcastFailed`. A synchronous throw from SignalR is therefore logged the same way, once.
   `ExecuteAsync` calls `Broadcast(stoppingToken)` each tick without try/catch (nothing in `Broadcast` throws any
   more) and does not await pending sends on stop.
-- **Hub** `LiveSessionHub` takes the registry. `SubscribeLivePositionsAsync` calls `Subscribe(Context.ConnectionId)`
-  and then sends the current snapshot to the caller as today. `UnsubscribeLivePositionsAsync` calls `Unsubscribe` and
+- **Hub** `LiveSessionHub` takes the registry. `SubscribeLivePositionsAsync` calls `Subscribe(Context.ConnectionId)`.
+  If `Context.ConnectionAborted.IsCancellationRequested` is true right after that, it calls `Remove` and returns
+  without sending, so a subscribe that races the disconnect leaves no entry (fact 11). The entry bound therefore holds
+  even if a hub filter or `[Authorize]` is added later. Otherwise it sends the current snapshot to the caller as today. `UnsubscribeLivePositionsAsync` calls `Unsubscribe` and
   returns `Task.CompletedTask`. The `OnDisconnectedAsync` override calls `Remove` and then the base method. The group
   `LivePositions` and its constant are removed.
 - **Resource bound** at most one pending broadcaster send per connection, entries bounded by connections. Its test
@@ -118,19 +121,15 @@ Early draft PR: no
 
 ## Options considered
 
-1. **Skip new snapshots while the group send is pending** (the issue's design): small, but every viewer still
-   freezes until SignalR drops the stalled connection (fact 1). Rejected by the Product Manager's answer.
-2. **Per-connection sends with one pending send per connection** — chosen: only the stalled connection misses
-   snapshots, and pending work is bounded. The cost is one serialization per subscriber and tick, which is small for
-   a self-hosted handful of viewers.
-3. **Send every snapshot to the group without waiting**: healthy viewers stay current, but writes to a stalled
-   connection queue up without bound (fact 3), and the anonymous hub makes that an abuse path.
-4. **Keep the SignalR group beside the registry**: two sources of membership that can disagree, and the group
-   would no longer be read.
-5. **Abort slow connections or time out the send**: the issue rules out dropping slow connections, and choosing a
-   timeout adds a value that has to be tuned.
-6. **Drop a connection's entry on unsubscribe**: simpler, but a subscribe/unsubscribe loop would start a new send
-   to a stalled connection every tick (fact 3).
+Reasons in decision 0024 (*Options considered*):
+
+1. Skip while the group send is pending (the issue's design): every viewer still freezes; rejected by the Product
+   Manager.
+2. Per-connection sends, one pending send per connection: chosen.
+3. Fire-and-forget group sends: unbounded queue on a stalled connection (fact 3).
+4. Group beside the registry: two membership sources.
+5. Abort slow connections or time out sends: out of scope per the issue.
+6. Forget the entry on unsubscribe: re-subscribe loops would start extra sends.
 
 ## Affected projects and types
 
@@ -166,7 +165,10 @@ Early draft PR: no
 - `public LiveSessionHub(F1ServerApplicationData appData, LivePositionsSubscribers subscribers)`
 - `public override Task OnDisconnectedAsync(Exception? exception)` in `LiveSessionHub`
 - Deleted: `LiveSessionHub.LivePositionsGroup`.
-- Test double (Tester, step 5): `public void SetSendResult(string connectionId, Task result)` in `RecordingHubContext`.
+- Test doubles (Tester, step 5): `public void SetSendResult(string connectionId, Task result)` in `RecordingHubContext`;
+  `public TestHubCallerContext(string connectionId, CancellationToken connectionAborted)` in `TestHubCallerContext`
+  (its `ConnectionAborted` returns that token; the one-argument constructor keeps `CancellationToken.None`).
+- The aborted-connection guard is a statement inside `SubscribeLivePositionsAsync`; its signature is unchanged.
 
 No nested types, at most four parameters, and no names that are keywords of another .NET language. The skeleton
 already holds the real `WebHosting` registration.
@@ -185,6 +187,9 @@ Existing call sites the Tester adapts in step 5:
   registry instead of `GroupChanges` (`LiveSessionHubSubscribeLivePositionsAddsClientToGroupAsync` becomes
   `…RegistersSubscriberAsync`).
 
+Test doubles the Tester extends: `RecordingHubContext` (`client:{id}`, `SetSendResult`, optionally a recipient-aware
+wait for AC4) and `F1Server.Tests/WebApi/TestHubCallerContext.cs` (aborted-token constructor).
+
 `RecordingHubContext.LastGroupName` and `GroupChanges` stay, because `IGroupManager` is still implemented. Files no
 unit test can cover: none.
 
@@ -193,43 +198,44 @@ unit test can cover: none.
 - `docs/areas/live-session.md` (1810 words, about +60): *The `/live` hub* (the methods register and unregister the
   connection, the recipients column names "the subscribed connections", "A subscription belongs to a connection"),
   the *Live positions* bullet on sending (per connection, at most one pending send, a stalled connection skips
-  snapshots and then gets the latest), and the client bullet "joins the group" changed to "subscribes"; link 0024.
+  snapshots and then gets the latest), the client bullet "joins the group" changed to "subscribes", and the limitation at line 131 "after it joined the
+  group" changed to "after it subscribed"; link 0024.
 
 ## Documentation updates
-
-- Security note (fact 11): `SubscribeLivePositionsAsync` removes the entry again and returns when `Context.ConnectionAborted.IsCancellationRequested` right after `_subscribers.Subscribe(...)`.
-- Challenge note 3: the Dev also edits decision 0005's *Decision* ("to every subscribed connection"), the ARCHITECTURE bullet "Why a subscription" and line 146, and `docs/areas/live-session.md:131`.
 
 - Dev: the class summaries of `LivePositionsBroadcaster` (per connection, at most one pending send per subscriber,
   skip) and `LiveSessionHub`.
 - Dev: `docs/ARCHITECTURE.md`. In *Live positions*, "sends it to the subscribed clients" becomes per connection, and
   a new bullet "Why per connection" links decision 0024. The `LiveSessionHub` bullet (about line 250) reads
-  "register and unregister the connection for the live positions" instead of joining the group.
+  "register and unregister the connection for the live positions" instead of joining the group. Line 146: "the hub
+  group" becomes "the subscriptions". Lines 164-165: the bullet "**Why a subscription group:**" becomes
+  "**Why a subscription:**" and keeps its reason.
 - Dev: `docs/areas/live-session.md` as in *Areas*.
 - Tester: `docs/UNIT_TESTS.md (Test doubles +25 words)`. The `RecordingHubContext` line gets `client:{id}` and
   `SetSendResult`.
 - Lead (done with this plan): decision 0024 and its index row; in 0023 (unreleased), "adds the connection to the
-  group" is now "registers the connection as a subscriber".
+  group" is now "registers the connection as a subscriber"; in 0005 (unreleased), *Decision* says "to every
+  subscribed connection" instead of "to the group `LivePositions`".
 - No README or configuration change. PR: release-notes label (fix).
 
 ## Architecture check
 
-The guarantee "Live updates are broadcast over the `/live` SignalR hub to every client; the hub is no RPC endpoint"
-holds. The hub's methods still return nothing, and every subscribed connection still receives every snapshot it is
-able to take. Packet processing still only replaces the snapshot reference. No multi-database, version or parser
-guarantee is touched.
+"Live updates are broadcast over the `/live` hub to every client; the hub is no RPC endpoint" holds: the hub methods
+return nothing, and every subscribed connection receives every snapshot it can take. Packet processing still only
+replaces the snapshot reference.
 
 ## Security considerations
 
 - [x] No limits on parsed input. The bound is on the server's pending work: one entry per open connection and at
-  most one broadcaster send pending per connection, which subscribe/unsubscribe loops cannot raise (AC5).
+  most one broadcaster send pending per connection, which subscribe/unsubscribe loops cannot raise (AC5). A subscribe that races the disconnect is removed again by
+  the `ConnectionAborted` check (fact 11).
 - [x] No exception reaches a user: send failures go only to the server log.
 
 ## Decision records
 
 - `docs/decisions/0024-live-positions-are-sent-per-connection.md` (Proposed)
-- `docs/decisions/0023-a-subscribing-client-receives-the-current-snapshot.md`: wording of *Decision* edited in place
-  (unreleased).
+- `docs/decisions/0023-a-subscribing-client-receives-the-current-snapshot.md` and
+  `docs/decisions/0005-cleared-live-positions-are-sent-as-null.md`: wording of *Decision* edited in place (unreleased).
 
 ## Out of scope / follow-ups
 
@@ -242,81 +248,26 @@ guarantee is touched.
   pending-send rule of decision 0024 (or skip a tick while the previous send is pending), with a test that stalls one
   connection.
 
-## Challenge notes
+## Challenge
 
-Devil's Advocate, mode plan, issue #696 (`/home/user/F1-Telemetry/specs/issue-696/plan.md`)
+Devil's Advocate (mode plan); minor objections only.
 
-The plan holds up on its main points. I checked these claims against the code:
-- **Root cause is real.** `F1Server.WebApi/Core/LivePositionsBroadcaster.cs:89-91` awaits the group send inside the loop at lines 105-115.
-- **The sibling path is handled.** `F1Server.WebApi/Controllers/LiveSessionController.cs:64,71` sends to `Clients.All` fire-and-forget, the same unbounded-queue defect. The plan correctly proposes it as a follow-up issue.
-- **No group users are missed.** `LivePositionsGroup` is used only in the hub, the broadcaster and the tests. There is one registration at `WebHosting.cs:304`.
-- **Decisions 0005 and 0023 are unreleased.** No tag contains 495e2b5 or 69ca11c, so editing them in place is allowed.
-- **Choosing per connection is right.** Option 1 would leave every viewer frozen. Keeping the entry on unsubscribe correctly closes the subscribe/unsubscribe loop.
-- **Ordering and cleanup are sound.** Registering synchronously before the hub's first await, plus `Remove` on disconnect, keeps entries bounded by the open connections.
+1. **AC4 would pass on a wrong build** (`WaitForMessage` returns A's recorded attempt). Accepted: *Tests per
+   criterion* now has the test wait for a message addressed to `client:{B}`, publish a second snapshot while A is
+   pending, assert that B receives that reference, and assert `ExecuteTask` completed after `StopAsync`.
+2. **No hub test for unsubscribe.** Accepted: the adapted `…RegistersSubscriberAsync` keeps the unsubscribe step and
+   asserts that `GetSubscriptions()` excludes the connection while `Count` still counts it.
+3. **Documents still naming the group.** Accepted. Decision 0005's *Decision* is edited by the Lead (done). The Dev
+   edits `docs/ARCHITECTURE.md:146` and the bullet at 164-165 and `docs/areas/live-session.md:131` (*Documentation
+   updates*, *Areas*).
 
-Objections:
+## Security review
 
-1. **minor — the AC4 test as described would pass on a wrong build.** `RecordingHubContext.WaitForMessage` (`F1Server.Tests/WebApi/Controllers/RecordingHubContext.cs:66-83`) returns the first message of the method whoever it was sent to. `SendCoreAsync` (lines 272-279) records the stalled subscriber A's attempt before it returns A's never-completing task, so "waits for B's message with WaitForMessage" returns on A's attempt. It would also pass on a loop that hangs on A.
-   - Instruction for the Tester: in AC4, wait until a message addressed to `client:{B}` exists. Do that by adding a recipient-aware wait to `RecordingHubContext`, or by polling `GetRecipients` against a deadline.
-   - Publish a second snapshot after A's first send is pending, and assert B receives that second snapshot (the same reference) before stopping. Then assert `ExecuteTask` is completed after `StopAsync`.
+Security plan review (mode `plan`): no `CHANGES_REQUIRED`; one non-blocking finding with the recommendation "fix now".
 
-2. **minor — the hub's unsubscribe wiring has no test under AC5.** The existing `LiveSessionHubSubscribeLivePositionsAddsClientToGroupAsync` (`F1Server.Tests/WebApi/LiveSessionHubTests.cs:31-50`) covers both subscribe and unsubscribe. The plan renames it only to `…RegistersSubscriberAsync`. `LivePositionsSubscribersUnsubscribeExcludesSubscription` tests the registry alone, so a hub whose `UnsubscribeLivePositionsAsync` does nothing would pass.
-   - Instruction for the Tester: keep the unsubscribe step in the adapted hub test. After `UnsubscribeLivePositionsAsync`, assert that `GetSubscriptions()` no longer holds the connection and that `Count` still counts it (the entry is kept).
-
-3. **minor — the plan misses three places in the documentation that still name the group.**
-   - `docs/decisions/0005-cleared-live-positions-are-sent-as-null.md:26` says the `null` is sent "to the group `LivePositions`". The plan edits only 0023, so 0005 would contradict the code.
-   - `docs/ARCHITECTURE.md:146` says "the hub group".
-   - `docs/ARCHITECTURE.md:164-165` has the bullet "**Why a subscription group:**".
-   - `docs/areas/live-session.md:131` says "then the ones sent after it joined the group". The plan's *Areas* list does not name this line.
-
-   Instructions:
-   - Lead: edit 0005's *Decision* in place (unreleased) to say "to every subscribed connection".
-   - Dev: rename the ARCHITECTURE bullet to "Why a subscription", keep its reason, and replace "the hub group" with "the subscriptions".
-   - Dev: reword live-session.md:131 to "after it subscribed".
-
-## Security notes
-
-### Security plan review: specs/issue-696/plan.md (mode `plan`)
-
-Scope: the plan and `docs/decisions/0024-live-positions-are-sent-per-connection.md`, checked against the anonymous Web API and `/live` hub security area in `.squad/project.md`. I also read the current `F1Server.WebApi/Core/LivePositionsBroadcaster.cs`, `F1Server.WebApi/Hubs/LiveSessionHub.cs`, `F1Server.WebApi/WebHosting.cs` (a plain `AddSignalR()` at line 311, with no hub filters and no authorization) and the SignalR server source (see the evidence under the finding).
-
-**Tier.** `standard` is right. The bound of one pending send per connection keeps an anonymous client from making the server hold more and more pending work. That is a resource bound, the same kind as a size bound, not a guard that decides what an attacker may reach. No authentication, CORS, route or exposure changes. The security area is listed under *Security areas touched*, and the plan touches no other area: no logging of external data, since the skip log carries only a count and connection ids are not logged.
-
-**What I checked and found sound:**
-- **One pending send per connection.** `Unsubscribe` keeps the entry, so a client cannot start a second send to a stalled connection by unsubscribing and subscribing again (AC5, option 6). The hub's own send on subscribe is limited by `MaximumParallelInvocationsPerClient` = 1 (fact 5). So a stalled connection has at most two writes waiting, and that number does not grow over time.
-- **What the server keeps in memory.** Each entry holds `LastSnapshot` and the `PendingSend` task, which also holds the snapshot. Both go away when the entry is removed. After `Remove`, the task still waiting on SignalR is completed by the abort: `AbortAllowReconnect` calls `Transport.Output.CancelPendingFlush()`. Connections that never subscribe get no entry.
-- **Tests that pin the bound.** AC2 and AC5 (`…ResubscribedWithPendingSendStartsNoSecondSend`) each check one attempt per stalled connection through `RecordingHubContext.SetSendResult` / `CountMessages`.
-- **Faults.** Send faults go only to the server log (AC3), and `Broadcast` no longer throws.
-- **Out of scope.** The unbounded fire-and-forget sends of `LiveSessionController` to every client were already there before this change. The plan correctly proposes them as a linked follow-up issue.
-
-#### Findings
-
-[NON-BLOCKING] Plan, *Approach*, "Entries are bounded by the open connections" (also *Resource bound* and *Security considerations*). This bound only holds if no `SubscribeLivePositions` call can register a connection after `OnDisconnectedAsync` has removed it. Otherwise each such connection leaves an entry that is never removed, and an anonymous client could repeat "subscribe, then close" to grow the registry. The plan neither states nor verifies this assumption, and the *Verified facts* table does not mention it.
-- **What the source shows.** The bound holds today, but only by accident:
-  - `HubOnDisconnectedAsync` does not wait for a hub call that is still running. It calls `_ = connection.ActiveInvocationLimit.TryAcquire();` and goes on to `_dispatcher.OnDisconnectedAsync` (HubConnectionHandler.cs lines 446–453).
-  - A hub call is started without being awaited: `ChannelBasedSemaphore.RunAsync` → `_ = RunTask(callback, state)`.
-  - So the order is only safe because everything from that start up to the hub method's first statement runs without pausing. That is true only while there is no authorization metadata (`IsHubMethodAuthorized` returns `TaskCache.True`), no hub filter (`_invokeMiddleware`) and no streaming method.
-  - Adding an `[Authorize]` or a hub filter later would break the bound without anyone noticing.
-- **Smallest fix.** Make the bound independent of that order:
-  - In `SubscribeLivePositionsAsync`, right after `_subscribers.Subscribe(Context.ConnectionId)`, add `if (Context.ConnectionAborted.IsCancellationRequested) { _subscribers.Remove(Context.ConnectionId); return; }`.
-  - This works because `HubConnectionContext.AbortConnection` cancels `_connectionAbortedTokenSource` before it sets `_abortCompletedTcs`, and `HubOnDisconnectedAsync` awaits `connection.AbortAsync()` (which waits for `_abortCompletedTcs`) before `OnDisconnectedAsync`. Any `Subscribe` that runs after `Remove` therefore sees the token already cancelled.
-  - Add the test `LiveSessionHubSubscribeLivePositionsOnAbortedConnectionRegistersNothingAsync` under AC5 (a hub caller context whose `ConnectionAborted` is already cancelled; then `Count` is 0).
-  - Add fact 11 recording the read below.
-
-  Recommendation: fix now
-
-**Evidence** (source read, not a runtime measurement; aspnetcore `main`, as the plan's facts 1–4 use):
-```
-B=https://raw.githubusercontent.com/dotnet/aspnetcore/main/src/SignalR/server/Core/src
-curl -sS -o HubConnectionHandler.cs $B/HubConnectionHandler.cs        # 587 lines
-curl -sS -o DefaultHubDispatcher.cs $B/Internal/DefaultHubDispatcher.cs # 1055 lines
-curl -sS -o ChannelBasedSemaphore.cs $B/Internal/ChannelBasedSemaphore.cs
-curl -sS -o HubConnectionContext.cs $B/HubConnectionContext.cs
-```
-Relevant lines:
-- HubConnectionHandler.cs 444–453: `await connection.AbortAsync();` … `_ = connection.ActiveInvocationLimit.TryAcquire();` … `await _dispatcher.OnDisconnectedAsync(connection, disconnectException);`
-- ChannelBasedSemaphore.cs: `if (TryAcquire()) { _ = RunTask(callback, state); return ValueTask.CompletedTask; }`
-- DefaultHubDispatcher.cs 774–776: `if (descriptor.AuthorizationMetadata.Count == 0) { return TaskCache.True; }`
-- HubConnectionContext.cs 873–898: `_connectionAbortedTokenSource.Cancel();` then `InnerAbortConnection` → `_abortCompletedTcs.TrySetResult();`
-
-The files are in /tmp/claude-0/s/667850699282/scratchpad/aspnet/. No other findings. Decision 0024 is consistent with the plan on the security points.
+- **The entry bound relies on hub calls never pausing before `Subscribe`** (fact 11): option taken is to fix now.
+  `SubscribeLivePositionsAsync` checks `Context.ConnectionAborted` right after `Subscribe`, then removes the entry and
+  returns (*Approach*). The test `LiveSessionHubSubscribeLivePositionsOnAbortedConnectionRegistersNothingAsync` is
+  under AC5, and `TestHubCallerContext` gets an aborted-token constructor (*Signatures*). Reason: the check costs
+  one condition, and it keeps the bound from depending on SignalR's dispatch order. That order would change silently
+  with a hub filter or `[Authorize]`.

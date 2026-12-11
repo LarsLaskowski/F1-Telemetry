@@ -22,8 +22,8 @@ app already models "no positions" as `null` in its live positions stream.
 
 ## Decision
 
-When the snapshot that was last sent is cleared, the broadcaster sends `LivePositionsUpdated` with `null` once to the
-group `LivePositions` (option 1). The message contract is in [Live session](../areas/live-session.md).
+When the snapshot that was last sent is cleared, the broadcaster sends `LivePositionsUpdated` with `null` once to
+every subscribed connection (option 1). The message contract is in [Live session](../areas/live-session.md).
 
 ## Consequences
 
