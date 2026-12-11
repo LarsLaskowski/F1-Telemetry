@@ -286,7 +286,7 @@ public class PacketEvent2026Tests
     }
 
     /// <summary>
-    /// Check the speed trap event, both fastest flags are zero between non zero neighbors
+    /// Check the speed trap event, the overall fastest flag is zero between non zero neighbors and the driver fastest flag is one
     /// </summary>
     [TestMethod]
     [TestCategory("AC6")]
@@ -298,7 +298,7 @@ public class PacketEvent2026Tests
                                                             writer.WriteByte(11);
                                                             writer.WriteFloat(325.5f);
                                                             writer.WriteByte(0);
-                                                            writer.WriteByte(0);
+                                                            writer.WriteByte(1);
                                                             writer.WriteByte(3);
                                                             writer.WriteFloat(330.25f);
                                                         });
@@ -308,7 +308,7 @@ public class PacketEvent2026Tests
         Assert.AreEqual((ushort)11, details.VehicleIndex, "Incorrect vehicle index!");
         Assert.AreEqual(325.5f, details.TopSpeed, "Incorrect top speed!");
         Assert.IsFalse(details.IsOverallFastestInSession, "Speed trap must not be the overall fastest of the session!");
-        Assert.IsFalse(details.IsDriverFastestInSession, "Speed trap must not be the fastest of the driver in the session!");
+        Assert.IsTrue(details.IsDriverFastestInSession, "Speed trap must be the fastest of the driver in the session!");
         Assert.AreEqual((ushort)3, details.FastestVehicleIndexInSession, "Incorrect fastest vehicle index of the session!");
         Assert.AreEqual(330.25f, details.FastestSpeedInSession, "Incorrect fastest speed of the session!");
     }
@@ -436,7 +436,7 @@ public class PacketEvent2026Tests
     }
 
     /// <summary>
-    /// Check the safety car event, the event type 2 of the game is returned
+    /// Check the safety car event, the safety car type 1 of the game is the full safety car and the event type 2 returned
     /// </summary>
     [TestMethod]
     [TestCategory("AC6")]
@@ -445,13 +445,13 @@ public class PacketEvent2026Tests
         var (eventCode, details) = DecodeSyntheticEvent("SCAR",
                                                         writer =>
                                                         {
-                                                            writer.WriteByte(2);
+                                                            writer.WriteByte(1);
                                                             writer.WriteByte(2);
                                                         });
 
         Assert.AreEqual("SCAR", eventCode, "Incorrect event code!");
         Assert.AreEqual(EventType.SafetyCar, details.EventType, "Incorrect event type!");
-        Assert.AreEqual(SafetyCarStatus.VirtualSafetyCar, details.SafetyCarType, "Incorrect safety car type!");
+        Assert.AreEqual(SafetyCarStatus.SafetyCar, details.SafetyCarType, "Incorrect safety car type!");
         Assert.AreEqual(SafetyCarEventType.Returned, details.SafetyCarEvent, "Incorrect safety car event!");
     }
 
