@@ -90,7 +90,17 @@ export class TrackMapComponent implements OnInit, OnDestroy
   {
     this.livePositions.set(livePositions);
 
-    if (livePositions === null || livePositions.trackDbId <= 0)
+    if (livePositions === null)
+    {
+      this.shapeSubscription?.unsubscribe();
+      this.geometry.set(null);
+      this.shapeKey = '';
+      this.state.set('waiting');
+
+      return;
+    }
+
+    if (livePositions.trackDbId <= 0)
     {
       return;
     }

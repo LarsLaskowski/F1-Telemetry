@@ -151,8 +151,13 @@ the rates, the hub group and the client behavior are described in
   deterministic for replays and tests, stops updates while the game is paused,
   and publishes immediately after a flashback, when the session time jumps back.
 - **Why the processing thread never waits:** it only replaces the snapshot
-  reference in `F1ServerApplicationData.LivePositions`; sending is the
-  broadcaster's job, so a slow client never delays packet processing.
+  reference in `F1ServerApplicationData.LivePositions`; sending is done by the
+  broadcaster and, on subscribe, by the hub for the calling client, so a slow client
+  never delays packet processing.
+- **Why the snapshot is sent on subscribe:** the broadcaster sends a snapshot only
+  once, and none is created while the session time stands still, so a client joining
+  during a pause would draw nothing
+  ([decision 0023](decisions/0023-a-subscribing-client-receives-the-current-snapshot.md)).
 - **Why a clear is sent as `null`:** a client keeps the last snapshot otherwise, so
   the cleared snapshot is sent once as `null`
   ([decision 0005](decisions/0005-cleared-live-positions-are-sent-as-null.md)).
@@ -242,7 +247,8 @@ the rates, the hub group and the client behavior are described in
 - **Controllers stay thin** by design: business logic lives in services/processors,
   controllers only translate HTTP requests into service calls.
 - **`LiveSessionHub`** (`/live`) is a broadcast channel, not an RPC endpoint: its
-  only methods join and leave the live positions group, and all other messages are
+  only methods join and leave the live positions group (joining also sends the
+  current snapshot to the caller; the methods return nothing), and all other messages are
   sent by `LiveSessionController` through its `TimerManager` polling. Methods,
   messages and their timing are described in [Live session](areas/live-session.md).
 - **No authentication or authorization is implemented.** Every controller action

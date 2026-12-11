@@ -13,7 +13,8 @@ described here as well.
 
 - The SignalR hub is reachable at the path `/live` and uses JSON messages with camel-case field names.
 - A client can invoke two hub methods, both without arguments:
-  - `SubscribeLivePositions` adds the connection to the group `LivePositions`, which receives the live positions.
+  - `SubscribeLivePositions` adds the connection to the group `LivePositions`, which receives the live positions,
+    and then sends the current snapshot to the calling connection only, when there is one.
   - `UnsubscribeLivePositions` removes the connection from that group.
 - The server sends three messages to clients:
 
@@ -21,7 +22,7 @@ described here as well.
   | ------- | ---------- | --------- |
   | `IsLiveSession` | every connected client | `isLiveSession` (boolean), `liveSessionId` (number) |
   | `LiveSessionDataUpdated` | every connected client | the live session data (see below) |
-  | `LivePositionsUpdated` | the group `LivePositions` only | one live positions snapshot, or `null` once after it was cleared (see below) |
+  | `LivePositionsUpdated` | the group `LivePositions`, and the subscribing client once | one live positions snapshot, or `null` once after it was cleared (see below) |
 
 - Group membership belongs to a connection. A client that reconnects gets a new connection and has to call
   `SubscribeLivePositions` again.
@@ -69,6 +70,10 @@ described here as well.
   the latest one is sent. A failure to send is logged; the next snapshot is sent as usual.
 - When the snapshot is cleared (a session ended or started, or an invalid session was removed), the server sends
   `LivePositionsUpdated` once with `null` instead of a snapshot; it sends nothing while it never had a snapshot.
+- When a client subscribes, the server sends it the current snapshot at once, so a client joining while the session time
+  stands still, for example during a pause, draws the cars without waiting. Nothing is sent when there is no snapshot.
+  The client may receive the same snapshot twice, once on subscribe and once from the broadcast; the order of the two
+  is not guaranteed ([decision 0023](../decisions/0023-a-subscribing-client-receives-the-current-snapshot.md)).
 - A snapshot has `sessionDbId`, `trackDbId` (the database id of the track, `0` when the track is unknown),
   `gameVersionDbId` (the database id of the game version), `sessionTime` (seconds), `frameIdentifier` and `cars`.
   `trackDbId` and `gameVersionDbId` are the ids to request the learned outline with (see
@@ -105,7 +110,9 @@ described here as well.
   that the outline is learned during the first laps of the session. Any other error shows that the map could not be
   loaded. In both cases the outline is requested again with the first snapshot that arrives at least **30 seconds**
   after the previous request; there is no timer, so while no snapshot arrives the outline is not requested again.
-- A `null` message removes all cars from the map; the outline stays.
+- A `null` message removes all cars, the legend and the outline from the map and shows the waiting text; an outline
+  request still pending is dropped, so its late answer changes nothing. The next snapshot requests the outline again,
+  also for the same track and game version.
 - The map draws the outline closed, with a start/finish line at its first point, using the world X and Z coordinates
   unchanged (Z is not inverted, which would mirror the track). Every car is a dot in its team color, labelled with
   its car number when it is known; a dot moves to its new position within 100 ms. The player's car is drawn above
@@ -121,7 +128,7 @@ described here as well.
 - `GET api/LiveSessionData` answers `200 OK` with default values (`dbId` `0`, empty `drivers` and `timeTable`) while
   no live session data exists.
 - No live positions are produced for games before F1 2021, for sessions the server does not record and after a
-  session is finished. A client cannot request a snapshot; it only receives the ones sent after it joined the group.
+  session is finished. A client receives the current snapshot once when it subscribes and then the ones sent after it joined the group.
 - Failures to send hub messages are logged on the server; neither the polling nor the position broadcasts stop
   because of them.
 - If the web app cannot load the live session data or the session details, it shows an error notification.
@@ -129,6 +136,7 @@ described here as well.
 ## Related decisions
 
 - [0005: A cleared live positions snapshot is sent as null](../decisions/0005-cleared-live-positions-are-sent-as-null.md)
+- [0023: A subscribing client receives the current snapshot](../decisions/0023-a-subscribing-client-receives-the-current-snapshot.md)
 
 ## Not here
 
