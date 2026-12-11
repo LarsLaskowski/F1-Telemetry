@@ -25,6 +25,7 @@ assertion, so a shifted read goes unnoticed. The tests add value assertions to t
 | 9 | 2026 spec adds `severity` to the Collision event; the converter does not decode it and the model has no property | `docs/F1 2026 Telemetry.md:439`; `PacketToEventData.cs:511-520`; no `Severity` in `F1Server.Core`; related gap, follow-up below | confirmed |
 | 10 | Layout sizes: LapData 2019 41×20, 2020 53×22, 2022 43×22+2; CarStatus 2019 56×20; FinalClassification 2020/2021 1+37×22 | `ConstData.cs`, spec structs counted | confirmed |
 | 11 | `ReadUnaligned<bool>` keeps the raw byte; a shifted read onto any non-zero neighbor still reads `true` | `PacketToLapData.cs:508` and similar | confirmed |
+| 12 | FinalClassification 2020 maps `m_resultStatus` with the 2021 table: raw 4 (disqualified) → `DidNotFinish`, 5 (not classified) → `Disqualified`, 6 (retired) → `NotClassified`; raw 0-3 decode alike in both tables. Present before #666 (`aed297e^`: `MapResultStatus2021` for 2020); LapData 2020 uses `MapResultStatus2020` correctly | `PacketToFinalClassification.cs` `MapResultStatus` (`2020 or 2021 =>`); `ResultStatusMapper.cs`; `docs/F1 2020 Telemetry.md` `FinalClassificationData`; Tester's failing last-car test in step 6 | confirmed |
 
 ## Acceptance criteria
 
@@ -33,7 +34,7 @@ the last car (index 0 and 19 or 21).
 
 - AC1: LapData 2019 — every field of `LapData2019`.
 - AC2: LapData 2020 — every field of `LapData2020`, best-lap and best-overall sector fields included.
-- AC3: FinalClassification 2020 — `NumberOfCars` and every car field, `BestLapTimeInMs` from the float branch, all 8 entries of `TyreStintsActual` and `TyreStintsVisual`.
+- AC3: FinalClassification 2020 — `NumberOfCars` and every car field, `BestLapTimeInMs` from the float branch, all 8 entries of `TyreStintsActual` and `TyreStintsVisual`; `ResultStatus` with raw values 0-3 only (fact 12: raw 4-6 are the follow-up issue's).
 - AC4: FinalClassification 2021 — from `F1-2021-FinalClassification.packet`: `NumberOfCars` and every field of the first and last classified car.
 - AC5: EventData 2020 penalty — `EventType` and all seven penalty fields.
 - AC6: EventData 2026 — one test per detailed event code (FTLP, RTMT, DRSD, TMPT, RCWN, PENA, SPTP, STLG, DTSV, SGSV, FLBK, BUTN, RDFL, OVTK, SCAR, COLL), asserting `EventType` and every property that code fills.
@@ -138,3 +139,11 @@ No guarantee of `docs/ARCHITECTURE.md` or `.squad/project.md` touched; productio
   1 medium, 2 high) after `vehicle2Idx`. `PacketToEventData.ExtractEventDataSince2024` reads only the two vehicle
   indexes and `EventDataDetails2026` has no property for it. Add the property, decode it for 2026 and assert it.
   Found while planning #694."
+- Follow-up issue (fact 12) for the orchestrator to create before the Tester's fix round, its number passed to the
+  Tester — title and body in the Lead's `decide` result of step 6.
+
+## Amendments
+
+| Criterion | Change | Reason | Step | Decided by |
+| --------- | ------ | ------ | ---- | ---------- |
+| AC3 | `ResultStatus` asserted with raw values 0-3 only; the last car's raw 6 → `Retired` moves to the follow-up issue | fact 12 is a production bug; issue #694 forbids production changes, asks for a separate issue and a green suite | 6 | Lead |
