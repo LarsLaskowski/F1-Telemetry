@@ -136,6 +136,8 @@ The skeleton holds the route and verb for real; the private recorder members are
 
 The files of *Tests per criterion*, plus the test double `F1Server.Tests/WebApi/Controllers/FailingTrackService.cs` (Tester).
 
+Deviations accepted in step 9: the Code Officer's CA1848 fix moved the 18 `LogError` calls of `RepositoryBase{TQueryable,TEntity}` into source-generated messages (`RepositoryBaseLog.cs`, same texts and level), so the Tester covered the failure paths in `F1Server.Tests/Repositories/RepositoryBaseFailureTests.cs`; `GlobalSuppressions.cs` gains member-scoped CA1822/S2325 suppressions for the four `TrackService` read methods (the `FastestLapService` precedent), and its S5122 suppression follows the policy into `WebHosting.AddCorsPolicy`.
+
 Existing tests a new criterion handles differently, adapted by the Tester:
 - `PacketProcessorReplayRecordedSessionLearnsTrackShapeAndPublishesLivePositionsAsync` (AC8);
 - `MotionProcessorProcessDrivenLapStoresTrackShapeAsync` with its helper `DriveLap`, which gains a lap count (AC8);
@@ -143,7 +145,7 @@ Existing tests a new criterion handles differently, adapted by the Tester:
 
 `TrackShapeRecorderIsOnRaceTrackReturnsExpectedResult` stays unchanged: `InLap` remains on the race track (m3). The builder-only setups in `TracksControllerTests` and `TrackShapeRepositoryTests` add samples directly to the builder and are unaffected.
 
-Files no unit test can cover: none. Lines no unit test can cover (decided in step 6, Coverage gate passes without them): in `RepositoryBase{TQueryable,TEntity}`, the relational `ExecuteDeleteAsync` branch of `RemoveWhereAsync` (the suite runs on the in-memory provider only, as for the sync `RemoveWhere`) and the null side of `Logger?.LogError` (the logger comes from the once-per-process `RepositoryFactory.ServiceProvider`); in `TrackService.DeleteTrackShapeAsync`, the `shapeRepository is null` branch, kept because `GetRepository` is declared nullable and the null check matches `ChampionshipService`.
+Files no unit test can cover: none. Lines no unit test can cover (decided in step 6, Coverage gate passes without them): in `RepositoryBase{TQueryable,TEntity}`, the relational `ExecuteDeleteAsync` branch of `RemoveWhereAsync` (the suite runs on the in-memory provider only, as for the sync `RemoveWhere`) and the null side of each `Logger?.<message>(...)` call (`RepositoryBaseLog`; the logger comes from the once-per-process `RepositoryFactory.ServiceProvider`); in `TrackService.DeleteTrackShapeAsync`, the `shapeRepository is null` branch, kept because `GetRepository` is declared nullable and the null check matches `ChampionshipService`.
 
 ## Areas
 
@@ -195,8 +197,8 @@ Minor objections of the Devil's Advocate (*Challenge notes*), all accepted and f
 
 ## Decision records
 
-- `docs/decisions/0021-track-shapes-are-stored-on-two-completed-laps.md` (Proposed)
-- `docs/decisions/0022-a-learned-track-shape-can-be-deleted.md` (Proposed)
+- `docs/decisions/0021-track-shapes-are-stored-on-two-completed-laps.md` (Accepted)
+- `docs/decisions/0022-a-learned-track-shape-can-be-deleted.md` (Accepted)
 
 ## Out of scope / follow-ups
 

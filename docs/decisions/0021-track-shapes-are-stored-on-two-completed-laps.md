@@ -1,6 +1,6 @@
 # 0021: A track shape is stored only after 90 % coverage and two completed laps
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 - **Area:** Track shapes
 - **Source:** Issue #693

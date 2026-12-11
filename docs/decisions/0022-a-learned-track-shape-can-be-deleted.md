@@ -1,6 +1,6 @@
 # 0022: A learned track shape can be deleted through the API
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 - **Area:** Track shapes
 - **Source:** Issue #693
