@@ -19,8 +19,13 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     private readonly ConcurrentQueue<(string Method, object?[] Arguments)> _messages = new();
 
     /// <summary>
-    /// Recipients of the sent messages, parallel to the messages: <c>caller</c>, <c>group:{name}</c>, <c>others</c>, <c>others-in-group:{name}</c>, <c>all</c> or
-    /// <c>unrecorded</c>
+    /// Sent messages with their recipient, for the lookups by recipient
+    /// </summary>
+    private readonly ConcurrentQueue<(string Method, string Recipient, object?[] Arguments)> _addressedMessages = new();
+
+    /// <summary>
+    /// Recipients of the sent messages, parallel to the messages: <c>caller</c>, <c>client:{id}</c>, <c>group:{name}</c>, <c>others</c>,
+    /// <c>others-in-group:{name}</c>, <c>all</c> or <c>unrecorded</c>
     /// </summary>
     private readonly ConcurrentQueue<(string Method, string Recipient)> _recipients = new();
 
@@ -35,9 +40,19 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     private readonly ConcurrentQueue<(string ConnectionId, string GroupName, bool IsAdded)> _groupChanges = new();
 
     /// <summary>
+    /// Results of the sends addressed to a connection, by connection id
+    /// </summary>
+    private readonly ConcurrentDictionary<string, Task> _sendResults = new();
+
+    /// <summary>
     /// Recipient the next message is addressed to
     /// </summary>
     private string _currentRecipient = "all";
+
+    /// <summary>
+    /// Connection the next message is addressed to, <see langword="null"/> if it is not addressed to a single connection
+    /// </summary>
+    private string? _currentConnectionId;
 
     #endregion // Fields
 
@@ -106,8 +121,22 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     }
 
     /// <summary>
+    /// Gets the arguments of every sent message of the given hub method addressed to the given recipient, in the order they were sent
+    /// </summary>
+    /// <param name="method">Name of the hub method</param>
+    /// <param name="recipient">Recipient, for example <c>client:{id}</c></param>
+    /// <returns>Arguments per sent message</returns>
+    public IReadOnlyList<object?[]> GetArguments(string method, string recipient)
+    {
+        return [
+                   .. _addressedMessages.Where(m => m.Method == method && m.Recipient == recipient)
+                                        .Select(m => m.Arguments)
+               ];
+    }
+
+    /// <summary>
     /// Gets the recipient of every sent message of the given hub method, in the order they were sent: <c>caller</c>,
-    /// <c>group:{name}</c>, <c>others</c>, <c>others-in-group:{name}</c>, <c>all</c> or <c>unrecorded</c>
+    /// <c>client:{id}</c>, <c>group:{name}</c>, <c>others</c>, <c>others-in-group:{name}</c>, <c>all</c> or <c>unrecorded</c>
     /// </summary>
     /// <param name="method">Name of the hub method</param>
     /// <returns>Recipient per sent message</returns>
@@ -117,6 +146,38 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
                    .. _recipients.Where(m => m.Method == method)
                                  .Select(m => m.Recipient)
                ];
+    }
+
+    /// <summary>
+    /// Makes the sends addressed to the given connection return the given task, all other sends complete at once
+    /// </summary>
+    /// <param name="connectionId">Id of the connection</param>
+    /// <param name="result">Task the sends to the connection return</param>
+    public void SetSendResult(string connectionId, Task result)
+    {
+        _sendResults[connectionId] = result;
+    }
+
+    /// <summary>
+    /// Waits until the given number of messages of the hub method was sent to the recipient
+    /// </summary>
+    /// <param name="method">Name of the hub method</param>
+    /// <param name="recipient">Recipient, for example <c>client:{id}</c></param>
+    /// <param name="count">Number of messages to wait for</param>
+    /// <param name="timeout">Maximum waiting time in milliseconds</param>
+    /// <returns>Arguments per message sent to the recipient, fewer than <paramref name="count"/> if the timeout elapsed</returns>
+    public IReadOnlyList<object?[]> WaitForMessages(string method, string recipient, int count, int timeout)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeout);
+        var messages = GetArguments(method, recipient);
+
+        while (messages.Count < count && DateTime.UtcNow < deadline)
+        {
+            _messageSent.WaitOne(TimeSpan.FromMilliseconds(100));
+            messages = GetArguments(method, recipient);
+        }
+
+        return messages;
     }
 
     #endregion // Methods
@@ -155,7 +216,8 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// <inheritdoc/>
     public IClientProxy Client(string connectionId)
     {
-        _currentRecipient = "unrecorded";
+        _currentRecipient = $"client:{connectionId}";
+        _currentConnectionId = connectionId;
 
         return this;
     }
@@ -273,9 +335,19 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     {
         _messages.Enqueue((method, args));
         _recipients.Enqueue((method, _currentRecipient));
+        _addressedMessages.Enqueue((method, _currentRecipient, args));
+
+        var result = Task.CompletedTask;
+
+        if (_currentConnectionId is not null && _sendResults.TryGetValue(_currentConnectionId, out var configured))
+        {
+            result = configured;
+        }
+
+        _currentConnectionId = null;
         _messageSent.Set();
 
-        return Task.CompletedTask;
+        return result;
     }
 
     #endregion // IClientProxy
