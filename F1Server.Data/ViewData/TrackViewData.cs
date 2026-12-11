@@ -28,6 +28,11 @@ public class TrackViewData
     public bool HasSession { get; set; }
 
     /// <summary>
+    /// Flag a learned shape of any game version exists, filled only in the track list
+    /// </summary>
+    public bool HasShape { get; set; }
+
+    /// <summary>
     /// Number of stored sessions
     /// </summary>
     public int Sessions { get; set; }
