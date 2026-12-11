@@ -1,0 +1,239 @@
+# Plan: Live positions are sent per connection, so a stalled subscriber delays only itself
+
+Source: Issue #696
+Tier: standard — changes how live positions are broadcast (behavior), creates, changes or removes no security control.
+Security areas touched: Anonymous Web API and `/live` hub (`LiveSessionHub` gains a disconnect handler and a
+per-connection registry; an anonymous client must not be able to make the server hold unbounded pending work)
+
+## Problem / root cause
+
+`F1Server.WebApi/Core/LivePositionsBroadcaster.cs:89-91` awaits `Clients.Group(LivePositionsGroup).SendAsync(...)`
+inside the timer loop (lines 108-116). SignalR's group send returns `Task.WhenAll` over the per-connection writes
+(fact 1), so one connection whose transport stopped draining keeps the task pending until SignalR aborts that
+connection. That takes at least the client timeout, and forever for a client that keeps pinging but never reads.
+Meanwhile no snapshot reaches any other subscriber. Skipping snapshots while the group send is pending (the issue's
+first design) would leave that symptom as it is. The Product Manager chose per-connection sends (log, escalation
+answer).
+
+## Verified facts
+
+| # | Claim | Evidence | Status |
+| - | ----- | -------- | ------ |
+| 1 | A group send writes to every member synchronously and returns `Task.WhenAll` over the writes that did not complete synchronously | aspnetcore `main`, `DefaultHubLifetimeManager.SendGroupAsync` / `SendToGroupConnections` (read) | confirmed |
+| 2 | A per-connection send (`Clients.Client(id)`) returns that connection's write task only; an unknown id returns a completed task | same file, `SendConnectionAsync` (`connection.WriteAsync(...).AsTask()`, `connection == null` → `Task.CompletedTask`) | confirmed |
+| 3 | A connection holds its write lock until its flush completes; later writes wait in `WriteSlowAsync`, so sending to a stalled connection every tick queues one waiter per tick | `HubConnectionContext.WriteAsync` / `CompleteWriteAsync` / `WriteSlowAsync` (read) | confirmed |
+| 4 | SignalR catches write failures and aborts the connection instead of faulting the send task, so `LivePositionsBroadcastFailed` fires only for other faults | `CompleteWriteAsync`, `WriteCore` catch blocks (read) | confirmed |
+| 5 | Hub invocations of one connection run one at a time (default `MaximumParallelInvocationsPerClient` = 1), so the hub's awaited caller send on subscribe cannot pile up for one connection | ASP.NET Core `HubOptions` default; `LiveSessionHub.cs:60` awaits the send | confirmed |
+| 6 | No `AppMetrics` instrument fits skipped snapshots | `F1Server.Observability/AppMetrics.cs:55-90`: packet, DB and processing instruments only | confirmed |
+| 7 | `LiveSessionHub.LivePositionsGroup` is used only by the hub, the broadcaster and their tests; the web app only calls `SubscribeLivePositions`/`UnsubscribeLivePositions` and re-subscribes after every reconnect | grep; `F1ServerApp/src/app/services/signalr.service.ts:62,72,78-89` | confirmed |
+| 8 | `RecordingHubContext.SendCoreAsync` always returns a completed task, and `Client(id)` records the recipient `unrecorded`, which no test asserts | `RecordingHubContext.cs`; grep for `unrecorded` in tests | confirmed |
+| 9 | Decisions 0005 and 0023 are unreleased | `git tag --contains` of their adding commits: empty (latest tag v1.19.1) | confirmed |
+| 10 | The issue's step 1 ("the broadcaster still attempts to send" a second snapshot while the first send is pending) contradicts its skip rule; per connection, a healthy subscriber gets the second snapshot and the stalled one skips it | issue body | confirmed |
+
+## Acceptance criteria
+
+- AC1: A subscriber whose send never completes does not delay the others: with subscribers A (stalled) and B, each
+  new snapshot is sent to B, and `Broadcast` returns at once.
+- AC2: While a subscriber's send is pending, new snapshots for it are skipped, not queued: at most one send per
+  subscriber is pending. Each tick that skips at least one subscriber logs `LivePositionsSnapshotSkipped` (Debug)
+  once, with the number skipped. Once the pending send has completed, the next `Broadcast` sends that subscriber the
+  current snapshot only. That is `null` when the snapshot was cleared meanwhile and the subscriber had received a
+  snapshot before (decision 0005).
+- AC3: A faulted send is logged once with `LivePositionsBroadcastFailed`, and that subscriber gets the next snapshot
+  as usual. A cancelled send is not logged.
+- AC4: The background loop keeps sending to healthy subscribers while one is stalled, and `StopAsync` ends it
+  (`ExecuteTask` completed).
+- AC5: Subscriptions are per connection: `SubscribeLivePositions` registers the connection, `UnsubscribeLivePositions`
+  stops sends to it, and a disconnect forgets it. A connection keeps its pending send across unsubscribe and
+  re-subscribe, so a stalled connection never has two sends pending. No SignalR group is used any more.
+- AC6: Unchanged behavior per subscriber: a new snapshot is sent once, nothing is sent without a snapshot or without
+  subscribers, a cleared snapshot is sent once as `null`, and a subscribing client gets the current snapshot from the
+  hub at once (decision 0023).
+- AC7: The class summaries of `LivePositionsBroadcaster` and `LiveSessionHub`, *Live positions* and the
+  `LiveSessionHub` bullet of `docs/ARCHITECTURE.md`, and `docs/areas/live-session.md` describe per-connection sending
+  and the skip.
+
+## Tests per criterion
+
+| AC | Test(s) | Test file |
+| -- | ------- | --------- |
+| AC1 | `LivePositionsBroadcasterBroadcastWithStalledSubscriberSendsToOthers` | `F1Server.Tests/WebApi/LivePositionsBroadcasterTests.cs` |
+| AC2 | `LivePositionsBroadcasterBroadcastWithPendingSendSkipsSnapshot`, `LivePositionsBroadcasterBroadcastAfterPendingSendSendsLatestSnapshot`, `LivePositionsBroadcasterBroadcastClearedDuringPendingSendSendsNullOnce` | `F1Server.Tests/WebApi/LivePositionsBroadcasterTests.cs` |
+| AC3 | `LivePositionsBroadcasterBroadcastFaultedSendLogsFailureOnce`, `LivePositionsBroadcasterBroadcastCanceledSendLogsNothing` | `F1Server.Tests/WebApi/LivePositionsBroadcasterTests.cs` |
+| AC4 | `LivePositionsBroadcasterStartWithStalledSubscriberKeepsSendingAsync` | `F1Server.Tests/WebApi/LivePositionsBroadcasterTests.cs` |
+| AC5 | `LivePositionsSubscribersSubscribeTwiceKeepsOneSubscription`, `LivePositionsSubscribersUnsubscribeExcludesSubscription`, `LivePositionsSubscribersRemoveForgetsConnection`, `LivePositionsBroadcasterBroadcastResubscribedWithPendingSendStartsNoSecondSend`; `LiveSessionHubSubscribeLivePositionsRegistersSubscriberAsync`, `LiveSessionHubDisconnectRemovesSubscriberAsync` | `F1Server.Tests/WebApi/LivePositionsSubscribersTests.cs`, `LivePositionsBroadcasterTests.cs`, `LiveSessionHubTests.cs` |
+| AC6 | existing tests adapted: `LivePositionsBroadcasterBroadcastNewSnapshotSendsOnce`, `…ReplacedSnapshotSendsAgain`, `…WithoutSnapshotSendsNothing`, `…ClearedSnapshotSendsNullOnce`, `LivePositionsBroadcasterStartSendsPublishedSnapshotAsync`, new `LivePositionsBroadcasterBroadcastWithoutSubscribersSendsNothing`; `LiveSessionHubSubscribeLivePositionsWithSnapshotSendsSnapshotToCallerAsync`, `…WithoutSnapshotSendsNothingAsync` | `LivePositionsBroadcasterTests.cs`, `LiveSessionHubTests.cs` |
+| AC7 | check: Reviewer reads the summaries and both documents against the code (step 8) | — |
+
+The tests call `Broadcast` directly, so they need no timer. AC4 is the only test that runs the real 100 ms timer, as
+the existing start test does. It waits for B's message with `WaitForMessage` and stops with a token that cancels
+after `BroadcastTimeout`. The stalled send is a `TaskCompletionSource` task that the test never completes (AC1, AC4)
+or completes later (AC2). The adapted existing tests replace their old ids (`AC7` of #693, `AC1`/`AC2` of #695) with
+this plan's ids, because the ids belong to this plan from now on.
+
+## Approach
+
+- **Registry** `LivePositionsSubscribers` (singleton, `F1Server.WebApi/Core`, registered in `WebHosting.StartWebHosting`
+  beside the broadcaster) holds a `ConcurrentDictionary<string, LivePositionsSubscription>` keyed by connection id.
+  - `Subscribe(id)` adds the entry or reactivates the existing one (`IsSubscribed = true`).
+  - `Unsubscribe(id)` sets `IsSubscribed = false` and keeps the entry, with its `PendingSend` and `LastSnapshot`, so
+    subscribe/unsubscribe loops cannot start a second send to a stalled connection.
+  - `Remove(id)` (on disconnect) drops the entry. Its abandoned pending task is completed by SignalR's abort.
+  - `GetSubscriptions()` returns a copied list of the active entries.
+  - Entries are bounded by the open connections.
+- **Subscription** `LivePositionsSubscription` holds `ConnectionId`, `IsSubscribed` (`volatile` backing field: the
+  hub writes it, the loop reads it, and a stale read costs one tick), `LastSnapshot` and `PendingSend`
+  (initially `Task.CompletedTask`). Only `Broadcast` writes `LastSnapshot` and `PendingSend`, and it runs one call
+  at a time (the timer loop, or a test).
+- **Broadcaster** `Broadcast(cancellationToken)` reads `_appData.LivePositions` once, then for each active
+  subscription:
+  - skip it when the snapshot is the same reference as its `LastSnapshot`;
+  - otherwise, when its `PendingSend` is not completed, count a skip;
+  - otherwise set `LastSnapshot` and `PendingSend = SendToConnectionAsync(id, snapshot, token)` and count a send.
+  - It logs `LivePositionsSnapshotSkipped(count)` once when the count is above 0, and returns whether at least one
+    send was started.
+
+  A new subscription starts with `LastSnapshot` `null`, so it gets nothing while there is no snapshot, and otherwise
+  gets the current one with the next tick. That second copy, after the hub's copy, is already allowed by decision
+  0023. `SendToConnectionAsync` (private, `async Task`) awaits `_hub.Clients.Client(id).SendAsync(...)` with
+  `ConfigureAwait(false)` and catches `Exception ex when (ex is not OperationCanceledException)` into
+  `LivePositionsBroadcastFailed`. A synchronous throw from SignalR is therefore logged the same way, once.
+  `ExecuteAsync` calls `Broadcast(stoppingToken)` each tick without try/catch (nothing in `Broadcast` throws any
+  more) and does not await pending sends on stop.
+- **Hub** `LiveSessionHub` takes the registry. `SubscribeLivePositionsAsync` calls `Subscribe(Context.ConnectionId)`
+  and then sends the current snapshot to the caller as today. `UnsubscribeLivePositionsAsync` calls `Unsubscribe` and
+  returns `Task.CompletedTask`. The `OnDisconnectedAsync` override calls `Remove` and then the base method. The group
+  `LivePositions` and its constant are removed.
+- **Resource bound** at most one pending broadcaster send per connection, entries bounded by connections. Its test
+  seam is `RecordingHubContext`: the Tester extends it so `Client(id)` records the recipient `client:{id}`, and a new
+  `SetSendResult(string connectionId, Task result)` makes sends addressed to that connection return the given task
+  (all others complete). `CountMessages` and `GetRecipients` then show one attempt per stalled connection.
+- **Log layout** `LivePositionsSnapshotSkipped`: EventId 2, `LogLevel.Debug`, message
+  `"Skipped the live positions snapshot for {SkippedCount} subscribers whose previous send is still pending."`.
+- Reproduce first: the AC1 and AC4 tests are written in step 5 against the skeleton and fail there. They model the
+  stall with a never-completing per-connection send (facts 1 to 3).
+
+Early draft PR: no
+
+## Options considered
+
+1. **Skip new snapshots while the group send is pending** (the issue's design): small, but every viewer still
+   freezes until SignalR drops the stalled connection (fact 1). Rejected by the Product Manager's answer.
+2. **Per-connection sends with one pending send per connection** — chosen: only the stalled connection misses
+   snapshots, and pending work is bounded. The cost is one serialization per subscriber and tick, which is small for
+   a self-hosted handful of viewers.
+3. **Send every snapshot to the group without waiting**: healthy viewers stay current, but writes to a stalled
+   connection queue up without bound (fact 3), and the anonymous hub makes that an abuse path.
+4. **Keep the SignalR group beside the registry**: two sources of membership that can disagree, and the group
+   would no longer be read.
+5. **Abort slow connections or time out the send**: the issue rules out dropping slow connections, and choosing a
+   timeout adds a value that has to be tuned.
+6. **Drop a connection's entry on unsubscribe**: simpler, but a subscribe/unsubscribe loop would start a new send
+   to a stalled connection every tick (fact 3).
+
+## Affected projects and types
+
+| Project | Type / file | Change |
+| ------- | ----------- | ------ |
+| F1Server.WebApi | `Core/LivePositionsSubscribers.cs` | new registry |
+| F1Server.WebApi | `Core/LivePositionsSubscription.cs` | new per-connection state |
+| F1Server.WebApi | `Core/LivePositionsBroadcaster.cs` | per-connection sends, skip, summary |
+| F1Server.WebApi | `Core/LivePositionsBroadcasterLog.cs` | new skip log method |
+| F1Server.WebApi | `Hubs/LiveSessionHub.cs` | registry instead of group, disconnect, summary |
+| F1Server.WebApi | `WebHosting.cs` | `AddSingleton<LivePositionsSubscribers>()` |
+| F1Server.Tests | `WebApi/Controllers/RecordingHubContext.cs` | `client:{id}` recipient, `SetSendResult` |
+
+## Signatures (for the Dev's skeleton)
+
+- `public sealed class LivePositionsSubscribers`
+  - `public int Count { get; }` (tracked connections, active or not)
+  - `public void Subscribe(string connectionId)`
+  - `public void Unsubscribe(string connectionId)`
+  - `public void Remove(string connectionId)`
+  - `public IReadOnlyList<LivePositionsSubscription> GetSubscriptions()`
+- `public sealed class LivePositionsSubscription`
+  - `public LivePositionsSubscription(string connectionId)`
+  - `public string ConnectionId { get; }`
+  - `public bool IsSubscribed { get; set; }`
+  - `public LivePositionsData? LastSnapshot { get; set; }`
+  - `public Task PendingSend { get; set; }`
+- `public LivePositionsBroadcaster(F1ServerApplicationData appData, LivePositionsSubscribers subscribers, IHubContext<LiveSessionHub> hub, ILogger<LivePositionsBroadcaster> logger)`
+- `internal bool Broadcast(CancellationToken cancellationToken)`
+- Deleted: `LivePositionsBroadcaster.BroadcastAsync` (replaced by `Broadcast`, which starts the sends without waiting).
+- `public static partial void LivePositionsSnapshotSkipped(this ILogger logger, int skippedCount)` in
+  `LivePositionsBroadcasterLog`.
+- `public LiveSessionHub(F1ServerApplicationData appData, LivePositionsSubscribers subscribers)`
+- `public override Task OnDisconnectedAsync(Exception? exception)` in `LiveSessionHub`
+- Deleted: `LiveSessionHub.LivePositionsGroup`.
+- Test double (Tester, step 5): `public void SetSendResult(string connectionId, Task result)` in `RecordingHubContext`.
+
+No nested types, at most four parameters, and no names that are keywords of another .NET language. The skeleton
+already holds the real `WebHosting` registration.
+
+## Test files
+
+- `F1Server.Tests/WebApi/LivePositionsBroadcasterTests.cs` (extended)
+- `F1Server.Tests/WebApi/LivePositionsSubscribersTests.cs` (new)
+- `F1Server.Tests/WebApi/LiveSessionHubTests.cs` (extended)
+
+Existing call sites the Tester adapts in step 5:
+- the five `new LivePositionsBroadcaster(...)` calls and the `BroadcastAsync` calls in
+  `LivePositionsBroadcasterTests.cs`: registry argument, a subscriber registered, `Broadcast`, and `client:{id}`
+  recipients instead of `LastGroupName`;
+- `new LiveSessionHub(...)` and `CreateHub` in `LiveSessionHubTests.cs`: registry argument, and assertions on the
+  registry instead of `GroupChanges` (`LiveSessionHubSubscribeLivePositionsAddsClientToGroupAsync` becomes
+  `…RegistersSubscriberAsync`).
+
+`RecordingHubContext.LastGroupName` and `GroupChanges` stay, because `IGroupManager` is still implemented. Files no
+unit test can cover: none.
+
+## Areas
+
+- `docs/areas/live-session.md` (1810 words, about +60): *The `/live` hub* (the methods register and unregister the
+  connection, the recipients column names "the subscribed connections", "A subscription belongs to a connection"),
+  the *Live positions* bullet on sending (per connection, at most one pending send, a stalled connection skips
+  snapshots and then gets the latest), and the client bullet "joins the group" changed to "subscribes"; link 0024.
+
+## Documentation updates
+
+- Dev: the class summaries of `LivePositionsBroadcaster` (per connection, at most one pending send per subscriber,
+  skip) and `LiveSessionHub`.
+- Dev: `docs/ARCHITECTURE.md`. In *Live positions*, "sends it to the subscribed clients" becomes per connection, and
+  a new bullet "Why per connection" links decision 0024. The `LiveSessionHub` bullet (about line 250) reads
+  "register and unregister the connection for the live positions" instead of joining the group.
+- Dev: `docs/areas/live-session.md` as in *Areas*.
+- Tester: `docs/UNIT_TESTS.md (Test doubles +25 words)`. The `RecordingHubContext` line gets `client:{id}` and
+  `SetSendResult`.
+- Lead (done with this plan): decision 0024 and its index row; in 0023 (unreleased), "adds the connection to the
+  group" is now "registers the connection as a subscriber".
+- No README or configuration change. PR: release-notes label (fix).
+
+## Architecture check
+
+The guarantee "Live updates are broadcast over the `/live` SignalR hub to every client; the hub is no RPC endpoint"
+holds. The hub's methods still return nothing, and every subscribed connection still receives every snapshot it is
+able to take. Packet processing still only replaces the snapshot reference. No multi-database, version or parser
+guarantee is touched.
+
+## Security considerations
+
+- [x] No limits on parsed input. The bound is on the server's pending work: one entry per open connection and at
+  most one broadcaster send pending per connection, which subscribe/unsubscribe loops cannot raise (AC5).
+- [x] No exception reaches a user: send failures go only to the server log.
+
+## Decision records
+
+- `docs/decisions/0024-live-positions-are-sent-per-connection.md` (Proposed)
+- `docs/decisions/0023-a-subscribing-client-receives-the-current-snapshot.md`: wording of *Decision* edited in place
+  (unreleased).
+
+## Out of scope / follow-ups
+
+- Changing the broadcast interval; actively dropping slow connections (issue).
+- Next Steps, proposed linked issue for the orchestrator to create. Title: "LiveSessionController: broadcasts to a
+  stalled connection queue up without bound". Body: `LiveSessionController` (`F1Server.WebApi/Controllers/
+  LiveSessionController.cs:64,71`) sends `IsLiveSession` and `LiveSessionDataUpdated` to `Clients.All` every second,
+  fire-and-forget. A connection that stops reading but keeps pinging collects one waiter per send on its SignalR
+  write lock for as long as it stays open, and an anonymous client can do this on purpose. Apply the per-connection
+  pending-send rule of decision 0024 (or skip a tick while the previous send is pending), with a test that stalls one
+  connection.

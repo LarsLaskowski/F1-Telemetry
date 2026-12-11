@@ -31,14 +31,15 @@ data (`docs/ARCHITECTURE.md`, *Web API & real-time updates*).
 
 ## Decision
 
-`SubscribeLivePositions` first adds the connection to the group and then sends the current snapshot, if there is
-one, as `LivePositionsUpdated` to the calling connection only (option 1). The message contract is in
+`SubscribeLivePositions` first registers the connection as a subscriber of the live positions
+([0024](0024-live-positions-are-sent-per-connection.md)) and then sends the current snapshot, if there is one, as
+`LivePositionsUpdated` to the calling connection only (option 1). The message contract is in
 [Live session](../areas/live-session.md).
 
 ## Consequences
 
 - A subscriber may receive the same snapshot twice: from the hub and from the broadcaster's next tick.
-- When the snapshot is replaced or cleared in the instant between the hub's read and its send, and the broadcaster's
-  group message is written first, the caller shows the older snapshot until the next one is sent; after a clear that
-  is the first snapshot of the next session. The window is the hub's read-to-write time against a 100 ms broadcast
+- When the snapshot is replaced or cleared in the instant between the hub's read and its send, and the
+  broadcaster's message is written first, the caller shows the older snapshot until the next one is sent; after a clear
+  that is the first snapshot of the next session. The window is the hub's read-to-write time against a 100 ms broadcast
   tick; option 2 would close it.
