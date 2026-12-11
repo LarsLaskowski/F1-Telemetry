@@ -64,7 +64,9 @@ The hand-written fakes and stubs the tests reuse (no mocking library, see *Test 
 where it lives and what it stands in for; how it behaves is read in its code.
 
 - `RecordingHubContext` — `F1Server.Tests/WebApi/Controllers/`; an `IHubContext<LiveSessionHub>` recording every
-  message sent; `GetArguments(method)` returns the arguments of each message of a method in sending order, a `null`
+  message sent, also an `IHubCallerClients` whose `GetRecipients(method)` returns each message's recipient (`caller`,
+  `group:{name}`, `others`, `others-in-group:{name}`, `all`, `unrecorded` for the addressing methods it
+  does not record); `GetArguments(method)` returns the arguments of each message of a method in sending order, a `null`
   argument included.
 - `FailingSessionService` — `F1Server.Tests/WebApi/Controllers/`; a `SessionService` counting its session list loads
   (`LoadCount`) and failing the first given number of them.

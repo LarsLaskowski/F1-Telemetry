@@ -9,7 +9,7 @@ namespace F1Server.Tests.WebApi.Controllers;
 /// <summary>
 /// SignalR hub context recording every message sent to its clients to test the broadcasts of the controllers
 /// </summary>
-internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubClients, IClientProxy, IGroupManager, IDisposable
+internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubClients, IHubCallerClients, ISingleClientProxy, IGroupManager, IDisposable
 {
     #region Fields
 
@@ -17,6 +17,12 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// Names of the sent hub methods with their arguments
     /// </summary>
     private readonly ConcurrentQueue<(string Method, object?[] Arguments)> _messages = new();
+
+    /// <summary>
+    /// Recipients of the sent messages, parallel to the messages: <c>caller</c>, <c>group:{name}</c>, <c>others</c>, <c>others-in-group:{name}</c>, <c>all</c> or
+    /// <c>unrecorded</c>
+    /// </summary>
+    private readonly ConcurrentQueue<(string Method, string Recipient)> _recipients = new();
 
     /// <summary>
     /// Signaled whenever a message was sent
@@ -27,6 +33,11 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// Changes of the group memberships, in the order they were made
     /// </summary>
     private readonly ConcurrentQueue<(string ConnectionId, string GroupName, bool IsAdded)> _groupChanges = new();
+
+    /// <summary>
+    /// Recipient the next message is addressed to
+    /// </summary>
+    private string _currentRecipient = "all";
 
     #endregion // Fields
 
@@ -94,6 +105,20 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
                ];
     }
 
+    /// <summary>
+    /// Gets the recipient of every sent message of the given hub method, in the order they were sent: <c>caller</c>,
+    /// <c>group:{name}</c>, <c>others</c>, <c>others-in-group:{name}</c>, <c>all</c> or <c>unrecorded</c>
+    /// </summary>
+    /// <param name="method">Name of the hub method</param>
+    /// <returns>Recipient per sent message</returns>
+    public IReadOnlyList<string> GetRecipients(string method)
+    {
+        return [
+                   .. _recipients.Where(m => m.Method == method)
+                                 .Select(m => m.Recipient)
+               ];
+    }
+
     #endregion // Methods
 
     #region IHubContext
@@ -109,23 +134,37 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     #region IHubClients
 
     /// <inheritdoc/>
-    public IClientProxy All => this;
+    public IClientProxy All
+    {
+        get
+        {
+            _currentRecipient = "all";
+
+            return this;
+        }
+    }
 
     /// <inheritdoc/>
     public IClientProxy AllExcept(IReadOnlyList<string> excludedConnectionIds)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy Client(string connectionId)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy Clients(IReadOnlyList<string> connectionIds)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
@@ -133,6 +172,7 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     public IClientProxy Group(string groupName)
     {
         LastGroupName = groupName;
+        _currentRecipient = $"group:{groupName}";
 
         return this;
     }
@@ -140,28 +180,91 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// <inheritdoc/>
     public IClientProxy GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy Groups(IReadOnlyList<string> groupNames)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy User(string userId)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy Users(IReadOnlyList<string> userIds)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     #endregion // IHubClients
+
+    #region IHubCallerClients
+
+    /// <inheritdoc/>
+    ISingleClientProxy IHubCallerClients.Caller
+    {
+        get
+        {
+            _currentRecipient = "caller";
+
+            return this;
+        }
+    }
+
+    /// <inheritdoc/>
+    IClientProxy IHubCallerClients<IClientProxy>.Caller
+    {
+        get
+        {
+            _currentRecipient = "caller";
+
+            return this;
+        }
+    }
+
+    /// <inheritdoc/>
+    public IClientProxy Others
+    {
+        get
+        {
+            _currentRecipient = "others";
+
+            return this;
+        }
+    }
+
+    /// <inheritdoc/>
+    public IClientProxy OthersInGroup(string groupName)
+    {
+        _currentRecipient = $"others-in-group:{groupName}";
+
+        return this;
+    }
+
+    #endregion // IHubCallerClients
+
+    #region ISingleClientProxy
+
+    /// <inheritdoc/>
+    public Task<T> InvokeCoreAsync<T>(string method, object?[] args, CancellationToken cancellationToken)
+    {
+        throw new NotSupportedException("The test double does not support client results.");
+    }
+
+    #endregion // ISingleClientProxy
 
     #region IClientProxy
 
@@ -169,6 +272,7 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     public Task SendCoreAsync(string method, object?[] args, CancellationToken cancellationToken = default)
     {
         _messages.Enqueue((method, args));
+        _recipients.Enqueue((method, _currentRecipient));
         _messageSent.Set();
 
         return Task.CompletedTask;
