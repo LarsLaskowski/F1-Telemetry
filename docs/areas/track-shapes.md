@@ -28,12 +28,12 @@ API clients rely on the track and shape endpoints described here (implemented in
   outside the pit lane and in the driver status flying lap, in lap, out lap or on track, so the pit lane and the garage
   never become part of the outline. The positions of a car in the driver status in lap are not used, because that car
   drives to the pit lane off the racing line.
-- A car adds a position only when it is at least **0.5 m** away (in X, Y and Z) from the last position of the same
+- A car adds a position only when it is at least **0.5 m** away (the straight-line distance over X, Y and Z) from the last position of the same
   car that the outline took over; a car that stands still adds one position only. A position the outline rejects does
   not count as the last one. Two cars at the same spot add both positions.
 - A position is discarded when its lap distance is negative or not less than the track length, or when one of its
   coordinates is not a finite number.
-- Learning lasts at most until the session ends. A shape that is not complete by then is discarded; the next recorded
+- Learning lasts at most until the session ends. A shape that is not stored by then is discarded; the next recorded
   session on the same track and game version starts over.
 
 ### Building the outline
@@ -104,7 +104,7 @@ list), not the game's track number; `gameVersionId` is the database id of a game
   and game version (also for a second delete), and `500 Internal Server Error` with a problem-details body when the
   deletion fails. Of two concurrent deletes exactly one answers `204`.
 - No shape is learned for games before F1 2021, for unknown track numbers, for a track length of 0 m or less, for
-  sessions that are not recorded, and for a session that ends before the shape is complete.
+  sessions that are not recorded, and for a session that ends before the conditions for storing a shape hold.
 - When storing a shape fails, the server logs it and does not retry within the session; the shape is learned again
   in the next recorded session on that track and game version.
 

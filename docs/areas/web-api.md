@@ -59,7 +59,8 @@ both Docker images.
   can read all data and call every changing endpoint (create championships, delete sessions, delete track shapes, …).
 - The service is meant for a private network. Exposing it beyond that exposes every changing endpoint as well;
   the verb rule above stops only changes triggered by a plain link or a cross-site `GET`: under the any-origin policy
-  a preflighted `POST` or `DELETE` from another site passes.
+  a preflighted `POST` or `DELETE` from another site passes, except deleting a track shape, which grants no
+  cross-origin access.
 
 ### API description
 
