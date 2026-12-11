@@ -2,7 +2,9 @@ using F1Server.Core;
 using F1Server.Core.Data;
 using F1Server.Core.Enumerations;
 using F1Server.Core.PacketData;
+using F1Server.Core.Packets.Data;
 using F1Server.Core.Packets.Interfaces;
+using F1Server.Tests.Data;
 
 namespace F1Server.Tests;
 
@@ -52,6 +54,36 @@ public class PacketEvent2026Tests
     }
 
     #endregion // Initializer/Cleanup
+
+    #region Static methods
+
+    /// <summary>
+    /// Decodes a synthetic event packet
+    /// </summary>
+    /// <param name="eventCode">Event string code</param>
+    /// <param name="writePayload">Action that writes the event details</param>
+    /// <returns>Event code and decoded event details</returns>
+    private static (string EventCode, IEventDataDetails2026 Details) DecodeSyntheticEvent(string eventCode, Action<SyntheticPacketWriter> writePayload)
+    {
+        var writer = new SyntheticPacketWriter(2026, ConstData.F12026HeaderSize, ConstData.F12026EventSize);
+
+        writer.WriteAscii(eventCode);
+
+        writePayload(writer);
+
+        var eventData = new PacketAnalyzer().GetEventData(writer.CreatePacketHeader(), writer.Content);
+
+        if (eventData is EventData data && data.PacketData is IEventDataBase baseData && baseData.EventDetails is IEventDataDetails2026 details)
+        {
+            return (baseData.EventCode, details);
+        }
+
+        Assert.Fail($"Synthetic F1 2026 event packet {eventCode} did not produce F1 2026 event details!");
+
+        return (string.Empty, new EventDataDetails2026());
+    }
+
+    #endregion // Static methods
 
     #region Methods F1 2026
 
@@ -136,6 +168,312 @@ public class PacketEvent2026Tests
         {
             Assert.Fail("Invalid event packet, expected F1 2026!");
         }
+    }
+
+    /// <summary>
+    /// Check the fastest lap event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticFastestLap2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("FTLP",
+                                                        writer =>
+                                                        {
+                                                            writer.WriteByte(9);
+                                                            writer.WriteFloat(83.25f);
+                                                        });
+
+        Assert.AreEqual("FTLP", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.FastestLap, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)9, details.VehicleIndex, "Incorrect vehicle index!");
+        Assert.AreEqual(83.25f, details.FastestLap, "Incorrect fastest lap time!");
+    }
+
+    /// <summary>
+    /// Check the retirement event, the reason 8 of the game is the mechanical failure
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticRetirement2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("RTMT",
+                                                        writer =>
+                                                        {
+                                                            writer.WriteByte(13);
+                                                            writer.WriteByte(8);
+                                                        });
+
+        Assert.AreEqual("RTMT", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.Retirement, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)13, details.VehicleIndex, "Incorrect vehicle index!");
+        Assert.AreEqual(ResultReason.MechanicalFailure, details.RetirementReason, "Incorrect retirement reason!");
+    }
+
+    /// <summary>
+    /// Check the DRS disabled event, the reason 3 of the game is the minimum lap not reached
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticDrsDisabled2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("DRSD",
+                                                        writer => writer.WriteByte(3));
+
+        Assert.AreEqual("DRSD", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.DrsDisabled, details.EventType, "Incorrect event type!");
+        Assert.AreEqual(DrsDisabledReason.MinLapNotReached, details.DrsDisabledReason, "Incorrect DRS disabled reason!");
+    }
+
+    /// <summary>
+    /// Check the team mate in pits event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticTeamMateInPits2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("TMPT",
+                                                        writer => writer.WriteByte(6));
+
+        Assert.AreEqual("TMPT", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.TeamMateInPit, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)6, details.VehicleIndex, "Incorrect vehicle index!");
+    }
+
+    /// <summary>
+    /// Check the race winner event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticRaceWinner2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("RCWN",
+                                                        writer => writer.WriteByte(4));
+
+        Assert.AreEqual("RCWN", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.RaceWinner, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)4, details.VehicleIndex, "Incorrect vehicle index!");
+    }
+
+    /// <summary>
+    /// Check the penalty event, the penalty type 6 of the game is disqualified and the infringement type 40 formation lap parking
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticPenalty2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("PENA",
+                                                        writer =>
+                                                        {
+                                                            writer.WriteByte(6);
+                                                            writer.WriteByte(40);
+                                                            writer.WriteByte(7);
+                                                            writer.WriteByte(12);
+                                                            writer.WriteByte(9);
+                                                            writer.WriteByte(15);
+                                                            writer.WriteByte(3);
+                                                        });
+
+        Assert.AreEqual("PENA", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.Penalty, details.EventType, "Incorrect event type!");
+        Assert.AreEqual(PenaltyType.Disqualified, details.PenaltyType, "Incorrect penalty type!");
+        Assert.AreEqual(InfringementType.FormationLapParking, details.PenaltyInfringementType, "Incorrect infringement type!");
+        Assert.AreEqual((ushort)7, details.VehicleIndex, "Incorrect vehicle index!");
+        Assert.AreEqual((ushort)12, details.PenaltyOtherVehicleIndex, "Incorrect other vehicle index!");
+        Assert.AreEqual((ushort)9, details.PenaltyTimeGained, "Incorrect penalty time!");
+        Assert.AreEqual((ushort)15, details.PenaltyLapNumber, "Incorrect lap number!");
+        Assert.AreEqual((ushort)3, details.PenaltyPlacesGained, "Incorrect places gained!");
+    }
+
+    /// <summary>
+    /// Check the speed trap event, both fastest flags are zero between non zero neighbors
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticSpeedTrap2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("SPTP",
+                                                        writer =>
+                                                        {
+                                                            writer.WriteByte(11);
+                                                            writer.WriteFloat(325.5f);
+                                                            writer.WriteByte(0);
+                                                            writer.WriteByte(0);
+                                                            writer.WriteByte(3);
+                                                            writer.WriteFloat(330.25f);
+                                                        });
+
+        Assert.AreEqual("SPTP", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.SpeedTrap, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)11, details.VehicleIndex, "Incorrect vehicle index!");
+        Assert.AreEqual(325.5f, details.TopSpeed, "Incorrect top speed!");
+        Assert.IsFalse(details.IsOverallFastestInSession, "Speed trap must not be the overall fastest of the session!");
+        Assert.IsFalse(details.IsDriverFastestInSession, "Speed trap must not be the fastest of the driver in the session!");
+        Assert.AreEqual((ushort)3, details.FastestVehicleIndexInSession, "Incorrect fastest vehicle index of the session!");
+        Assert.AreEqual(330.25f, details.FastestSpeedInSession, "Incorrect fastest speed of the session!");
+    }
+
+    /// <summary>
+    /// Check the start lights event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticStartLights2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("STLG",
+                                                        writer => writer.WriteByte(4));
+
+        Assert.AreEqual("STLG", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.StartLights, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)4, details.StartLightsNumbers, "Incorrect number of lights!");
+    }
+
+    /// <summary>
+    /// Check the drive through served event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticDriveThroughServed2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("DTSV",
+                                                        writer => writer.WriteByte(14));
+
+        Assert.AreEqual("DTSV", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.DriveThroughPenaltyServed, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)14, details.VehicleIndex, "Incorrect vehicle index!");
+    }
+
+    /// <summary>
+    /// Check the stop and go served event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticStopAndGoServed2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("SGSV",
+                                                        writer =>
+                                                        {
+                                                            writer.WriteByte(8);
+                                                            writer.WriteFloat(5.5f);
+                                                        });
+
+        Assert.AreEqual("SGSV", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.StopAndGoPenaltyServed, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)8, details.VehicleIndex, "Incorrect vehicle index!");
+        Assert.AreEqual(5.5f, details.StopAndGoPenaltyTime, "Incorrect stop and go time!");
+    }
+
+    /// <summary>
+    /// Check the flashback event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticFlashback2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("FLBK",
+                                                        writer =>
+                                                        {
+                                                            writer.WriteUInt32(123456u);
+                                                            writer.WriteFloat(456.75f);
+                                                        });
+
+        Assert.AreEqual("FLBK", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.Flashback, details.EventType, "Incorrect event type!");
+        Assert.AreEqual(123456u, details.FlashbackFrame, "Incorrect flashback frame!");
+        Assert.AreEqual(456.75f, details.FlashbackSessionTime, "Incorrect flashback session time!");
+    }
+
+    /// <summary>
+    /// Check the button status event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticButtons2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("BUTN",
+                                                        writer => writer.WriteUInt32(0x12345678u));
+
+        Assert.AreEqual("BUTN", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.Buttons, details.EventType, "Incorrect event type!");
+        Assert.AreEqual(0x12345678u, details.ButtonsTriggered, "Incorrect buttons!");
+    }
+
+    /// <summary>
+    /// Check the red flag event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticRedFlag2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("RDFL",
+                                                        writer =>
+                                                        {
+                                                        });
+
+        Assert.AreEqual("RDFL", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.RedFlag, details.EventType, "Incorrect event type!");
+        Assert.IsTrue(details.IsRedFlag, "Red flag must be set!");
+    }
+
+    /// <summary>
+    /// Check the overtake event
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticOvertake2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("OVTK",
+                                                        writer =>
+                                                        {
+                                                            writer.WriteByte(5);
+                                                            writer.WriteByte(9);
+                                                        });
+
+        Assert.AreEqual("OVTK", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.Overtake, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)5, details.OvertakingVehicleIndex, "Incorrect overtaking vehicle index!");
+        Assert.AreEqual((ushort)9, details.BeingOvertakenVehicleIndex, "Incorrect overtaken vehicle index!");
+    }
+
+    /// <summary>
+    /// Check the safety car event, the event type 2 of the game is returned
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticSafetyCar2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("SCAR",
+                                                        writer =>
+                                                        {
+                                                            writer.WriteByte(2);
+                                                            writer.WriteByte(2);
+                                                        });
+
+        Assert.AreEqual("SCAR", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.SafetyCar, details.EventType, "Incorrect event type!");
+        Assert.AreEqual(SafetyCarStatus.VirtualSafetyCar, details.SafetyCarType, "Incorrect safety car type!");
+        Assert.AreEqual(SafetyCarEventType.Returned, details.SafetyCarEvent, "Incorrect safety car event!");
+    }
+
+    /// <summary>
+    /// Check the collision event, the severity byte of the spec follows the vehicle indexes and is not decoded
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void PacketEventSyntheticCollision2026ExpectedValues()
+    {
+        var (eventCode, details) = DecodeSyntheticEvent("COLL",
+                                                        writer =>
+                                                        {
+                                                            writer.WriteByte(4);
+                                                            writer.WriteByte(15);
+                                                            writer.WriteByte(2);
+                                                        });
+
+        Assert.AreEqual("COLL", eventCode, "Incorrect event code!");
+        Assert.AreEqual(EventType.Collision, details.EventType, "Incorrect event type!");
+        Assert.AreEqual((ushort)4, details.CollisionVehicleIndex1, "Incorrect first vehicle index!");
+        Assert.AreEqual((ushort)15, details.CollisionVehicleIndex2, "Incorrect second vehicle index!");
     }
 
     #endregion // Methods F1 2026

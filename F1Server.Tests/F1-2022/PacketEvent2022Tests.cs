@@ -444,5 +444,30 @@ public class PacketEvent2022Tests
         }
     }
 
+    /// <summary>
+    /// Check the four session fastest fields of the recorded speed trap packet, the expected values are the bytes
+    /// of the packet read by the spec offsets: both flags 1, fastest vehicle 17, fastest speed as the top speed
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public void PacketEventSpeedTrapSessionFastest2022ExpectedValues()
+    {
+        Assert.IsNotNull(_packetDataTopSpeed.PacketHeader, "Missing packet header!");
+
+        var packetData = _packetAnalyzer.GetEventData(_packetDataTopSpeed.PacketHeader, File.ReadAllBytes(@"SampleData/F1-2022-Event-TopSpeed.packet"));
+
+        if (packetData is EventData eventData && eventData.PacketData?.EventDetails is IEventDataDetails2022 eventDetails)
+        {
+            Assert.IsTrue(eventDetails.IsOverallFastestInSession, "Speed trap must be the overall fastest of the session!");
+            Assert.IsTrue(eventDetails.IsDriverFastestInSession, "Speed trap must be the fastest of the driver in the session!");
+            Assert.AreEqual((ushort)17, eventDetails.FastestVehicleIndexInSession, "Incorrect fastest vehicle index of the session!");
+            Assert.AreEqual(296.964142F, eventDetails.FastestSpeedInSession, "Incorrect fastest speed of the session!");
+        }
+        else
+        {
+            Assert.Fail("Invalid packet data, expected F1 2022!");
+        }
+    }
+
     #endregion // Methods
 }

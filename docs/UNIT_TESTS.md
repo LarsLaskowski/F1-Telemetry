@@ -259,6 +259,24 @@ For game versions without a checked-in sample `.packet` file, build a synthetic
 header with a private `CreatePacketHeader(gameVersion, headerSize)` helper instead of
 adding new binary fixtures unless the scenario specifically needs recorded game data.
 
+For the value assertions of a converter (every decoded field, not only the packet type and the car count), build a
+synthetic packet with `SyntheticPacketWriter` (`F1Server.Tests/Data`): it writes the fields little-endian in spec
+field order after the header, from a zeroed packet or over a copy of a recorded one, and parses its header through
+`ReceivedPacketData`. The rules for the values:
+
+- every field gets a distinct non-zero value that differs from what a read shifted by one byte would give;
+- floats are multiples of 0.25 so that the assertions are exact;
+- a field that goes through an enum cast or a mapper (`ResultStatusMapper`, `TyreCompoundMapper`, the `+ 1` enum
+  offsets, the 2020/2021 infringement insertion) gets a valid spec value whose decoded result differs from its
+  neighbors';
+- a `bool` field is 0 in the first car and 1 in the last (a single record uses 0) with non-zero neighbors, and is
+  asserted with `Assert.IsFalse`/`Assert.IsTrue`, never with `AreEqual(true, ...)`, because a read shifted onto a
+  non-zero neighbor still gives `true`;
+- of a multi-car packet the first and the last car carry values, the cars between stay zero, and the tests assert
+  the first and the last car;
+- the expected values of a recorded packet are decoded from its raw bytes by the spec offsets, never copied from the
+  converter's output.
+
 ## Testing against the database
 
 Tests that need a `F1ServerDbContext` go through `RepositoryFactory`, exactly like

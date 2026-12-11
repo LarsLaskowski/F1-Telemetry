@@ -4,6 +4,7 @@ using F1Server.Core.Enumerations;
 using F1Server.Core.PacketData;
 using F1Server.Core.Packets.Data;
 using F1Server.Core.Packets.Interfaces;
+using F1Server.Tests.Data;
 
 namespace F1Server.Tests;
 
@@ -173,6 +174,45 @@ public class PacketEvent2020Tests
         else
         {
             Assert.Fail("Invalid packet data, expected F1 2020!");
+        }
+    }
+
+    /// <summary>
+    /// Check the event type and all seven penalty fields of a synthetic penalty event; the infringement type 44 of
+    /// the game (unserved stop and go) passes through the insertion of the F1 2022 values
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void PacketEvent2020SyntheticPenaltyExpectedValues()
+    {
+        var writer = new SyntheticPacketWriter(2020, ConstData.F12020HeaderSize, ConstData.F12020EventSize);
+
+        writer.WriteAscii("PENA");
+        writer.WriteByte(4);
+        writer.WriteByte(44);
+        writer.WriteByte(7);
+        writer.WriteByte(12);
+        writer.WriteByte(9);
+        writer.WriteByte(15);
+        writer.WriteByte(3);
+
+        var packetData = _packetAnalyzer.GetEventData(writer.CreatePacketHeader(), writer.Content);
+
+        if (packetData is EventData eventData && eventData.PacketData?.EventDetails is IEventDataDetails2020 eventDetails)
+        {
+            Assert.AreEqual("PENA", eventData.EventCode, "Incorrect event code!");
+            Assert.AreEqual(EventType.Penalty, eventDetails.EventType, "Incorrect event type!");
+            Assert.AreEqual(PenaltyType.TimePenalty, eventDetails.PenaltyType, "Incorrect penalty type!");
+            Assert.AreEqual(InfringementType.UnservedStopAndGo, eventDetails.PenaltyInfringementType, "Incorrect infringement type!");
+            Assert.AreEqual((ushort)7, eventDetails.VehicleIndex, "Incorrect vehicle index!");
+            Assert.AreEqual((ushort)12, eventDetails.PenaltyOtherVehicleIndex, "Incorrect other vehicle index!");
+            Assert.AreEqual((ushort)9, eventDetails.PenaltyTimeGained, "Incorrect penalty time!");
+            Assert.AreEqual((ushort)15, eventDetails.PenaltyLapNumber, "Incorrect lap number!");
+            Assert.AreEqual((ushort)3, eventDetails.PenaltyPlacesGained, "Incorrect places gained!");
+        }
+        else
+        {
+            Assert.Fail("Invalid packet data, expected a F1 2020 penalty event!");
         }
     }
 
