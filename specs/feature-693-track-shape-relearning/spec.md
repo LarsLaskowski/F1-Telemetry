@@ -55,7 +55,8 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
   answers `404 Not Found`; a repeated delete of the same shape answers `404 Not Found` the second time. Whether a shape existed is decided by
   what the delete itself removed, not by a check before it, so of two concurrent deletes of one shape exactly one
   answers `204 No Content`.
-- E5: A delete that fails in the database answers `500 Internal Server Error` with an empty body; the shape stays, and the failure is
+- E5: A delete that fails in the database answers `500 Internal Server Error` without a body of its own, so with the problem-details body every such answer
+  gets ([Web API](../../docs/areas/web-api.md)); the shape stays, and the failure is
   logged and counted as every failed database write ([Storage](../../docs/areas/storage.md)).
 - E6: A delete while a session on that track and game version is running, which found the shape at its start, does
   not make that session learn; the next recorded session does. A live map already showing the outline keeps it until
@@ -91,8 +92,8 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
 - AC5: A new position for a full segment replaces its oldest position; the stored number of positions is the number
   the outline was built from; a segment never holds more than 32 positions (S5, N2).
 - AC6: `DELETE api/Tracks/Track/{trackId}/Shape/{gameVersionId}` answers `204 No Content` and removes the shape and
-  its points when one exists, `404 Not Found` when none exists and `500 Internal Server Error` with an empty
-  body when the delete fails, leaving the shape; 204 or 404 follows from what the delete removed (E4); it is logged and traced (S6, E4, E5, N3, N4).
+  its points when one exists, `404 Not Found` when none exists and `500 Internal Server Error` without a body
+  of its own when the delete fails, leaving the shape; 204 or 404 follows from what the delete removed (E4); it is logged and traced (S6, E4, E5, N3, N4).
 - AC7: After a delete, the next recorded session on that track and game version learns and stores the shape again;
   a session that found the shape at its start learns nothing (S7, E6).
 - AC8: Replaying each of the six recordings stores no shape, and the outline built from each replay, without storing
@@ -143,5 +144,6 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
   triggers once all three conditions hold, as today's trigger does (S2, AC1).
 - m3 ("stayed on the race track" in E1 is the existing race-track check including in-lap; the in-lap rule only filters
   positions): accepted — E1 states it.
-- m4 (500 body; 204/404 from the rows the delete removed, not a check before): accepted — E4, E5 and AC6 state an
-  empty 500 body and that the delete's own result decides, with concurrent deletes answering 204 once.
+- m4 (500 body; 204/404 from the rows the delete removed, not a check before): accepted — E4, E5 and AC6 state that
+  the 500 has no body of its own (corrected while planning: an empty body would break the problem-details rule of
+  [Web API](../../docs/areas/web-api.md), which every 4xx/5xx without a body of its own follows) and that the delete's own result decides, with concurrent deletes answering 204 once.
