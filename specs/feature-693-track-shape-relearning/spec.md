@@ -70,8 +70,11 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
   only a delete (S6) leads to relearning.
 - N2: Memory stays bounded: at most 32 positions per segment as today, plus per-car state for at most the cars of
   one session.
-- N3: The delete endpoint is reachable anonymously like every other endpoint and only with `DELETE`, never `GET`
-  ([Web API](../../docs/areas/web-api.md)); it touches the security area *Anonymous Web API* of `.squad/project.md`.
+- N3: The delete endpoint is reachable anonymously, but unlike the session delete without a secret
+  ([0011](../../docs/decisions/0011-the-session-code-stays-unpublished.md)), and only with `DELETE`, never `GET`
+  ([Web API](../../docs/areas/web-api.md)). Unlike every other endpoint it grants no cross-origin access, so a web
+  page of another origin cannot send it; same-origin calls and clients outside a browser can. It touches the security
+  area *Anonymous Web API* of `.squad/project.md`.
 - N4: The delete is logged (request and result) and traced as an API activity like the other track endpoints; no new
   metric.
 - N5: No new configuration: the thresholds (90 %, 2 completed laps, 0.5 m) are fixed in the code.
@@ -93,7 +96,7 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
   the outline was built from; a segment never holds more than 32 positions (S5, N2).
 - AC6: `DELETE api/Tracks/Track/{trackId}/Shape/{gameVersionId}` answers `204 No Content` and removes the shape and
   its points when one exists, `404 Not Found` when none exists and `500 Internal Server Error` without a body
-  of its own when the delete fails, leaving the shape; 204 or 404 follows from what the delete removed (E4); it is logged and traced (S6, E4, E5, N3, N4).
+  of its own when the delete fails, leaving the shape; 204 or 404 follows from what the delete removed (E4); a cross-origin preflight for it gets no `Access-Control-Allow-Origin`; it is logged and traced (S6, E4, E5, N3, N4).
 - AC7: After a delete, the next recorded session on that track and game version learns and stores the shape again;
   a session that found the shape at its start learns nothing (S7, E6).
 - AC8: Replaying each of the six recordings stores no shape, and the outline built from each replay, without storing
