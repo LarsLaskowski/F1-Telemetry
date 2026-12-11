@@ -235,7 +235,6 @@ describe('TrackMapComponent', () =>
     expect(request.cancelled).toBe(true);
     expect(getInfo()).toBe('Waiting for live positions...');
 
-    request.flush(points);
     await fixture.whenStable();
     fixture.detectChanges();
 
