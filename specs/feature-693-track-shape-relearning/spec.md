@@ -25,11 +25,14 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
   the lap has no gap longer than 50 m, then no shape is stored yet and learning goes on.
 - S2: Given the same session, when at least 90 % of the 5 m segments hold a position, no gap is longer than 50 m and
   the cars have completed at least 2 laps in total (one car twice, or two cars once each), then the shape is stored at
-  the first counted start/finish crossing at which all three hold.
+  the first start/finish crossing of any car on the race track at which all three hold, whether or not that crossing
+  itself counts a lap (E1).
 - S3: Given a car on its in-lap (driver status in lap), when it drives towards and into the pit entry, then none of
   its positions become part of the outline.
 - S4: Given a car that stands or crawls (a spin, the gravel), when it sends positions less than 0.5 m away from its
-  last accepted position, then those positions are ignored.
+  last accepted position, then those positions are ignored. Only a position the outline takes over becomes the car's
+  last accepted position; a crawling car is thinned, not excluded (at 60 Hz any car slower than about 30 m/s loses
+  some frames).
 - S5: Given a segment that already holds 32 positions, when a new position for it arrives, then the oldest of the 32
   is replaced by the new one, so later laps can outvote an early outlier.
 - S6: Given a stored shape, when an operator sends `DELETE api/Tracks/Track/{trackId}/Shape/{gameVersionId}`, then
@@ -41,15 +44,18 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
 ## Errors and edge cases
 
 - E1: A crossing counts as a completed lap only when the same car's previous crossing was seen while it stayed on the
-  race track. The first crossing after the car joined the recording, left the pit lane or returned to the race track
+  race track — active, outside the pit lane and in driver status flying lap, in lap, out lap or on track, as today;
+  the in-lap rule of S3 decides only which positions reach the outline, not whether a car is followed. The first crossing after the car joined the recording, left the pit lane or returned to the race track
   counts nothing. A flying lap that ends in an in-lap counts: the car's crossing is followed although its in-lap
   positions are not used.
 - E2: A flashback that takes a car back across the start/finish line, followed by its crossing the line again, counts
   no extra completed lap.
 - E3: Two different cars standing at the same spot are judged separately; each contributes its own first position.
 - E4: `DELETE` for a track and game version without a shape, including an unknown `trackId` or `gameVersionId`,
-  answers `404 Not Found`; a repeated delete of the same shape answers `404 Not Found` the second time.
-- E5: A delete that fails in the database answers `500 Internal Server Error`; the shape stays, and the failure is
+  answers `404 Not Found`; a repeated delete of the same shape answers `404 Not Found` the second time. Whether a shape existed is decided by
+  what the delete itself removed, not by a check before it, so of two concurrent deletes of one shape exactly one
+  answers `204 No Content`.
+- E5: A delete that fails in the database answers `500 Internal Server Error` with an empty body; the shape stays, and the failure is
   logged and counted as every failed database write ([Storage](../../docs/areas/storage.md)).
 - E6: A delete while a session on that track and game version is running, which found the shape at its start, does
   not make that session learn; the next recorded session does. A live map already showing the outline keeps it until
@@ -73,18 +79,18 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
 ## Acceptance criteria
 
 - AC1: A shape is stored only when no gap is longer than 50 m, at least 90 % of the segments hold a position and at
-  least 2 completed laps were counted over all cars, at the first counted crossing at which all three hold; one lap of
+  least 2 completed laps were counted over all cars, at the first crossing of a car on the race track at which all three hold (S2); one lap of
   one car never stores a shape; the thresholds are fixed, not configurable (S1, S2, E7, N5).
 - AC2: A completed lap is counted as E1 and E2 say: the previous crossing of the same car seen on the race track, a
   flying lap into an in-lap counted, no extra lap from a flashback across the line (E1, E2).
 - AC3: No position of a car with driver status in lap reaches the outline (S3).
-- AC4: A position of a car less than 0.5 m away from that car's last accepted position is ignored; other cars are not
-  affected (S4, E3).
+- AC4: A position of a car less than 0.5 m away from that car's last accepted position is ignored; only a position
+  taken over becomes the last accepted one; other cars are not affected (S4, E3).
 - AC5: A new position for a full segment replaces its oldest position; the stored number of positions is the number
   the outline was built from; a segment never holds more than 32 positions (S5, N2).
 - AC6: `DELETE api/Tracks/Track/{trackId}/Shape/{gameVersionId}` answers `204 No Content` and removes the shape and
-  its points when one exists, `404 Not Found` when none exists and `500 Internal Server Error` when the delete fails,
-  leaving the shape; it is logged and traced (S6, E4, E5, N3, N4).
+  its points when one exists, `404 Not Found` when none exists and `500 Internal Server Error` with an empty
+  body when the delete fails, leaving the shape; 204 or 404 follows from what the delete removed (E4); it is logged and traced (S6, E4, E5, N3, N4).
 - AC7: After a delete, the next recorded session on that track and game version learns and stores the shape again;
   a session that found the shape at its start learns nothing (S7, E6).
 - AC8: Replaying each of the six recordings stores a shape, without a schema change (N1, N6).
@@ -116,3 +122,19 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
   conditions and what a completed lap is; *Storage per track and game version* — a shape is deleted only through the
   delete endpoint and relearned afterwards; *Endpoints* and *Limits and errors* — the delete endpoint and its answers.
 - `docs/areas/web-api.md`: the list of changing endpoints under *No authentication* names deleting a track shape.
+
+## Challenge
+
+- M1 (AC8/N6 contradict AC1/E1: the six recordings end before any car completes a lap, 0 completed laps in all six,
+  so only a lap threshold of 0 lets them store a shape): accepted as a conflict between two requirements of the issue
+  (no shape after a single lap of one car; lower the thresholds rather than weaken the replay test). The fixtures
+  cannot satisfy both, so the choice is escalated to the Product Manager; AC1, AC8 and N6 stay as written until the
+  answer, and the answer is folded in here.
+- m1 (define "last accepted position"; a crawling car is thinned, not excluded): accepted — S4 and AC4 say that only a
+  position taken over updates it, and S4 that a crawling car is thinned.
+- m2 (can a crossing that counts no lap trigger the store?): accepted — yes, any crossing of a car on the race track
+  triggers once all three conditions hold, as today's trigger does (S2, AC1).
+- m3 ("stayed on the race track" in E1 is the existing race-track check including in-lap; the in-lap rule only filters
+  positions): accepted — E1 states it.
+- m4 (500 body; 204/404 from the rows the delete removed, not a check before): accepted — E4, E5 and AC6 state an
+  empty 500 body and that the delete's own result decides, with concurrent deletes answering 204 once.
