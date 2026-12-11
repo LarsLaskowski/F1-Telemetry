@@ -89,4 +89,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0020](0020-the-demo-data-script-is-checked-by-running-it.md) | The demo data script is checked by running it | Accepted | 2026-12-10 |
 | [0021](0021-track-shapes-are-stored-on-two-completed-laps.md) | A track shape is stored only after 90 % coverage and two completed laps | Accepted | 2026-12-11 |
 | [0022](0022-a-learned-track-shape-can-be-deleted.md) | A learned track shape can be deleted through the API | Accepted | 2026-12-11 |
+| [0023](0023-a-subscribing-client-receives-the-current-snapshot.md) | A subscribing client receives the current live positions snapshot from the hub | Proposed | 2026-12-11 |
 <!-- project:end index -->
