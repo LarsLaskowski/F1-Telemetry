@@ -112,7 +112,8 @@ endpoints it calls are described in the domain areas.
   track without a learned outline shows a stored picture instead (see [Track shapes](track-shapes.md)).
 - The switch *Tracks with sessions* is on when the page opens; then only tracks with at least one stored session
   are shown. Switching it off shows every track, and every change of either switch reloads the list; a newer load
-  replaces a pending one, and fastest laps and outlines are requested only for the tracks shown.
+  replaces a pending one, and fastest laps are requested only for the tracks shown and outlines only for those the
+  list marks as having one.
 - The line `<n> Sessions` of a track with sessions is a link to its Track sessions page; a track without sessions
   shows the line as plain text.
 - The switch *With reference time* adds the track's reference lap time to the card and the difference to it to every

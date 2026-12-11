@@ -4,6 +4,7 @@ export interface TrackViewApiData
   trackNumber: number;
   trackName: string;
   hasSession: boolean;
+  hasShape: boolean;
   sessions: number;
   referenceLapTime: string;
 }

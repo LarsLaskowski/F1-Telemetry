@@ -20,12 +20,17 @@ public class TrackViewData
     /// <summary>
     /// Name of track
     /// </summary>
-    public string TrackName { get; set; }
+    public string TrackName { get; set; } = string.Empty;
 
     /// <summary>
     /// Flag session exists
     /// </summary>
     public bool HasSession { get; set; }
+
+    /// <summary>
+    /// Flag a learned shape of any game version exists, filled only in the track list
+    /// </summary>
+    public bool HasShape { get; set; }
 
     /// <summary>
     /// Number of stored sessions
@@ -35,7 +40,7 @@ public class TrackViewData
     /// <summary>
     /// Lap reference time
     /// </summary>
-    public string ReferenceLapTime { get; set; }
+    public string? ReferenceLapTime { get; set; }
 
     #endregion // Properties
 }

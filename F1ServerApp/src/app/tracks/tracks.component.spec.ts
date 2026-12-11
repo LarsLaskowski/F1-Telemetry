@@ -11,21 +11,22 @@ const baseUrl = 'http://server/';
 const tracksUrl = baseUrl + 'api/tracks';
 
 // Track of the track list, the database id (trackId) differs from the track number
-function createTrack(trackId: number, trackName: string, hasSession: boolean, sessions: number): TrackViewApiData
+function createTrack(trackId: number, trackName: string, hasSession: boolean, hasShape: boolean, sessions: number): TrackViewApiData
 {
   return {
     trackId: trackId,
     trackNumber: trackId + 100,
     trackName: trackName,
     hasSession: hasSession,
+    hasShape: hasShape,
     sessions: sessions,
     referenceLapTime: '01:30.000'
   };
 }
 
 // Track with sessions (id 11) and track without sessions (id 22)
-const withSessions = createTrack(11, 'Abu Dhabi', true, 3);
-const withoutSessions = createTrack(22, 'Baku', false, 0);
+const withSessions = createTrack(11, 'Abu Dhabi', true, true, 3);
+const withoutSessions = createTrack(22, 'Baku', false, true, 0);
 const allTracks = [withSessions, withoutSessions];
 
 describe('TracksComponent', () =>
@@ -183,6 +184,20 @@ describe('TracksComponent', () =>
     expect(httpTesting.match(baseUrl + 'api/fastestlap/fastestlap/11').length, 'laps of the shown track').toBe(1);
     expect(httpTesting.match(baseUrl + 'api/tracks/track/11/shape').length, 'shape of the shown track').toBe(1);
     expect(httpTesting.match(baseUrl + 'api/fastestlap/fastestlap/22').length, 'laps of the hidden track').toBe(0);
+    expect(httpTesting.match(baseUrl + 'api/tracks/track/22/shape').length, 'shape of the hidden track').toBe(0);
+  });
+
+  // AC3
+  it('AC3: requests outlines only for shown tracks with a learned outline', () =>
+  {
+    const unlearned = createTrack(33, 'Cairo', true, false, 2);
+
+    fixture.detectChanges();
+    answerList([withSessions, unlearned, withoutSessions]);
+
+    expect(httpTesting.match(baseUrl + 'api/tracks/track/11/shape').length, 'shape of the learned track').toBe(1);
+    expect(httpTesting.match(baseUrl + 'api/fastestlap/fastestlap/33').length, 'laps of the unlearned track').toBe(1);
+    expect(httpTesting.match(baseUrl + 'api/tracks/track/33/shape').length, 'shape of the unlearned track').toBe(0);
     expect(httpTesting.match(baseUrl + 'api/tracks/track/22/shape').length, 'shape of the hidden track').toBe(0);
   });
 

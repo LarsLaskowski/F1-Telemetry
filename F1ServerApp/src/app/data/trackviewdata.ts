@@ -52,7 +52,10 @@ export class TrackViewData
 
         if (this.httpClient != null)
         {
-          this.loadShape(this.httpClient, onUpdate);
+          if (trackData.hasShape)
+          {
+            this.loadShape(this.httpClient, onUpdate);
+          }
 
           this.isLoadingLaps = true;
 
