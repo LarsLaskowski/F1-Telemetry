@@ -55,7 +55,7 @@ public class TrackServiceTests
     public async Task TrackServiceGetTracksAsyncTrackWithStoredShapeHasShape()
     {
         var trackId = ControllerTestData.AddTrack();
-        var gameVersionId = ControllerTestData.AddGameVersion(2024);
+        var gameVersionId = ControllerTestData.AddGameVersion(3820);
 
         TrackShapeTestData.StoreTestShape(trackId, gameVersionId);
 
@@ -74,7 +74,7 @@ public class TrackServiceTests
     {
         var shapeTrackId = ControllerTestData.AddTrack();
         var plainTrackId = ControllerTestData.AddTrack();
-        var gameVersionId = ControllerTestData.AddGameVersion(2024);
+        var gameVersionId = ControllerTestData.AddGameVersion(3821);
 
         TrackShapeTestData.StoreTestShape(shapeTrackId, gameVersionId);
 
@@ -95,8 +95,8 @@ public class TrackServiceTests
     {
         var trackId = ControllerTestData.AddTrack();
 
-        TrackShapeTestData.StoreTestShape(trackId, ControllerTestData.AddGameVersion(2023));
-        TrackShapeTestData.StoreTestShape(trackId, ControllerTestData.AddGameVersion(2024));
+        TrackShapeTestData.StoreTestShape(trackId, ControllerTestData.AddGameVersion(3822));
+        TrackShapeTestData.StoreTestShape(trackId, ControllerTestData.AddGameVersion(3823));
 
         var entry = await GetTrackEntryAsync(trackId).ConfigureAwait(false);
 
