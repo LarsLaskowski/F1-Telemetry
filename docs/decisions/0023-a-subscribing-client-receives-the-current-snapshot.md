@@ -9,8 +9,8 @@
 ## Context
 
 The broadcaster sends each snapshot once, and no snapshot is created while the session time stands still (a paused
-game). A client that joined the group `LivePositions` after the last snapshot was sent therefore drew nothing until the
-game continued, although the server held a current snapshot. The hub is a broadcast channel whose methods return no
+game). A client that subscribed to the live positions after the last snapshot was sent therefore drew nothing until
+the game continued, although the server held a current snapshot. The hub is a broadcast channel whose methods return no
 data (`docs/ARCHITECTURE.md`, *Web API & real-time updates*).
 
 ## Options considered
