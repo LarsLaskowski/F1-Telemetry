@@ -4,8 +4,10 @@ using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Service.Tracks;
+using F1Server.Tests.Data;
 using F1Server.WebApi.Controllers;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -38,6 +40,28 @@ public class TracksControllerTests
     private static TracksController CreateController()
     {
         return new TracksController(NullLogger<TracksController>.Instance, new TrackService());
+    }
+
+    /// <summary>
+    /// Stores a complete straight test shape of a track for a game version
+    /// </summary>
+    /// <param name="trackDbId">Database id of the track</param>
+    /// <param name="gameVersionDbId">Database id of the game version</param>
+    private static void StoreTestShape(long trackDbId, long gameVersionDbId)
+    {
+        const int trackLength = 300;
+
+        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
+
+        foreach (var lapDistance in Enumerable.Range(0, trackLength))
+        {
+            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, lapDistance, 0f, 0f));
+        }
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, recorder, gameVersionDbId), "The test shape must be stored!");
+        }
     }
 
     #endregion // Static methods
@@ -217,6 +241,109 @@ public class TracksControllerTests
         var result = await controller.GetTrackShape(771999998L, 771999997L).ConfigureAwait(false);
 
         Assert.IsInstanceOfType<NotFoundResult>(result, "A track without learned shape must be answered with not found!");
+    }
+
+    /// <summary>
+    /// Verifies that deleting an existing shape is answered with no content and removes the shape
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TracksControllerDeleteTrackShapeExistingShapeReturnsNoContent()
+    {
+        const long trackDbId = 771900011;
+        const long gameVersionDbId = 771900012;
+
+        StoreTestShape(trackDbId, gameVersionDbId);
+
+        var controller = CreateController();
+
+        var result = await controller.DeleteTrackShape(trackDbId, gameVersionDbId).ConfigureAwait(false);
+
+        var points = await new TrackService().GetTrackShapeAsync(trackDbId, gameVersionDbId).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<NoContentResult>(result, "Deleting an existing shape must be answered with no content!");
+        Assert.IsNull(points, "The deleted shape must no longer be found!");
+    }
+
+    /// <summary>
+    /// Verifies that deleting a shape that was never learned is answered with not found
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TracksControllerDeleteTrackShapeMissingShapeReturnsNotFound()
+    {
+        var controller = CreateController();
+
+        var result = await controller.DeleteTrackShape(771999995L, 771999994L).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<NotFoundResult>(result, "Deleting a shape that does not exist must be answered with not found!");
+    }
+
+    /// <summary>
+    /// Verifies that the second deletion of the same shape is answered with not found, as the first one removed it
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TracksControllerDeleteTrackShapeTwiceReturnsNotFound()
+    {
+        const long trackDbId = 771900013;
+        const long gameVersionDbId = 771900014;
+
+        StoreTestShape(trackDbId, gameVersionDbId);
+
+        var controller = CreateController();
+
+        var firstResult = await controller.DeleteTrackShape(trackDbId, gameVersionDbId).ConfigureAwait(false);
+
+        var secondResult = await controller.DeleteTrackShape(trackDbId, gameVersionDbId).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<NoContentResult>(firstResult, "The first deletion must remove the shape and be answered with no content!");
+        Assert.IsInstanceOfType<NotFoundResult>(secondResult, "The second deletion finds no shape and must be answered with not found!");
+    }
+
+    /// <summary>
+    /// Verifies that a failed deletion is answered with an internal server error without a body of its own and leaves the
+    /// shape
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TracksControllerDeleteTrackShapeFailingDeleteReturnsInternalServerError()
+    {
+        const long trackDbId = 771900015;
+        const long gameVersionDbId = 771900016;
+
+        StoreTestShape(trackDbId, gameVersionDbId);
+
+        var controller = new TracksController(NullLogger<TracksController>.Instance, new FailingTrackService());
+
+        var result = await controller.DeleteTrackShape(trackDbId, gameVersionDbId).ConfigureAwait(false);
+
+        var points = await new TrackService().GetTrackShapeAsync(trackDbId, gameVersionDbId).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<StatusCodeResult>(result, "A failed deletion must be answered with a status code without a body of its own!");
+        Assert.AreEqual(StatusCodes.Status500InternalServerError, ((StatusCodeResult)result).StatusCode, "A failed deletion must be answered with an internal server error!");
+        Assert.IsNotNull(points, "A failed deletion must leave the shape!");
+    }
+
+    /// <summary>
+    /// Verifies that a deletion logs its request and its result
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TracksControllerDeleteTrackShapeLogsRequestAndResult()
+    {
+        var logger = new TypedRecordingLogger<TracksController>();
+
+        var controller = new TracksController(logger, new TrackService());
+
+        await controller.DeleteTrackShape(771999993L, 771999992L).ConfigureAwait(false);
+
+        Assert.AreSequenceEqual(["DeletingTrackShape", "TrackShapeDeleted"], logger.EventNames.ToList(), "The deletion must log its request and its result!");
     }
 
     #endregion // Methods

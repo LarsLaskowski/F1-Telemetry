@@ -127,6 +127,39 @@ public class PacketProcessorTrackShapeTests
     }
 
     /// <summary>
+    /// Replays a recording through a new packet processor, so every replay starts a new session
+    /// </summary>
+    /// <param name="packets">Packets of the recording</param>
+    /// <returns>Track shape recorder of the session at the end of the recording and database id of the game version</returns>
+    private static (TrackShapeRecorder? Recorder, long GameVersionDbId) ReplayRecording(List<ReceivedPacketData> packets)
+    {
+        using (var packetProcessor = CreatePacketProcessor(new F1ServerApplicationData()))
+        {
+            foreach (var packet in packets)
+            {
+                packetProcessor.ProcessPacket(packet);
+            }
+
+            return (packetProcessor.Session?.TrackShapeRecorder, packetProcessor.CurrentGameInfo.DbId);
+        }
+    }
+
+    /// <summary>
+    /// Removes the stored shape of a track for a game version through the repository, independent of the service under
+    /// test, so the other tests of the track find no shape
+    /// </summary>
+    /// <param name="trackDbId">Database id of the track</param>
+    /// <param name="gameVersionDbId">Database id of the game version</param>
+    private static void RemoveStoredShape(long trackDbId, long gameVersionDbId)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            dbFactory.GetRepository<TrackShapeRepository>()
+                     ?.RemoveWhere(shape => shape.TrackId == trackDbId && shape.GameVersionId == gameVersionDbId);
+        }
+    }
+
+    /// <summary>
     /// Returns the track with the given game track id, the track is added when the test database does not contain it yet
     /// </summary>
     /// <param name="trackId">Track id of the game</param>
@@ -357,6 +390,47 @@ public class PacketProcessorTrackShapeTests
         Assert.IsLessThan(10d, positionDistances[(int)(positionDistances.Count * 0.95)], $"{fileName}: The recorded positions must lie on the outline!");
 
         VerifyLivePositions(fileName, appData.LivePositions, points, track.Id, gameVersionDbId);
+    }
+
+    /// <summary>
+    /// Verifies that a session finding a stored shape at its start records no shape, and that the next session after the
+    /// shape was deleted records the shape again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task PacketProcessorReplayAfterShapeDeleteRecordsShapeAgainAsync()
+    {
+        AddSeedDriversAndTeams();
+
+        var packets = ReadRecording("F1-2022-Austria-Qualifying1.packets.gz");
+        var track = GetOrAddTrack(17);
+
+        var (firstRecorder, gameVersionDbId) = ReplayRecording(packets);
+
+        try
+        {
+            Assert.IsNotNull(firstRecorder, "The first session must record the track shape!");
+
+            using (var dbFactory = RepositoryFactory.CreateInstance())
+            {
+                Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, firstRecorder, gameVersionDbId), "The shape of the first session must be stored!");
+            }
+
+            var (recorderWithStoredShape, _) = ReplayRecording(packets);
+
+            var deletedShapes = await new TrackService().DeleteTrackShapeAsync(track.Id, gameVersionDbId).ConfigureAwait(false);
+
+            var (recorderAfterDelete, _) = ReplayRecording(packets);
+
+            Assert.IsNull(recorderWithStoredShape, "A session that finds the shape at its start must learn nothing!");
+            Assert.AreEqual(1, deletedShapes, "The stored shape must be deleted!");
+            Assert.IsNotNull(recorderAfterDelete, "The next session after the deletion must learn the shape again!");
+        }
+        finally
+        {
+            RemoveStoredShape(track.Id, gameVersionDbId);
+        }
     }
 
     #endregion // Methods

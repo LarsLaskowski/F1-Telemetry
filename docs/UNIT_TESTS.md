@@ -68,6 +68,8 @@ where it lives and what it stands in for; how it behaves is read in its code.
   argument included.
 - `FailingSessionService` — `F1Server.Tests/WebApi/Controllers/`; a `SessionService` counting its session list loads
   (`LoadCount`) and failing the first given number of them.
+- `FailingTrackService` — `F1Server.Tests/WebApi/Controllers/`; a `TrackService` whose track shape deletion fails
+  (`DeleteTrackShapeAsync` returns −1) without deleting anything.
 - `RecordingTelemetryWriter` — `F1Server.Tests/Processors/`; an `ITelemetryWriter` counting the written data.
 - `ThrowingJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` that fails.
 - `RecordingLogger` — `F1Server.Tests/Data/`; an `ILogger` enabled for every level, recording the event names written; `TypedRecordingLogger<T>` beside it is the same for an `ILogger<T>`.

@@ -222,6 +222,58 @@ public class RepositoryBaseTests
     }
 
     /// <summary>
+    /// Verifies that RemoveWhereAsync removes all matching entities, returns the removed count and leaves non-matching
+    /// entities untouched
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task RepositoryBaseRemoveWhereAsyncRemovesMatchingEntities()
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var repository = dbFactory.GetRepository<NationalityRepository>();
+
+            Assert.IsNotNull(repository, "Repository should be resolvable!");
+
+            var entities = new[]
+                           {
+                               new NationalityEntity
+                               {
+                                   NationalityGameId = 9018,
+                                   Name = "RemoveWhereAsyncTestA"
+                               },
+                               new NationalityEntity
+                               {
+                                   NationalityGameId = 9019,
+                                   Name = "RemoveWhereAsyncTestB"
+                               }
+                           };
+
+            var isAdded = repository.AddRange(entities);
+
+            Assert.IsTrue(isAdded, "Adding the test entities should succeed!");
+
+            var removedCount = await repository.RemoveWhereAsync(n => n.NationalityGameId == 9018)
+                                               .ConfigureAwait(false);
+
+            Assert.AreEqual(1, removedCount, "RemoveWhereAsync should remove exactly the matching entity!");
+
+            var query = repository.GetQuery();
+
+            Assert.IsNotNull(query, "Query should be resolvable!");
+
+            var remainingNames = await query.Where(n => n.NationalityGameId == 9018 || n.NationalityGameId == 9019)
+                                            .Select(n => n.Name)
+                                            .ToListAsync(TestContext.CancellationToken)
+                                            .ConfigureAwait(false);
+
+            Assert.DoesNotContain("RemoveWhereAsyncTestA", remainingNames, "The matching entity should be removed!");
+            Assert.Contains("RemoveWhereAsyncTestB", remainingNames, "The non-matching entity should still be present!");
+        }
+    }
+
+    /// <summary>
     /// Verifies that RemoveRange removes all matching entities and leaves non-matching entities untouched
     /// </summary>
     [TestMethod]

@@ -229,6 +229,37 @@ public class TrackShapeRepositoryTests
     }
 
     /// <summary>
+    /// Verifies that deleting the shape of a track for one game version removes only that shape and keeps the shape of
+    /// the same track for another game version
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public async Task TrackServiceDeleteTrackShapeOtherGameVersionKeepsShapeAsync()
+    {
+        const long trackDbId = 910007;
+        const long otherGameVersionDbId = GameVersionDbId + 1;
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId), GameVersionDbId), "The shape of the deleted game version must be stored!");
+            Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, CreateCompleteRecorder(trackDbId), otherGameVersionDbId), "The shape of the other game version must be stored!");
+        }
+
+        var trackService = new TrackService();
+
+        var deletedShapes = await trackService.DeleteTrackShapeAsync(trackDbId, GameVersionDbId).ConfigureAwait(false);
+
+        var deletedPoints = await trackService.GetTrackShapeAsync(trackDbId, GameVersionDbId).ConfigureAwait(false);
+        var keptPoints = await trackService.GetTrackShapeAsync(trackDbId, otherGameVersionDbId).ConfigureAwait(false);
+
+        Assert.AreEqual(1, deletedShapes, "Exactly the shape of the requested game version must be deleted!");
+        Assert.IsNull(deletedPoints, "The deleted shape must no longer be found!");
+        Assert.IsNotNull(keptPoints, "The shape of another game version must be kept!");
+        Assert.HasCount(TrackLength / 5, keptPoints, "Every point of the kept shape must be kept!");
+    }
+
+    /// <summary>
     /// Verifies that no latest shape is returned for a track that was not learned yet
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
