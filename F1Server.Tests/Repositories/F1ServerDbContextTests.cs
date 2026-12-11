@@ -1,5 +1,8 @@
 using F1Server.Core.Exceptions;
 using F1Server.Db.Entity;
+using F1Server.Db.Entity.Tables;
+
+using Microsoft.EntityFrameworkCore;
 
 using MySqlConnector;
 
@@ -266,6 +269,30 @@ public class F1ServerDbContextTests
 
         Assert.AreEqual(MariaDbVersionUnreadable, exception.Message, "The exception must name the unreadable server version!");
         Assert.IsInstanceOfType<MySqlException>(exception.InnerException, "The connection error must be kept as inner exception!");
+    }
+
+    /// <summary>
+    /// Test to verify that the foreign key of the track shape points cascades on delete in the model, so deleting a
+    /// shape removes its points in the same statement
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void F1ServerDbContextTrackShapePointForeignKeyCascadesOnDelete()
+    {
+        var options = new DbContextOptionsBuilder<F1ServerDbContext>().UseInMemoryDatabase(nameof(F1ServerDbContextTrackShapePointForeignKeyCascadesOnDelete))
+                                                                      .Options;
+
+        using (var dbContext = new F1ServerDbContext(options))
+        {
+            var pointEntityType = dbContext.Model.FindEntityType(typeof(TrackShapePointEntity));
+
+            Assert.IsNotNull(pointEntityType, "The track shape points must be part of the model!");
+
+            var foreignKey = pointEntityType.GetForeignKeys()
+                                            .Single(key => key.PrincipalEntityType.ClrType == typeof(TrackShapeEntity));
+
+            Assert.AreEqual(DeleteBehavior.Cascade, foreignKey.DeleteBehavior, "Deleting a track shape must remove its points by the foreign key cascade!");
+        }
     }
 
     #endregion // Methods

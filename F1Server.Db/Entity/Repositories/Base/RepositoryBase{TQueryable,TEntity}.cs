@@ -105,7 +105,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error adding entity object!");
+            Logger?.AddEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -135,7 +135,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error adding entity object!");
+            Logger?.AddEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -165,7 +165,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error updating range of entities!");
+            Logger?.UpdateRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -199,7 +199,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error inserting batch of entities!");
+            Logger?.InsertBatchFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -252,7 +252,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error adding or refreshing entity object!");
+            Logger?.AddOrRefreshEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -281,7 +281,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error updating range of entities!");
+            Logger?.UpdateRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -310,7 +310,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error updating range of entities!");
+            Logger?.UpdateRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -347,7 +347,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error refreshing entity object!");
+            Logger?.RefreshEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -384,7 +384,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error refreshing entity object!");
+            Logger?.RefreshEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -419,7 +419,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error refreshing range of entity objects!");
+            Logger?.RefreshRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -454,7 +454,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error refreshing range of entity objects!");
+            Logger?.RefreshRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -493,7 +493,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing an entity object!");
+            Logger?.RemoveEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -532,7 +532,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing an entity object!");
+            Logger?.RemoveEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -553,10 +553,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
 
         try
         {
-            // Auto-included navigations are not needed for deleting and would drop rows whose principals are missing
-            var query = _dbContext.Set<TEntity>()
-                                  .IgnoreAutoIncludes()
-                                  .Where(expression);
+            var query = GetRemoveQuery(expression);
 
             if (_dbContext.Database.IsRelational())
             {
@@ -576,7 +573,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing a range of entity objects!");
+            Logger?.RemoveRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -610,7 +607,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing a range of entity objects!");
+            Logger?.RemoveRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -655,7 +652,49 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing entity objects with a set-based delete!");
+            Logger?.SetBasedDeleteFailed(ex);
+
+            LastError = ex.ToString();
+        }
+
+        return removedCount;
+    }
+
+    /// <summary>
+    /// Remove all entity objects matching the expression with a single set-based statement without blocking the calling thread
+    /// </summary>
+    /// <param name="expression">Expression</param>
+    /// <returns>Number of removed entities, or -1 if an exception occurred (see <see cref="LastError"/>)</returns>
+    public async Task<int> RemoveWhereAsync(Expression<Func<TEntity, bool>> expression)
+    {
+        var removedCount = -1;
+
+        LastError = string.Empty;
+
+        try
+        {
+            var query = GetRemoveQuery(expression);
+
+            if (_dbContext.Database.IsRelational())
+            {
+                removedCount = await query.ExecuteDeleteAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                // Set-based deletes are not supported by non-relational providers (e.g. InMemory), so fall back to load-and-remove
+                var entities = await query.ToListAsync().ConfigureAwait(false);
+
+                _dbContext.Set<TEntity>()
+                          .RemoveRange(entities);
+
+                await _dbContext.SaveChangesAsync().ConfigureAwait(false);
+
+                removedCount = entities.Count;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger?.SetBasedDeleteFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -685,7 +724,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error executing raw SQL - statement: {SqlStatement}!", sqlStatement);
+            Logger?.RawSqlFailed(ex, sqlStatement);
 
             LastError = ex.ToString();
         }
@@ -715,6 +754,19 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
 
         return Expression.Lambda<Func<IQueryable<TEntity>, TQueryable>>(Expression.New(constructor, parameter), parameter)
                          .Compile();
+    }
+
+    /// <summary>
+    /// Creates the query selecting the entities to remove. Auto-included navigations are not needed for deleting and
+    /// would drop rows whose principals are missing
+    /// </summary>
+    /// <param name="expression">Expression</param>
+    /// <returns>Query</returns>
+    private IQueryable<TEntity> GetRemoveQuery(Expression<Func<TEntity, bool>> expression)
+    {
+        return _dbContext.Set<TEntity>()
+                         .IgnoreAutoIncludes()
+                         .Where(expression);
     }
 
     #endregion // Methods

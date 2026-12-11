@@ -130,20 +130,22 @@ public class MotionProcessorTests
     }
 
     /// <summary>
-    /// Drives one lap on the circular track, every frame sends the motion packet first and the lap data packet afterwards like the game
+    /// Drives laps on the circular track, every frame sends the motion packet first and the lap data packet afterwards
+    /// like the game, the car crosses the start/finish line once per lap and drives two more frames afterwards
     /// </summary>
     /// <param name="gameVersion">Game version</param>
     /// <param name="sessionRuntimeData">Session runtime data</param>
     /// <param name="step">Driven distance between two frames in meters</param>
-    private static void DriveLap(int gameVersion, SessionRuntimeData sessionRuntimeData, float step)
+    /// <param name="laps">Number of driven laps</param>
+    private static void DriveLaps(int gameVersion, SessionRuntimeData sessionRuntimeData, float step, int laps)
     {
         var gameInfo = CreateGameInfo(gameVersion);
         var motionProcessor = new MotionProcessor(TestData.ServiceProvider, CreatePacketHeader(gameVersion, PacketTypes.Motion, 0), gameInfo);
         var lapDataProcessor = new LapDataProcessor(TestData.ServiceProvider, CreatePacketHeader(gameVersion, PacketTypes.LapData, 0), gameInfo);
         var frameIdentifier = 1u;
 
-        // The shape is ready after crossing the start/finish line and stored with the motion packet of the following frame
-        for (var lapDistance = 0f; lapDistance < TrackLength + (2 * step); lapDistance += step)
+        // The shape is ready after a crossing of the start/finish line and stored with the motion packet of the following frame
+        for (var lapDistance = 0f; lapDistance < (laps * TrackLength) + (2 * step); lapDistance += step)
         {
             var currentLapDistance = lapDistance % TrackLength;
 
@@ -264,30 +266,61 @@ public class MotionProcessorTests
     }
 
     /// <summary>
-    /// Verifies that one driven lap of motion and lap data packets is learned and stored as track shape
+    /// Verifies that three driven laps of motion and lap data packets are learned and stored as track shape at the
+    /// crossing that completes the second lap, the first crossing of the car completes no lap
     /// </summary>
     /// <param name="gameVersion">Game version</param>
     /// <param name="trackDbId">Database id of the recorded track</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
     [TestMethod]
+    [TestCategory("AC8")]
     [DataRow(2021, 940021L)]
     [DataRow(2022, 940022L)]
     [DataRow(2023, 940023L)]
     [DataRow(2024, 940024L)]
     [DataRow(2025, 940025L)]
     [DataRow(2026, 940026L)]
-    public async Task MotionProcessorProcessDrivenLapStoresTrackShapeAsync(int gameVersion, long trackDbId)
+    public async Task MotionProcessorProcessThreeLapsStoresTrackShapeAsync(int gameVersion, long trackDbId)
     {
         var sessionRuntimeData = CreateSessionRuntimeData(gameVersion, trackDbId);
 
-        DriveLap(gameVersion, sessionRuntimeData, 3f);
+        DriveLaps(gameVersion, sessionRuntimeData, 3f, 3);
 
         var points = await new TrackService().GetTrackShapeAsync(trackDbId, GameVersionDbId).ConfigureAwait(false);
 
         Assert.IsTrue(sessionRuntimeData.TrackShapeRecorder?.IsFinished, $"F1 {gameVersion}: The recording must be finished after storing the shape!");
-        Assert.IsNotNull(points, $"F1 {gameVersion}: The driven lap must be stored as track shape!");
+        Assert.AreEqual(TrackShapeRecorder.MinCompletedLaps, sessionRuntimeData.TrackShapeRecorder?.CompletedLaps, $"F1 {gameVersion}: The shape must be stored at the crossing that completes the second lap!");
+        Assert.IsNotNull(points, $"F1 {gameVersion}: The driven laps must be stored as track shape!");
         Assert.HasCount(TrackLength / 5, points, $"F1 {gameVersion}: The track shape must contain one point every 5 meters!");
         Assert.AreEqual(TrackLength / (2 * Math.PI), points[0].PositionX, 0.5, $"F1 {gameVersion}: The first point must lie on the start/finish line!");
+    }
+
+    /// <summary>
+    /// Verifies that one driven lap of one car is not stored, although it covers the whole track, and the recording continues
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    /// <param name="trackDbId">Database id of the recorded track</param>
+    [TestMethod]
+    [TestCategory("AC8")]
+    [DataRow(2021, 940031L)]
+    [DataRow(2022, 940032L)]
+    [DataRow(2023, 940033L)]
+    [DataRow(2024, 940034L)]
+    [DataRow(2025, 940035L)]
+    [DataRow(2026, 940036L)]
+    public void MotionProcessorProcessOneLapStoresNoTrackShape(int gameVersion, long trackDbId)
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(gameVersion, trackDbId);
+
+        DriveLaps(gameVersion, sessionRuntimeData, 3f, 1);
+
+        Assert.IsTrue(sessionRuntimeData.TrackShapeRecorder?.Builder.IsComplete, $"F1 {gameVersion}: The driven lap must cover the whole track!");
+        Assert.IsFalse(sessionRuntimeData.TrackShapeRecorder?.IsFinished, $"F1 {gameVersion}: The recording must continue after one lap!");
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            Assert.IsFalse(TrackShapeStorage.ExistsShape(dbFactory, trackDbId, GameVersionDbId), $"F1 {gameVersion}: One lap of one car must not be stored!");
+        }
     }
 
     /// <summary>

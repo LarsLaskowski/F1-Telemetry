@@ -63,5 +63,22 @@ internal static partial class TracksControllerLog
     [LoggerMessage(EventId = 7, Level = LogLevel.Information, Message = "Latest track shape loading ({TrackId})...")]
     public static partial void LoadingLatestTrackShape(this ILogger logger, long trackId);
 
+    /// <summary>
+    /// Logs the start of the deletion of a track shape
+    /// </summary>
+    /// <param name="logger">Logger instance</param>
+    /// <param name="trackId">Id of the track</param>
+    /// <param name="gameVersionId">Id of the game version</param>
+    [LoggerMessage(EventId = 8, Level = LogLevel.Information, Message = "Track shape deleting ({TrackId}, game version {GameVersionId})...")]
+    public static partial void DeletingTrackShape(this ILogger logger, long trackId, long gameVersionId);
+
+    /// <summary>
+    /// Logs the number of deleted track shapes
+    /// </summary>
+    /// <param name="logger">Logger instance</param>
+    /// <param name="deletedShapes">Number of deleted shapes</param>
+    [LoggerMessage(EventId = 9, Level = LogLevel.Information, Message = "Track shape deleted ({DeletedShapes}).")]
+    public static partial void TrackShapeDeleted(this ILogger logger, int deletedShapes);
+
     #endregion // Methods
 }

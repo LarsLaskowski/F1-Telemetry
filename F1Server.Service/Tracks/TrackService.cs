@@ -1,4 +1,6 @@
-﻿using F1Server.Data;
+﻿using System.Globalization;
+
+using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
@@ -47,7 +49,7 @@ public class TrackService
                                                             TrackName = obj.Name,
                                                             HasSession = uniqueSessionTracks != null && uniqueSessionTracks.Contains(obj.Id),
                                                             Sessions = sessionQuery != null ? sessionQuery.Count(s => s.TrackId == obj.Id) : 0,
-                                                            ReferenceLapTime = TimeSpan.FromMilliseconds(obj.LapReferenceTime, 0).ToString(@"mm\:ss\.fff")
+                                                            ReferenceLapTime = TimeSpan.FromMilliseconds(obj.LapReferenceTime, 0).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture)
                                                         })
                                          .ToListAsync()
                                          .ConfigureAwait(false);
@@ -168,6 +170,28 @@ public class TrackService
         return points;
     }
 
+    /// <summary>
+    /// Deletes the learned shape of a track for a game version, the shape is learned again by the next session
+    /// </summary>
+    /// <param name="trackId">Database id of the track</param>
+    /// <param name="gameVersionId">Database id of the game version</param>
+    /// <returns>Number of removed shapes, 0 if none existed, -1 if the deletion failed</returns>
+    public virtual async Task<int> DeleteTrackShapeAsync(long trackId, long gameVersionId)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var shapeRepository = dbFactory.GetRepository<TrackShapeRepository>();
+
+            if (shapeRepository is null)
+            {
+                return -1;
+            }
+
+            // The points are removed by the foreign key cascade of the same statement
+            return await shapeRepository.RemoveWhereAsync(s => s.TrackId == trackId && s.GameVersionId == gameVersionId).ConfigureAwait(false);
+        }
+    }
+
     #endregion // Methods
 
     #region Private methods
@@ -179,17 +203,18 @@ public class TrackService
     /// <returns>Points ordered from the start/finish line</returns>
     private static List<TrackShapePointData> ToPointData(TrackShapeEntity shape)
     {
-        return shape.Points
-                    .OrderBy(p => p.PointIndex)
-                    .Select(p => new TrackShapePointData
-                                 {
-                                     PointIndex = p.PointIndex,
-                                     LapDistance = p.LapDistance,
-                                     PositionX = p.PositionX,
-                                     PositionY = p.PositionY,
-                                     PositionZ = p.PositionZ
-                                 })
-                    .ToList();
+        return [
+                   .. shape.Points
+                           .OrderBy(p => p.PointIndex)
+                           .Select(p => new TrackShapePointData
+                                        {
+                                            PointIndex = p.PointIndex,
+                                            LapDistance = p.LapDistance,
+                                            PositionX = p.PositionX,
+                                            PositionY = p.PositionY,
+                                            PositionZ = p.PositionZ
+                                        })
+               ];
     }
 
     #endregion // Private methods

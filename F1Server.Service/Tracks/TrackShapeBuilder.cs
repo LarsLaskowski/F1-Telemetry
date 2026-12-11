@@ -24,7 +24,8 @@ public class TrackShapeBuilder
     public const float DefaultMaxGap = 50f;
 
     /// <summary>
-    /// Maximum number of positions kept per segment, further positions do not improve the median noticeably
+    /// Maximum number of positions kept per segment, further positions do not improve the median noticeably. A full
+    /// segment drops its oldest position for a new one
     /// </summary>
     public const int MaxSamplesPerSegment = 32;
 
@@ -39,9 +40,9 @@ public class TrackShapeBuilder
     #region Fields
 
     /// <summary>
-    /// Collected positions, one list per segment of <see cref="PointSpacing"/> meters
+    /// Collected positions, one queue per segment of <see cref="PointSpacing"/> meters, the oldest position first
     /// </summary>
-    private readonly List<TrackShapeSample>[] _segments;
+    private readonly Queue<TrackShapeSample>[] _segments;
 
     /// <summary>
     /// Maximum number of consecutive segments without any position
@@ -79,7 +80,7 @@ public class TrackShapeBuilder
 
         var segmentCount = (int)Math.Ceiling(trackLength / pointSpacing);
 
-        _segments = new List<TrackShapeSample>[segmentCount];
+        _segments = new Queue<TrackShapeSample>[segmentCount];
         _maxGapSegments = (int)(maxGap / pointSpacing);
     }
 
@@ -108,7 +109,7 @@ public class TrackShapeBuilder
     public int FilledSegments { get; private set; }
 
     /// <summary>
-    /// Number of accepted positions
+    /// Number of positions currently held, a full segment replaces its oldest position and keeps its count
     /// </summary>
     public int SampleCount { get; private set; }
 
@@ -116,6 +117,11 @@ public class TrackShapeBuilder
     /// Is the whole lap covered without a gap larger than the allowed maximum gap?
     /// </summary>
     public bool IsComplete { get; private set; }
+
+    /// <summary>
+    /// Share of the segments with at least one position, between 0 and 1
+    /// </summary>
+    public float FilledRatio => FilledSegments / (float)SegmentCount;
 
     #endregion // Properties
 
@@ -125,7 +131,7 @@ public class TrackShapeBuilder
     /// Adds a car position
     /// </summary>
     /// <param name="sample">Position with lap distance</param>
-    /// <returns><see langword="true"/> if the position was taken over; <see langword="false"/> if the lap distance lies outside the lap, a coordinate is not a number or the segment is already full</returns>
+    /// <returns><see langword="true"/> if the position was taken over; <see langword="false"/> if the lap distance lies outside the lap or a coordinate is not a number; a full segment drops its oldest position for the new one</returns>
     public bool AddSample(TrackShapeSample sample)
     {
         if (IsValidSample(sample) == false)
@@ -138,7 +144,7 @@ public class TrackShapeBuilder
 
         if (segment is null)
         {
-            segment = [];
+            segment = new Queue<TrackShapeSample>();
 
             _segments[segmentIndex] = segment;
 
@@ -150,10 +156,12 @@ public class TrackShapeBuilder
 
         if (segment.Count >= MaxSamplesPerSegment)
         {
-            return false;
+            segment.Dequeue();
+
+            SampleCount--;
         }
 
-        segment.Add(sample);
+        segment.Enqueue(sample);
 
         SampleCount++;
 
@@ -263,22 +271,23 @@ public class TrackShapeBuilder
     {
         var windowSize = (2 * SmoothingRadius) + 1;
 
-        return points.Select(point =>
-                             {
-                                 var window = Enumerable.Range(point.PointIndex - SmoothingRadius, windowSize)
-                                                        .Select(index => points[((index % points.Count) + points.Count) % points.Count])
-                                                        .ToList();
+        return [
+                   .. points.Select(point =>
+                                    {
+                                        var window = Enumerable.Range(point.PointIndex - SmoothingRadius, windowSize)
+                                                               .Select(index => points[((index % points.Count) + points.Count) % points.Count])
+                                                               .ToList();
 
-                                 return new TrackShapePointData
-                                        {
-                                            PointIndex = point.PointIndex,
-                                            LapDistance = point.LapDistance,
-                                            PositionX = window.Average(neighbour => neighbour.PositionX),
-                                            PositionY = window.Average(neighbour => neighbour.PositionY),
-                                            PositionZ = window.Average(neighbour => neighbour.PositionZ)
-                                        };
-                             })
-                     .ToList();
+                                        return new TrackShapePointData
+                                               {
+                                                   PointIndex = point.PointIndex,
+                                                   LapDistance = point.LapDistance,
+                                                   PositionX = window.Average(neighbour => neighbour.PositionX),
+                                                   PositionY = window.Average(neighbour => neighbour.PositionY),
+                                                   PositionZ = window.Average(neighbour => neighbour.PositionZ)
+                                               };
+                                    })
+               ];
     }
 
     /// <summary>
@@ -337,10 +346,10 @@ public class TrackShapeBuilder
 
         foreach (var segment in _segments.Where(segment => segment is not null))
         {
-            anchors.Add(new TrackShapeSample(GetMedian(segment.Select(sample => sample.LapDistance).ToList()),
-                                             GetMedian(segment.Select(sample => sample.PositionX).ToList()),
-                                             GetMedian(segment.Select(sample => sample.PositionY).ToList()),
-                                             GetMedian(segment.Select(sample => sample.PositionZ).ToList())));
+            anchors.Add(new TrackShapeSample(GetMedian([.. segment.Select(sample => sample.LapDistance)]),
+                                             GetMedian([.. segment.Select(sample => sample.PositionX)]),
+                                             GetMedian([.. segment.Select(sample => sample.PositionY)]),
+                                             GetMedian([.. segment.Select(sample => sample.PositionZ)])));
         }
 
         return anchors;

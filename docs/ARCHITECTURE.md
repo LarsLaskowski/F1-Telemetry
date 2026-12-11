@@ -120,13 +120,19 @@ EA publishes no track maps, and the telemetry carries no track outline either, s
 the outline of every track is learned from the cars driving on it
 (`F1Server.Service/Tracks`): `SessionProcessor` creates a `TrackShapeRecorder` for a
 recorded session, `MotionProcessor` feeds it the paired Motion and LapData samples,
-`TrackShapeBuilder` turns them into an outline and `TrackShapeRepository` stores it.
+`TrackShapeBuilder` turns them into an outline and `TrackShapeRepository` stores it;
+`TrackService` deletes a shape on request, so it is learned again by the next recorded session.
 How a shape is learned, when it is stored and how it is served is described in
 [Track shapes](areas/track-shapes.md).
 
 - **Why the median of all cars:** the per-segment median is robust against spins
   and different racing lines, and pairing Motion and LapData by frame instead of
   taking the latest lap distance keeps low packet rates usable.
+- **Why two completed laps:** a shape is stored only after two laps were completed and
+  at least 90 % of the segments have a position, so one lap of one car cannot fix a poor outline
+  ([0021](decisions/0021-track-shapes-are-stored-on-two-completed-laps.md)); a stored
+  shape that is still poor can be deleted and learned again
+  ([0022](decisions/0022-a-learned-track-shape-can-be-deleted.md)).
 - **Why per track and game version:** the world coordinates of a track can change
   between game releases, so a shape learned in one game is not reused for another.
 

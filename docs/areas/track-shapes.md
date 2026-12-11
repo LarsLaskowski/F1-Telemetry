@@ -26,10 +26,14 @@ API clients rely on the track and shape endpoints described here (implemented in
   frames are never combined, and every frame is used at most once.
 - All cars of the session contribute positions, not only the player's car. A car contributes only while it is active,
   outside the pit lane and in the driver status flying lap, in lap, out lap or on track, so the pit lane and the garage
-  never become part of the outline.
+  never become part of the outline. The positions of a car in the driver status in lap are not used, because that car
+  drives to the pit lane off the racing line.
+- A car adds a position only when it is at least **0.5 m** away (the straight-line distance over X, Y and Z) from the last position of the same
+  car that the outline took over; a car that stands still adds one position only. A position the outline rejects does
+  not count as the last one. Two cars at the same spot add both positions.
 - A position is discarded when its lap distance is negative or not less than the track length, or when one of its
   coordinates is not a finite number.
-- Learning lasts at most until the session ends. A shape that is not complete by then is discarded; the next recorded
+- Learning lasts at most until the session ends. A shape that is not stored by then is discarded; the next recorded
   session on the same track and game version starts over.
 
 ### Building the outline
@@ -37,7 +41,8 @@ API clients rely on the track and shape endpoints described here (implemented in
 - The lap is divided into segments of **5 m** of lap distance, starting at the start/finish line (lap distance 0).
   The number of segments is the track length divided by 5, rounded up; a lap distance in the last, shorter stretch
   belongs to the last segment.
-- A segment keeps at most **32** positions; further positions for a full segment are ignored.
+- A segment keeps at most **32** positions; a further position for a full segment replaces the oldest one, so the
+  outline follows the most recent positions and the number of held positions stays the same.
 - Every segment with at least one position yields one anchor: the median of the lap distances and the median of each
   coordinate of its positions, taken separately, so a single spin or a different racing line does not move it.
 - The outline has exactly one point per segment, at the lap distances 0 m, 5 m, 10 m and so on. Each point is
@@ -50,18 +55,24 @@ API clients rely on the track and shape endpoints described here (implemented in
 
 - The shape is **complete** when no run of more than **10** consecutive segments without a position exists anywhere
   around the closed lap, so a stretch of up to 50 m without a position is filled by interpolation.
-- A complete shape is stored the first time afterwards that any contributing car crosses the start/finish line, i.e.
-  its lap distance drops by more than half the track length between two of its frames while it stays on the race
-  track. A car that leaves the race track, for example into the pit lane, does not count as crossing the line.
+- A shape is stored when all of these hold at a crossing of the start/finish line by any contributing car: the shape
+  is complete, at least **90 %** of the segments have a position, and at least **2** laps were completed.
+- A crossing is a drop of the lap distance of a car by more than half the track length between two of its frames
+  while it stays on the race track. The first crossing of a car counts no lap; every further crossing of the same car
+  completes one lap, and the laps of all cars add up. A car that leaves the race track, for example into the pit
+  lane, does not count as crossing the line and its next crossing counts no lap. A flashback over the start/finish
+  line (a rise of the lap distance by more than half the track length) also forgets the previous crossing of that
+  car, so it does not count a lap twice.
+- A recording that ends before two laps were completed stores no shape.
 - A session stores at most one shape attempt: after the attempt, successful or not, the session learns nothing more.
 
 ### Storage per track and game version
 
 - At most one shape exists per track and game version (game year). Shapes of different game versions of the same
   track are kept side by side, because the world coordinates of a track can change between game releases.
-- A stored shape is never replaced, changed or deleted by the server; a later session never learns a second shape for
-  the same track and game version. Deleting a session does not delete a shape.
-- With every shape the server stores the track length (m), the point spacing (5 m), the number of positions used and
+- A stored shape is never replaced or changed. It is deleted only through the delete endpoint below; the next
+  recorded session on that track and game version then learns it again. Deleting a session does not delete a shape.
+- With every shape the server stores the track length (m), the point spacing (5 m), the number of positions held and
   the creation time in UTC, together with its points.
 
 ### Endpoints
@@ -76,6 +87,9 @@ list), not the game's track number; `gameVersionId` is the database id of a game
 - `GET api/Tracks/Track/{trackId}/Shape/{gameVersionId}` returns the shape of the track for exactly that game version.
 - `GET api/Tracks/Track/{trackId}/Shape` returns the shape of the track for the newest game (the highest game year)
   for which a shape of this track exists.
+- `DELETE api/Tracks/Track/{trackId}/Shape/{gameVersionId}` deletes the shape of the track for exactly that game
+  version together with its points and answers `204 No Content`. Another game version of the track keeps its shape.
+  It grants no cross-origin access (see [Web API](web-api.md)).
 - A shape is returned as an array of points ordered by `pointIndex`, one point every 5 m. Each point has `pointIndex`
   (0 at the start/finish line), `lapDistance` (m), and `positionX`, `positionY`, `positionZ`, the world coordinates of
   the game in meters, where X and Z span the ground plane and Y is the height.
@@ -86,14 +100,18 @@ list), not the game's track number; `gameVersionId` is the database id of a game
 - `GET api/Tracks/Track/{trackId}/Shape` and `GET api/Tracks/Track/{trackId}/Shape/{gameVersionId}` answer
   `404 Not Found` when no shape exists for the track (and game version), including an unknown `trackId` or
   `gameVersionId`. A shape that is still being learned is not visible.
+- `DELETE api/Tracks/Track/{trackId}/Shape/{gameVersionId}` answers `404 Not Found` when no shape exists for the track
+  and game version (also for a second delete), and `500 Internal Server Error` with a problem-details body when the
+  deletion fails. Of two concurrent deletes exactly one answers `204`.
 - No shape is learned for games before F1 2021, for unknown track numbers, for a track length of 0 m or less, for
-  sessions that are not recorded, and for a session that ends before the shape is complete.
+  sessions that are not recorded, and for a session that ends before the conditions for storing a shape hold.
 - When storing a shape fails, the server logs it and does not retry within the session; the shape is learned again
   in the next recorded session on that track and game version.
 
 ## Related decisions
 
-None recorded yet.
+- [0021 Track shapes are stored on two completed laps](../decisions/0021-track-shapes-are-stored-on-two-completed-laps.md)
+- [0022 A learned track shape can be deleted](../decisions/0022-a-learned-track-shape-can-be-deleted.md)
 
 ## Not here
 
