@@ -25,6 +25,9 @@ data (`docs/ARCHITECTURE.md`, *Web API & real-time updates*).
    an RPC endpoint and the client needs a second path into its positions stream.
 4. **The broadcaster repeats the unchanged snapshot periodically** — no hub change, but repeated sends to every
    subscriber while the game is paused, and a new subscriber still waits up to one period.
+5. **Option 1, and the hub reads the snapshot again after its send and sends a changed one (also a cleared one) once
+   more** — narrows the ordering window of option 1 but does not close it, and adds a second send and a
+   race-dependent test for a case that is not observed; option 2 would close the window if it ever is.
 
 ## Decision
 
