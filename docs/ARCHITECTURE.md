@@ -141,9 +141,9 @@ How a shape is learned, when it is stored and how it is served is described in
 The driver tracker shows every car of the live session on the learned outline.
 **`MotionProcessor`** turns the Motion packets of a valid session into an immutable
 **`LivePositionsData`** snapshot (`LivePositionsBuilder`); the hosted
-**`LivePositionsBroadcaster`** (`F1Server.WebApi/Core`) sends it to the subscribed
-clients, and **`TrackMapComponent`** draws it in the web app. The snapshot content,
-the rates, the hub group and the client behavior are described in
+**`LivePositionsBroadcaster`** (`F1Server.WebApi/Core`) sends it to each subscribed
+connection separately, and **`TrackMapComponent`** draws it in the web app. The snapshot content,
+the rates, the subscriptions and the client behavior are described in
 [Live session](areas/live-session.md).
 
 - **Why throttled by session time:** the game sends up to 60 Motion packets per
@@ -161,7 +161,11 @@ the rates, the hub group and the client behavior are described in
 - **Why a clear is sent as `null`:** a client keeps the last snapshot otherwise, so
   the cleared snapshot is sent once as `null`
   ([decision 0005](decisions/0005-cleared-live-positions-are-sent-as-null.md)).
-- **Why a subscription group:** ten updates per second with 20+ cars are wasted
+- **Why per connection:** a group send stays pending while one member does not
+  drain, which delayed every viewer, so each subscribed connection gets its own send
+  and a connection whose previous send is pending skips snapshots
+  ([decision 0024](decisions/0024-live-positions-are-sent-per-connection.md)).
+- **Why a subscription:** ten updates per second with 20+ cars are wasted
   bandwidth for pages without the tracker.
 - **Map orientation:** the SVG uses the world X/Z coordinates unchanged.
   Inverting Z (the usual "Y up" conversion) mirrors the tracks, which was
@@ -247,7 +251,7 @@ the rates, the hub group and the client behavior are described in
 - **Controllers stay thin** by design: business logic lives in services/processors,
   controllers only translate HTTP requests into service calls.
 - **`LiveSessionHub`** (`/live`) is a broadcast channel, not an RPC endpoint: its
-  only methods join and leave the live positions group (joining also sends the
+  only methods register and unregister the connection for the live positions (registering also sends the
   current snapshot to the caller; the methods return nothing), and all other messages are
   sent by `LiveSessionController` through its `TimerManager` polling. Methods,
   messages and their timing are described in [Live session](areas/live-session.md).

@@ -13,18 +13,18 @@ described here as well.
 
 - The SignalR hub is reachable at the path `/live` and uses JSON messages with camel-case field names.
 - A client can invoke two hub methods, both without arguments:
-  - `SubscribeLivePositions` adds the connection to the group `LivePositions`, which receives the live positions,
+  - `SubscribeLivePositions` registers the connection as a subscriber of the live positions,
     and then sends the current snapshot to the calling connection only, when there is one.
-  - `UnsubscribeLivePositions` removes the connection from that group.
+  - `UnsubscribeLivePositions` stops the sends of the live positions to the connection.
 - The server sends three messages to clients:
 
   | Message | Recipients | Arguments |
   | ------- | ---------- | --------- |
   | `IsLiveSession` | every connected client | `isLiveSession` (boolean), `liveSessionId` (number) |
   | `LiveSessionDataUpdated` | every connected client | the live session data (see below) |
-  | `LivePositionsUpdated` | the group `LivePositions`, and the subscribing client once | one live positions snapshot, or `null` once after it was cleared (see below) |
+  | `LivePositionsUpdated` | the subscribed connections, and the subscribing client once | one live positions snapshot, or `null` once after it was cleared (see below) |
 
-- Group membership belongs to a connection. A client that reconnects gets a new connection and has to call
+- A subscription belongs to a connection, which is forgotten when it closes. A client that reconnects gets a new connection and has to call
   `SubscribeLivePositions` again.
 
 ### Live session state and polling
@@ -66,8 +66,11 @@ described here as well.
   as after a flashback. While the session time does not advance, for example while the game is paused, no snapshot
   is created. The throttling follows the session time of the packets, not the clock of the server.
 - The server checks for a new snapshot every **100 ms** and sends each snapshot at most once as
-  `LivePositionsUpdated` to the group `LivePositions`. When several snapshots were created between two checks, only
-  the latest one is sent. A failure to send is logged; the next snapshot is sent as usual.
+  `LivePositionsUpdated` to each subscribed connection separately, with at most one send pending per connection. When several snapshots were
+  created between two checks, only the latest one is sent. A connection whose previous send is still pending (a client
+  that does not read) skips the snapshots until that send completes and then receives the latest one; it delays no
+  other connection ([decision 0024](../decisions/0024-live-positions-are-sent-per-connection.md)). A failure to send is
+  logged once; the next snapshot is sent as usual.
 - When the snapshot is cleared (a session ended or started, or an invalid session was removed), the server sends
   `LivePositionsUpdated` once with `null` instead of a snapshot; it sends nothing while it never had a snapshot.
 - When a client subscribes, the server sends it the current snapshot at once, so a client joining while the session time
@@ -99,9 +102,9 @@ described here as well.
   time, and a time table in the order of `timeTable`, numbered from 1. It loads the session details
   (`GET api/Sessions/Session/{id}`) once when `dbId` changes to another session and once when the session becomes
   finished.
-- The track map on the live view receives the live positions only while it is shown: the app joins the group
-  `LivePositions` when the first component needs the positions and the connection is established, leaves it when the
-  last one is gone, and joins it again after every automatic reconnect. Positions that arrive while no component
+- The track map on the live view receives the live positions only while it is shown: the app subscribes
+  when the first component needs the positions and the connection is established, unsubscribes when the
+  last one is gone, and subscribes again after every automatic reconnect. Positions that arrive while no component
   needs them are dropped.
 - The track map requests the outline with `GET api/Tracks/Track/{trackDbId}/Shape/{gameVersionDbId}` for the track
   and game version named in the snapshot, as soon as a snapshot with a `trackDbId` greater than `0` arrives and again
@@ -128,7 +131,7 @@ described here as well.
 - `GET api/LiveSessionData` answers `200 OK` with default values (`dbId` `0`, empty `drivers` and `timeTable`) while
   no live session data exists.
 - No live positions are produced for games before F1 2021, for sessions the server does not record and after a
-  session is finished. A client receives the current snapshot once when it subscribes and then the ones sent after it joined the group.
+  session is finished. A client receives the current snapshot once when it subscribes and then the ones sent after it subscribed.
 - Failures to send hub messages are logged on the server; neither the polling nor the position broadcasts stop
   because of them.
 - If the web app cannot load the live session data or the session details, it shows an error notification.
@@ -136,6 +139,7 @@ described here as well.
 ## Related decisions
 
 - [0005: A cleared live positions snapshot is sent as null](../decisions/0005-cleared-live-positions-are-sent-as-null.md)
+- [0024: Live positions are sent per connection](../decisions/0024-live-positions-are-sent-per-connection.md)
 - [0023: A subscribing client receives the current snapshot](../decisions/0023-a-subscribing-client-receives-the-current-snapshot.md)
 
 ## Not here

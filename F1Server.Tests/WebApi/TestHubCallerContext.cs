@@ -17,6 +17,11 @@ internal sealed class TestHubCallerContext : HubCallerContext
     /// </summary>
     private readonly string _connectionId;
 
+    /// <summary>
+    /// Token that is cancelled when the connection of the test client is aborted
+    /// </summary>
+    private readonly CancellationToken _connectionAborted;
+
     #endregion // Fields
 
     #region Constructors
@@ -26,8 +31,19 @@ internal sealed class TestHubCallerContext : HubCallerContext
     /// </summary>
     /// <param name="connectionId">Connection id of the test client</param>
     public TestHubCallerContext(string connectionId)
+        : this(connectionId, CancellationToken.None)
+    {
+    }
+
+    /// <summary>
+    /// Constructor
+    /// </summary>
+    /// <param name="connectionId">Connection id of the test client</param>
+    /// <param name="connectionAborted">Token that is cancelled when the connection is aborted</param>
+    public TestHubCallerContext(string connectionId, CancellationToken connectionAborted)
     {
         _connectionId = connectionId;
+        _connectionAborted = connectionAborted;
     }
 
     #endregion // Constructors
@@ -50,7 +66,7 @@ internal sealed class TestHubCallerContext : HubCallerContext
     public override IFeatureCollection Features { get; } = new FeatureCollection();
 
     /// <inheritdoc/>
-    public override CancellationToken ConnectionAborted => CancellationToken.None;
+    public override CancellationToken ConnectionAborted => _connectionAborted;
 
     /// <inheritdoc/>
     public override void Abort()

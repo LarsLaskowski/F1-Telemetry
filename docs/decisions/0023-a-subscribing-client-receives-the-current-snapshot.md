@@ -9,14 +9,14 @@
 ## Context
 
 The broadcaster sends each snapshot once, and no snapshot is created while the session time stands still (a paused
-game). A client that joined the group `LivePositions` after the last snapshot was sent therefore drew nothing until the
-game continued, although the server held a current snapshot. The hub is a broadcast channel whose methods return no
+game). A client that subscribed to the live positions after the last snapshot was sent therefore drew nothing until
+the game continued, although the server held a current snapshot. The hub is a broadcast channel whose methods return no
 data (`docs/ARCHITECTURE.md`, *Web API & real-time updates*).
 
 ## Options considered
 
-1. **`SubscribeLivePositions` sends the current snapshot to the caller after joining the group** — one read and one
-   send in the hub, the same message and handler as the broadcasts; the caller's message and a group broadcast are
+1. **`SubscribeLivePositions` sends the current snapshot to the caller after subscribing it** — one read and one
+   send in the hub, the same message and handler as the broadcasts; the caller's message and a broadcast are
    written by two senders, so their order is not guaranteed.
 2. **The broadcaster sends the current snapshot to new subscribers on its next tick** — one writer keeps the order of
    all position messages; needs a queue of new connections shared by hub and broadcaster, a second registration of
@@ -31,14 +31,15 @@ data (`docs/ARCHITECTURE.md`, *Web API & real-time updates*).
 
 ## Decision
 
-`SubscribeLivePositions` first adds the connection to the group and then sends the current snapshot, if there is
-one, as `LivePositionsUpdated` to the calling connection only (option 1). The message contract is in
+`SubscribeLivePositions` first registers the connection as a subscriber of the live positions
+([0024](0024-live-positions-are-sent-per-connection.md)) and then sends the current snapshot, if there is one, as
+`LivePositionsUpdated` to the calling connection only (option 1). The message contract is in
 [Live session](../areas/live-session.md).
 
 ## Consequences
 
 - A subscriber may receive the same snapshot twice: from the hub and from the broadcaster's next tick.
-- When the snapshot is replaced or cleared in the instant between the hub's read and its send, and the broadcaster's
-  group message is written first, the caller shows the older snapshot until the next one is sent; after a clear that
-  is the first snapshot of the next session. The window is the hub's read-to-write time against a 100 ms broadcast
+- When the snapshot is replaced or cleared in the instant between the hub's read and its send, and the
+  broadcaster's message is written first, the caller shows the older snapshot until the next one is sent; after a clear
+  that is the first snapshot of the next session. The window is the hub's read-to-write time against a 100 ms broadcast
   tick; option 2 would close it.

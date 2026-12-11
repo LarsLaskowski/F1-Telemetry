@@ -301,6 +301,7 @@ public class WebHosting : IWebHosting
 
             builder.Services.AddSingleton<F1ServerApplicationData>(applicationData);
             builder.Services.AddSingleton<TimerManager>();
+            builder.Services.AddSingleton<LivePositionsSubscribers>();
             builder.Services.AddHostedService<LivePositionsBroadcaster>();
 
             AddBusinessServices(builder.Services);

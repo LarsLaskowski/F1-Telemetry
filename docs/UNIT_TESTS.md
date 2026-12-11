@@ -63,18 +63,16 @@ real collaborators wherever possible.
 The hand-written fakes and stubs the tests reuse (no mocking library, see *Test stack*), one line each: the double,
 where it lives and what it stands in for; how it behaves is read in its code.
 
-- `RecordingHubContext` — `F1Server.Tests/WebApi/Controllers/`; an `IHubContext<LiveSessionHub>` recording every
-  message sent, also an `IHubCallerClients` whose `GetRecipients(method)` returns each message's recipient (`caller`,
-  `group:{name}`, `others`, `others-in-group:{name}`, `all`, `unrecorded` for the addressing methods it
-  does not record); `GetArguments(method)` returns the arguments of each message of a method in sending order, a `null`
-  argument included.
+- `RecordingHubContext` — `F1Server.Tests/WebApi/Controllers/`; an `IHubContext<LiveSessionHub>` and
+  `IHubCallerClients` recording each message with its recipient (`caller`, `client:{id}`, `group:{name}`, `all`, ...);
+  `GetRecipients`, `GetArguments`, `WaitForMessages` read them, `SetSendResult` stalls the sends to one connection.
 - `FailingSessionService` — `F1Server.Tests/WebApi/Controllers/`; a `SessionService` counting its session list loads
   (`LoadCount`) and failing the first given number of them.
 - `FailingTrackService` — `F1Server.Tests/WebApi/Controllers/`; a `TrackService` whose track shape deletion fails
   (`DeleteTrackShapeAsync` returns −1) without deleting anything.
 - `RecordingTelemetryWriter` — `F1Server.Tests/Processors/`; an `ITelemetryWriter` counting the written data.
 - `ThrowingJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` that fails.
-- `RecordingLogger` — `F1Server.Tests/Data/`; an `ILogger` enabled for every level, recording the event names written; `TypedRecordingLogger<T>` beside it is the same for an `ILogger<T>`.
+- `RecordingLogger` — `F1Server.Tests/Data/`; an `ILogger` enabled for every level, recording the event names written; `TypedRecordingLogger<T>` beside it is the same for an `ILogger<T>` and also keeps each record's structured state.
 - `RecordingActivityProcessor` and `RecordingMetricExporter` — `F1Server.Tests/Observability/`; an OpenTelemetry activity processor and metric exporter recording the source and meter names a provider receives.
 - `ImmediateTimeProvider` — `F1Server.Tests/Data/`; a `TimeProvider` recording each requested delay and firing its timer (`ImmediateTimer` beside it) without waiting.
 - `RecordingExecutionStrategy` and `RecordingExecutionStrategyFactory` — `F1Server.Tests/Repositories/`; a retrying
