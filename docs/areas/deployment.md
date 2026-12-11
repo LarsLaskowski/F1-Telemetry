@@ -66,8 +66,9 @@ The web app image is configured with three environment variables, applied every 
 - A service that refuses the connection is answered with `502`, one that does not answer in time with `504`, each with
   nginx's built-in error page; the service's own error responses pass through unchanged.
 - Every other path is answered from the web app's files; a path that is not a file answers with the web app's
-  `index.html`. `index.html` and `/assets/env.js` are sent with `Cache-Control: no-cache`, so a browser picks up a new
-  version or a changed `F1SERVER_URL` on its next load.
+  `index.html`. `index.html`, also where it answers another path, and `/assets/env.js` are sent with
+  `Cache-Control: no-cache`, so a browser picks up a new version or a changed `F1SERVER_URL` on its next load; the
+  other files are sent without it.
 
 ### Name resolution at startup
 
