@@ -64,5 +64,44 @@ public class TrackServiceTests
         Assert.IsTrue(entry.HasShape, "A track with a stored shape should be flagged!");
     }
 
+    /// <summary>
+    /// A track without a stored shape is not flagged although another track has one
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task TrackServiceGetTracksAsyncTrackWithoutShapeHasNoShape()
+    {
+        var shapeTrackId = ControllerTestData.AddTrack();
+        var plainTrackId = ControllerTestData.AddTrack();
+        var gameVersionId = ControllerTestData.AddGameVersion(2024);
+
+        TrackShapeTestData.StoreTestShape(shapeTrackId, gameVersionId);
+
+        var shapeEntry = await GetTrackEntryAsync(shapeTrackId).ConfigureAwait(false);
+        var plainEntry = await GetTrackEntryAsync(plainTrackId).ConfigureAwait(false);
+
+        Assert.IsTrue(shapeEntry.HasShape, "The track with a stored shape should be flagged!");
+        Assert.IsFalse(plainEntry.HasShape, "The track without a stored shape should not be flagged!");
+    }
+
+    /// <summary>
+    /// A track with shapes of two game versions is listed once and flagged
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task TrackServiceGetTracksAsyncTrackWithShapesOfTwoGameVersionsIsListedOnceWithShape()
+    {
+        var trackId = ControllerTestData.AddTrack();
+
+        TrackShapeTestData.StoreTestShape(trackId, ControllerTestData.AddGameVersion(2023));
+        TrackShapeTestData.StoreTestShape(trackId, ControllerTestData.AddGameVersion(2024));
+
+        var entry = await GetTrackEntryAsync(trackId).ConfigureAwait(false);
+
+        Assert.IsTrue(entry.HasShape, "A track with shapes of two game versions should be flagged!");
+    }
+
     #endregion // Methods
 }
