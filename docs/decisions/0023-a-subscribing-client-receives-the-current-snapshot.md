@@ -1,6 +1,6 @@
 # 0023: A subscribing client receives the current live positions snapshot from the hub
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 - **Area:** Live session
 - **Source:** Issue #695
