@@ -143,7 +143,7 @@ Existing tests a new criterion handles differently, adapted by the Tester:
 
 `TrackShapeRecorderIsOnRaceTrackReturnsExpectedResult` stays unchanged: `InLap` remains on the race track (m3). The builder-only setups in `TracksControllerTests` and `TrackShapeRepositoryTests` add samples directly to the builder and are unaffected.
 
-Files no unit test can cover: none.
+Files no unit test can cover: none. Lines no unit test can cover (decided in step 6, Coverage gate passes without them): in `RepositoryBase{TQueryable,TEntity}`, the relational `ExecuteDeleteAsync` branch of `RemoveWhereAsync` (the suite runs on the in-memory provider only, as for the sync `RemoveWhere`) and the null side of `Logger?.LogError` (the logger comes from the once-per-process `RepositoryFactory.ServiceProvider`); in `TrackService.DeleteTrackShapeAsync`, the `shapeRepository is null` branch, kept because `GetRepository` is declared nullable and the null check matches `ChampionshipService`.
 
 ## Areas
 
