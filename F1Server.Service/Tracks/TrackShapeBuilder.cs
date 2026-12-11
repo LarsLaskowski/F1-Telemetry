@@ -40,7 +40,7 @@ public class TrackShapeBuilder
     #region Fields
 
     /// <summary>
-    /// Collected positions, one queue per segment, the oldest position first of <see cref="PointSpacing"/> meters
+    /// Collected positions, one queue per segment of <see cref="PointSpacing"/> meters, the oldest position first
     /// </summary>
     private readonly Queue<TrackShapeSample>[] _segments;
 
