@@ -1,7 +1,7 @@
 # Spec: Track shapes are stored on more evidence and can be relearned
 
 Source: Issue #693
-Status: Draft
+Status: Approved by Product Manager
 
 ## Problem
 
@@ -74,7 +74,9 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
 - N4: The delete is logged (request and result) and traced as an API activity like the other track endpoints; no new
   metric.
 - N5: No new configuration: the thresholds (90 %, 2 completed laps, 0.5 m) are fixed in the code.
-- N6: Each of the six recordings in `F1Server.Tests/SampleData/TrackShape` still produces a shape when replayed.
+- N6: The six recordings in `F1Server.Tests/SampleData/TrackShape` end before any car completes a lap. Replayed, they
+  store no shape under the new rule, and the outline built from each replay still has the quality the replay test
+  checks today. A synthetic packet stream in which cars complete 2 laps shows that a shape is stored.
 
 ## Acceptance criteria
 
@@ -93,7 +95,9 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
   body when the delete fails, leaving the shape; 204 or 404 follows from what the delete removed (E4); it is logged and traced (S6, E4, E5, N3, N4).
 - AC7: After a delete, the next recorded session on that track and game version learns and stores the shape again;
   a session that found the shape at its start learns nothing (S7, E6).
-- AC8: Replaying each of the six recordings stores a shape, without a schema change (N1, N6).
+- AC8: Replaying each of the six recordings stores no shape, and the outline built from each replay, without storing
+  it, passes the replay test's quality checks. A synthetic packet stream in which cars complete 2 laps stores a shape.
+  No schema change (N1, N6).
 
 ## Out of scope
 
@@ -107,8 +111,8 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
 
 - Is the shape-only race-track check used by other code (the issue asks)? Answered: no, the code calls it only from
   the shape recorder; the replay test uses it too. Changing it for the recording affects nothing else.
-- What if a recording cannot meet the thresholds (N6)? Answered: the issue says to lower the thresholds, not to weaken
-  the test, and to explain the values in the pull request; the Lead changes AC1 by amendment.
+- What if a recording cannot meet the thresholds (N6)? Answered: by the Product Manager (M1 in *Challenge*): the
+  thresholds stay, and AC8 is restated instead of lowering them.
 - The issue compares a position with the car's previous accepted one "in the same segment". Answered: the comparison
   is with the car's last accepted position, so a position from an earlier lap in that segment never rejects one (AC4).
 - How does a failed delete answer? Answered: `500` (Lead), as the write reports failure and the shape stays (E5).
@@ -128,8 +132,11 @@ Austria recording (78.9 s, 497 of 865 segments, car 11 beside the line) were not
 - M1 (AC8/N6 contradict AC1/E1: the six recordings end before any car completes a lap, 0 completed laps in all six,
   so only a lap threshold of 0 lets them store a shape): accepted as a conflict between two requirements of the issue
   (no shape after a single lap of one car; lower the thresholds rather than weaken the replay test). The fixtures
-  cannot satisfy both, so the choice is escalated to the Product Manager; AC1, AC8 and N6 stay as written until the
-  answer, and the answer is folded in here.
+  cannot satisfy both, so the choice went to the Product Manager, who chose option (c). AC1 is unchanged. AC8 and N6
+  now say that the six replays store no shape, that the outline built from each replay is still checked for quality
+  without being stored, and that a synthetic packet stream in which cars complete 2 laps shows the store. The rejected
+  options were (a) longer recordings from the Product Manager and (b) a weaker rule that breaks the issue's first
+  acceptance criterion.
 - m1 (define "last accepted position"; a crawling car is thinned, not excluded): accepted — S4 and AC4 say that only a
   position taken over updates it, and S4 that a crawling car is thinned.
 - m2 (can a crossing that counts no lap trigger the store?): accepted — yes, any crossing of a car on the race track
