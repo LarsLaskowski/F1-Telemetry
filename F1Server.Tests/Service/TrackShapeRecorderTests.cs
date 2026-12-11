@@ -33,9 +33,71 @@ public class TrackShapeRecorderTests
     /// </summary>
     private const uint FrameIdentifier = 4711;
 
+    /// <summary>
+    /// Game version of the synthetic frames of the learning rule tests
+    /// </summary>
+    private const int GameVersion = 2025;
+
+    /// <summary>
+    /// Height of the synthetic circular track in meters
+    /// </summary>
+    private const float TrackHeight = 5f;
+
     #endregion // Constants
 
+    #region Fields
+
+    /// <summary>
+    /// Frame identifier of the last frame sent by <see cref="AddFrame"/>
+    /// </summary>
+    private uint _frameIdentifier;
+
+    #endregion // Fields
+
     #region Static methods
+
+    /// <summary>
+    /// Creates the state of a car whose position lies on the circular track at its lap distance
+    /// </summary>
+    /// <param name="carIndex">Index of the car</param>
+    /// <param name="lapDistance">Lap distance in meters</param>
+    /// <param name="driverStatus">Driver status</param>
+    /// <param name="pitStatus">Pit status</param>
+    /// <returns>State of the car in a frame</returns>
+    private static (int CarIndex, float LapDistance, float PositionDistance, DriverStatus DriverStatus, PitStatus PitStatus) CreateCar(int carIndex, float lapDistance, DriverStatus driverStatus = DriverStatus.FlyingLap, PitStatus pitStatus = PitStatus.None)
+    {
+        return (carIndex, lapDistance, lapDistance, driverStatus, pitStatus);
+    }
+
+    /// <summary>
+    /// Creates the lap distances of a car driving at a constant speed, wrapped at the start/finish line
+    /// </summary>
+    /// <param name="firstLapDistance">Lap distance of the first frame in meters</param>
+    /// <param name="distance">Driven distance in meters</param>
+    /// <param name="step">Driven distance between two frames in meters</param>
+    /// <returns>Lap distances of the frames</returns>
+    private static IEnumerable<float> GetLapDistances(float firstLapDistance, float distance, float step)
+    {
+        return Enumerable.Range(0, (int)(distance / step) + 1)
+                         .Select(index => (firstLapDistance + (index * step)) % TrackLength);
+    }
+
+    /// <summary>
+    /// Creates the lap distances of a car passing the middle of every segment of 5 meters that the filter accepts, over
+    /// the given number of segment passes
+    /// </summary>
+    /// <param name="segmentPasses">Number of segments passed, a lap has 1000 segments</param>
+    /// <param name="isSegmentDriven">Returns whether the car sends a position in the segment with the given index</param>
+    /// <returns>Lap distances of the frames</returns>
+    private static IEnumerable<float> GetSegmentLapDistances(int segmentPasses, Func<int, bool> isSegmentDriven)
+    {
+        var segmentCount = TrackLength / 5;
+
+        return Enumerable.Range(0, segmentPasses)
+                         .Select(index => index % segmentCount)
+                         .Where(isSegmentDriven)
+                         .Select(segmentIndex => (segmentIndex * 5f) + 2.5f);
+    }
 
     /// <summary>
     /// Creates lap data with the first two cars on a flying lap
@@ -294,5 +356,265 @@ public class TrackShapeRecorderTests
         Assert.AreEqual(1, samples, $"F1 {gameVersion}: Only the car on the race track must produce a position!");
     }
 
+    /// <summary>
+    /// Verifies that one lap of one car is not stored, although it covers the whole lap: its only crossing of the
+    /// start/finish line is its first one and completes no lap
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void TrackShapeRecorderAddLapDataOneLapOfOneCarIsNotReadyToStore()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetLapDistances(0f, TrackLength + 9f, 3f));
+
+        Assert.IsTrue(recorder.Builder.IsComplete, "The driven lap must cover the whole track!");
+        Assert.AreEqual(0, recorder.CompletedLaps, "The first crossing of the car must not complete a lap!");
+        Assert.IsFalse(recorder.IsReadyToStore, "One lap of one car must never be ready to store!");
+    }
+
+    /// <summary>
+    /// Verifies that the shape is ready to store after three crossings of one car, the second and the third crossing
+    /// complete a lap each
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void TrackShapeRecorderAddLapDataTwoCompletedLapsIsReadyToStore()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetLapDistances(0f, (3 * TrackLength) + 9f, 3f));
+
+        Assert.AreEqual(TrackShapeRecorder.MinCompletedLaps, recorder.CompletedLaps, "The second and the third crossing must each complete a lap!");
+        Assert.IsTrue(recorder.IsReadyToStore, "Two completed laps of a covered track must be ready to store!");
+    }
+
+    /// <summary>
+    /// Verifies that a shape with two completed laps and no gap longer than 50 meters is not stored while less than
+    /// 90 % of the segments hold a position: every seventh segment stays empty, so 857 of 1000 segments are filled
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void TrackShapeRecorderAddLapDataFilledRatioBelowMinimumIsNotReadyToStore()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetSegmentLapDistances(3002, segmentIndex => segmentIndex % 7 != 0));
+
+        Assert.IsTrue(recorder.Builder.IsComplete, "A gap of one segment must not make the track incomplete!");
+        Assert.AreEqual(TrackShapeRecorder.MinCompletedLaps, recorder.CompletedLaps, "The second and the third crossing must each complete a lap!");
+        Assert.IsFalse(recorder.IsReadyToStore, "A filled ratio of 85.7 % must not be ready to store!");
+    }
+
+    /// <summary>
+    /// Verifies that the first crossing of another car, which completes no lap, stores the shape once all conditions
+    /// hold: car 0 completes two laps while 101 segments stay empty (89.9 %), car 1 fills two of them (90.1 %) and
+    /// crosses the start/finish line for its first time
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void TrackShapeRecorderAddLapDataUncountedCrossingAfterTwoLapsIsReadyToStore()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetSegmentLapDistances(3001, segmentIndex => segmentIndex % 10 != 5 && segmentIndex != 993));
+
+        Assert.AreEqual(TrackShapeRecorder.MinCompletedLaps, recorder.CompletedLaps, "Car 0 must complete two laps!");
+        Assert.IsFalse(recorder.IsReadyToStore, "A filled ratio of 89.9 % must not be ready to store!");
+
+        DriveCar(recorder, 1, [4967.5f, 4977.5f, 4987.5f, 4997.5f, 2.5f]);
+
+        Assert.AreEqual(TrackShapeRecorder.MinCompletedLaps, recorder.CompletedLaps, "The first crossing of car 1 must not complete a lap!");
+        Assert.IsTrue(recorder.IsReadyToStore, "The crossing of car 1 must store the shape once all conditions hold!");
+    }
+
+    /// <summary>
+    /// Verifies that the first crossing of a car completes no lap, only its second one does
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void TrackShapeRecorderAddLapDataFirstCrossingCountsNoLap()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetLapDistances(4000f, TrackLength + 1009f, 3f));
+
+        Assert.AreEqual(1, recorder.CompletedLaps, "Of two crossings only the second one must complete a lap!");
+    }
+
+    /// <summary>
+    /// Verifies that a flying lap ending in an in-lap is completed: the car is followed on its in-lap, although its
+    /// positions are not used
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void TrackShapeRecorderAddLapDataFlyingLapIntoInLapCountsLap()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetLapDistances(4990f, TrackLength + 3f, 3f));
+
+        AddFrame(recorder, CreateCar(0, 1f, DriverStatus.InLap));
+
+        Assert.AreEqual(1, recorder.CompletedLaps, "The crossing into the in-lap must complete the flying lap!");
+    }
+
+    /// <summary>
+    /// Verifies that a flashback taking the car back across the start/finish line, followed by its crossing the line
+    /// again, completes no extra lap
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void TrackShapeRecorderAddLapDataFlashbackAcrossStartLineCountsNoExtraLap()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetLapDistances(4990f, TrackLength + 15f, 3f));
+
+        var lapsBeforeFlashback = recorder.CompletedLaps;
+
+        DriveCar(recorder, 0, [10f, 4990f, 5f]);
+
+        Assert.AreEqual(1, lapsBeforeFlashback, "The car must complete one lap before the flashback!");
+        Assert.AreEqual(lapsBeforeFlashback, recorder.CompletedLaps, "The crossing after the flashback must not complete a lap!");
+    }
+
+    /// <summary>
+    /// Verifies that the first crossing after a car returned from the pit lane to the race track completes no lap
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void TrackShapeRecorderAddLapDataCarBackFromPitLaneCountsNoLap()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetLapDistances(4990f, TrackLength + 15f, 3f));
+
+        var lapsBeforePitStop = recorder.CompletedLaps;
+
+        AddFrame(recorder, CreateCar(0, 1700f, DriverStatus.InLap, PitStatus.Pitting));
+        DriveCar(recorder, 0, [3400f, 4990f, 10f], DriverStatus.OutLap);
+
+        Assert.AreEqual(1, lapsBeforePitStop, "The car must complete one lap before the pit stop!");
+        Assert.AreEqual(lapsBeforePitStop, recorder.CompletedLaps, "The first crossing after the pit lane must not complete a lap!");
+    }
+
+    /// <summary>
+    /// Verifies that a car on its in-lap, which may drive into the pit entry, contributes no position, while another
+    /// car of the same frame does
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void TrackShapeRecorderAddLapDataCarOnInLapAddsNoPosition()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        var samples = AddFrame(recorder, CreateCar(0, 100f, DriverStatus.InLap), CreateCar(1, 200f));
+
+        Assert.AreEqual(1, samples, "Only the car on its flying lap must produce a position!");
+        Assert.AreEqual(1, recorder.Builder.SampleCount, "The builder must not contain the position of the car on its in-lap!");
+    }
+
+    /// <summary>
+    /// Verifies that a standing or crawling car only contributes positions at least 0.5 meters away from its last
+    /// accepted position: 60 identical positions add one, positions 0.3 meters apart add every second one
+    /// </summary>
+    /// <param name="step">Distance between two positions in meters</param>
+    /// <param name="frameCount">Number of frames</param>
+    /// <param name="expectedSamples">Expected number of positions taken over</param>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow(0f, 60, 1)]
+    [DataRow(0.3f, 10, 5)]
+    public void TrackShapeRecorderAddLapDataStandingCarAddsOnePosition(float step, int frameCount, int expectedSamples)
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        var samples = DriveCar(recorder, 0, Enumerable.Range(0, frameCount).Select(index => 100f + (index * step)));
+
+        Assert.AreEqual(expectedSamples, samples, $"Positions {step} meters apart must only be taken over every 0.5 meters!");
+        Assert.AreEqual(expectedSamples, recorder.Builder.SampleCount, $"The builder must only contain the positions {step} meters apart that were taken over!");
+    }
+
+    /// <summary>
+    /// Verifies that a position the builder rejects (lap distance before the start/finish line) does not become the
+    /// last accepted position: the following position 0.3 meters from the rejected one but 2.3 meters from the last
+    /// accepted one is taken over, the same position once more is not
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TrackShapeRecorderAddLapDataRejectedPositionKeepsLastAcceptedPosition()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        AddFrame(recorder, CreateCar(0, 100f));
+        AddFrame(recorder, (0, -1f, 102f, DriverStatus.FlyingLap, PitStatus.None));
+        AddFrame(recorder, CreateCar(0, 102.3f));
+        AddFrame(recorder, CreateCar(0, 102.3f));
+
+        Assert.AreEqual(2, recorder.Builder.SampleCount, "Only the positions at 100 and 102.3 meters must be taken over!");
+    }
+
+    /// <summary>
+    /// Verifies that two cars standing at the same spot are judged separately, each contributes its own first position
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TrackShapeRecorderAddLapDataTwoCarsAtSameSpotAddBothPositions()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        AddFrame(recorder, CreateCar(0, 100f), CreateCar(1, 100f));
+        AddFrame(recorder, CreateCar(0, 100f), CreateCar(1, 100f));
+
+        Assert.AreEqual(2, recorder.Builder.SampleCount, "Each standing car must contribute exactly its first position!");
+    }
+
     #endregion // Methods
+
+    #region Private methods
+
+    /// <summary>
+    /// Sends the motion and lap data of the next frame with the given cars on the circular track, every other car is inactive
+    /// </summary>
+    /// <param name="recorder">Recorder</param>
+    /// <param name="cars">Cars of the frame; the position lies on the circle at <c>PositionDistance</c></param>
+    /// <returns>Number of positions taken over</returns>
+    private int AddFrame(TrackShapeRecorder recorder, params (int CarIndex, float LapDistance, float PositionDistance, DriverStatus DriverStatus, PitStatus PitStatus)[] cars)
+    {
+        var motion = TrackShapeTestData.CreateMotion(GameVersion);
+        var lapData = TrackShapeTestData.CreateEmptyLapData(GameVersion);
+        var radius = TrackLength / (2 * Math.PI);
+
+        foreach (var car in cars)
+        {
+            var angle = 2 * Math.PI * car.PositionDistance / TrackLength;
+
+            motion.CarMotionData[car.CarIndex].WorldPositionX = (float)(radius * Math.Cos(angle));
+            motion.CarMotionData[car.CarIndex].WorldPositionY = TrackHeight;
+            motion.CarMotionData[car.CarIndex].WorldPositionZ = (float)(radius * Math.Sin(angle));
+            lapData.LapData[car.CarIndex] = TrackShapeTestData.CreateCarLapData(GameVersion, car.LapDistance, car.PitStatus, car.DriverStatus, ResultStatus.Active);
+        }
+
+        _frameIdentifier++;
+
+        recorder.AddMotion(_frameIdentifier, motion);
+
+        return recorder.AddLapData(_frameIdentifier, lapData);
+    }
+
+    /// <summary>
+    /// Sends one frame per lap distance with one car on the circular track
+    /// </summary>
+    /// <param name="recorder">Recorder</param>
+    /// <param name="carIndex">Index of the car</param>
+    /// <param name="lapDistances">Lap distances of the frames</param>
+    /// <param name="driverStatus">Driver status of the car</param>
+    /// <returns>Number of positions taken over</returns>
+    private int DriveCar(TrackShapeRecorder recorder, int carIndex, IEnumerable<float> lapDistances, DriverStatus driverStatus = DriverStatus.FlyingLap)
+    {
+        return lapDistances.Sum(lapDistance => AddFrame(recorder, CreateCar(carIndex, lapDistance, driverStatus)));
+    }
+
+    #endregion // Private methods
 }
