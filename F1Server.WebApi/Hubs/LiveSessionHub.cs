@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.SignalR;
+﻿using F1Server.Data;
+
+using Microsoft.AspNetCore.SignalR;
 
 namespace F1Server.WebApi.Hubs;
 
@@ -16,6 +18,31 @@ public class LiveSessionHub : Hub
     public const string LivePositionsGroup = "LivePositions";
 
     #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Application data holding the current live session snapshot
+    /// </summary>
+    // Skeleton: removed with the implementation
+#pragma warning disable S4487
+    private readonly F1ServerApplicationData _appData;
+#pragma warning restore S4487
+
+    #endregion // Fields
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LiveSessionHub"/> class
+    /// </summary>
+    /// <param name="appData">Application data holding the current live session snapshot</param>
+    public LiveSessionHub(F1ServerApplicationData appData)
+    {
+        _appData = appData;
+    }
+
+    #endregion // Constructors
 
     #region Methods
 

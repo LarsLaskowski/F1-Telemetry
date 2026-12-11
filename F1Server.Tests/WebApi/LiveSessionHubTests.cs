@@ -1,3 +1,4 @@
+using F1Server.Data;
 using F1Server.Tests.WebApi.Controllers;
 using F1Server.WebApi.Hubs;
 
@@ -36,7 +37,7 @@ public class LiveSessionHubTests
 
         using (var hubContext = new RecordingHubContext())
         {
-            using (var hub = new LiveSessionHub())
+            using (var hub = new LiveSessionHub(new F1ServerApplicationData()))
             {
                 hub.Context = new TestHubCallerContext(ConnectionId);
                 hub.Groups = ((IHubContext<LiveSessionHub>)hubContext).Groups;
