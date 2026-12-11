@@ -19,7 +19,8 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     private readonly ConcurrentQueue<(string Method, object?[] Arguments)> _messages = new();
 
     /// <summary>
-    /// Recipients of the sent messages, parallel to the messages: <c>caller</c>, <c>group:{name}</c>, <c>others</c> or <c>all</c>
+    /// Recipients of the sent messages, parallel to the messages: <c>caller</c>, <c>group:{name}</c>, <c>others</c>, <c>others-in-group:{name}</c>, <c>all</c> or
+    /// <c>unrecorded</c>
     /// </summary>
     private readonly ConcurrentQueue<(string Method, string Recipient)> _recipients = new();
 
@@ -106,7 +107,7 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
 
     /// <summary>
     /// Gets the recipient of every sent message of the given hub method, in the order they were sent: <c>caller</c>,
-    /// <c>group:{name}</c>, <c>others</c> or <c>all</c>
+    /// <c>group:{name}</c>, <c>others</c>, <c>others-in-group:{name}</c>, <c>all</c> or <c>unrecorded</c>
     /// </summary>
     /// <param name="method">Name of the hub method</param>
     /// <returns>Recipient per sent message</returns>
@@ -146,18 +147,24 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// <inheritdoc/>
     public IClientProxy AllExcept(IReadOnlyList<string> excludedConnectionIds)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy Client(string connectionId)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy Clients(IReadOnlyList<string> connectionIds)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
@@ -173,24 +180,32 @@ internal sealed class RecordingHubContext : IHubContext<LiveSessionHub>, IHubCli
     /// <inheritdoc/>
     public IClientProxy GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy Groups(IReadOnlyList<string> groupNames)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy User(string userId)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
     /// <inheritdoc/>
     public IClientProxy Users(IReadOnlyList<string> userIds)
     {
+        _currentRecipient = "unrecorded";
+
         return this;
     }
 
