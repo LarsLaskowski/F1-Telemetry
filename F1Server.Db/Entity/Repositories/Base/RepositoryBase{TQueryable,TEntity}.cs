@@ -105,7 +105,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error adding entity object!");
+            Logger?.AddEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -135,7 +135,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error adding entity object!");
+            Logger?.AddEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -165,7 +165,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error updating range of entities!");
+            Logger?.UpdateRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -199,7 +199,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error inserting batch of entities!");
+            Logger?.InsertBatchFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -252,7 +252,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error adding or refreshing entity object!");
+            Logger?.AddOrRefreshEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -281,7 +281,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error updating range of entities!");
+            Logger?.UpdateRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -310,7 +310,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error updating range of entities!");
+            Logger?.UpdateRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -347,7 +347,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error refreshing entity object!");
+            Logger?.RefreshEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -384,7 +384,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error refreshing entity object!");
+            Logger?.RefreshEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -419,7 +419,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error refreshing range of entity objects!");
+            Logger?.RefreshRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -454,7 +454,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error refreshing range of entity objects!");
+            Logger?.RefreshRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -493,7 +493,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing an entity object!");
+            Logger?.RemoveEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -532,7 +532,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing an entity object!");
+            Logger?.RemoveEntityFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -573,7 +573,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing a range of entity objects!");
+            Logger?.RemoveRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -607,7 +607,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing a range of entity objects!");
+            Logger?.RemoveRangeFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -652,7 +652,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing entity objects with a set-based delete!");
+            Logger?.SetBasedDeleteFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -694,7 +694,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error removing entity objects with a set-based delete!");
+            Logger?.SetBasedDeleteFailed(ex);
 
             LastError = ex.ToString();
         }
@@ -724,7 +724,7 @@ public abstract class RepositoryBase<TQueryable, TEntity> : RepositoryBase
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error executing raw SQL - statement: {SqlStatement}!", sqlStatement);
+            Logger?.RawSqlFailed(ex, sqlStatement);
 
             LastError = ex.ToString();
         }

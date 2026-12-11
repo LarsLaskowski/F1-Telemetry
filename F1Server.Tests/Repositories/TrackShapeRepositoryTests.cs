@@ -111,7 +111,10 @@ public class TrackShapeRepositoryTests
         Assert.IsTrue(isStored, "A complete shape must be stored!");
         Assert.IsNotNull(points, "A stored shape must be read back!");
         Assert.HasCount(TrackLength / 5, points, "Every point of the shape must be stored!");
-        Assert.AreSequenceEqual(Enumerable.Range(0, TrackLength / 5).ToList(), points.Select(point => point.PointIndex).ToList(), "The points must be read back ordered from the start/finish line!");
+
+        List<int> expectedIndexes = [.. Enumerable.Range(0, TrackLength / 5)];
+
+        Assert.AreSequenceEqual(expectedIndexes, [.. points.Select(point => point.PointIndex)], "The points must be read back ordered from the start/finish line!");
         Assert.AreEqual(300f, points[60].PositionX, 0.5f, "The position of the points must be stored!");
     }
 
