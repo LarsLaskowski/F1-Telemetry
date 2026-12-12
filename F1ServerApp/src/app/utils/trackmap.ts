@@ -56,7 +56,10 @@ const teamColors: ReadonlyArray<[string, string]> =
   ['sauber', '#52E252'],
   ['audi', '#F50537'],
   ['haas', '#B6BABD'],
-  ['cadillac', '#AAAAAD']
+  ['cadillac', '#AAAAAD'],
+  ['renault', '#FFF500'],
+  ['racing point', '#F596C8'],
+  ['toro rosso', '#469BFF']
 ];
 
 export class TrackMap
@@ -141,6 +144,12 @@ export class TrackMap
   public static getTeamColor(teamName: string): string
   {
     const name = (teamName ?? '').toLowerCase();
+
+    if (name === 'rb' || name.startsWith('rb ') || name.startsWith("rb'"))
+    {
+      return '#6692FF';
+    }
+
     const knownColor = teamColors.find(([part]) => name.includes(part));
 
     if (knownColor)
