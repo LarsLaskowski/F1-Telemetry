@@ -40,3 +40,6 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Staging folder of the demo data export (a leftover of an interrupted run)
+/src/demo-data/api.tmp/
