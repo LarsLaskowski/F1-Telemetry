@@ -1,6 +1,6 @@
 # 0025: The demo data script fails instead of writing unchecked or incomplete data
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Area:** Web app
 - **Source:** Issue #698
