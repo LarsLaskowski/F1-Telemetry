@@ -57,7 +57,7 @@ The order changes only on an overtake, so almost every packet allocates for noth
 ## Approach
 
 1. Add `internal static bool IsTimeTableInCarPositionOrder(List<int> timeTable, List<ILiveDriverData> drivers)` to
-   `LapDataProcessor` (region *Internal static methods*, before the instance methods). No LINQ, no `foreach` over an
+   `LapDataProcessor` (region *Static methods*, before the instance methods). No LINQ, no `foreach` over an
    interface, no lambdas: `for` loops with indexers only.
    - First count the drivers with `CarPosition > 0`; return `false` when the count is 0 or differs from
      `timeTable.Count` (fact 2: this keeps the no-position fall-through on today's path).
@@ -138,3 +138,20 @@ the live push, the hub and multi-database access are untouched. No guarantee of 
 
 - A race without any car position still runs the chain (it yields an empty list and falls through, fact 2); this
   happens only before the first positions arrive and is kept for identical behavior.
+
+## Challenge notes
+
+Devil's Advocate, mode plan, issue #702 (`/home/user/F1-Telemetry/specs/issue-702/plan.md`)
+
+The plan holds up. I checked these points against the code:
+
+- **Root cause confirmed.** In `/home/user/F1-Telemetry/F1Server.Service/Processors/LapDataProcessor.cs`, lines 92–108 run the Where/OrderBy/Select/ToList chain on every packet. `SequenceEqual` (line 102) only stops the reference being replaced. The `return` sits inside `if (carPositionOrder.Count > 0)` (line 99), so a race with no positions falls through to the grid/car position block. That is fact 2, and the check's "count 0 means false" rule keeps it.
+- **Same result as today.** A `true` from the check cannot differ from the LINQ result. Strictly increasing positions force distinct array indices. The count check then forces those entries to be exactly the positioned drivers, in sort order. A tie, a duplicate `ArrayIndex` or an unpositioned first match only makes the check `false`, which falls back to today's chain and `SequenceEqual`. So "same instance on a tie" (AC3) holds.
+- **Nothing in the time table is mutated.** `TimeTable` is still only replaced by reference (`LiveSessionDataController.cs` 106 copies it). `SessionHistoryProcessor.cs` 508–511 returns early for races, so no second writer touches the race table.
+- **Need and scope are right.** It is a real wasted allocation and is not covered by any decision record. Changing only the `IsRace` doc comment matches the issue. Refuting the issue's claim that the `AreSame` test proves no allocation (fact 5) is correct: test 713 already passes on today's code.
+- **The AC2 allocation test is workable.** `F1Server.Tests/TestInitializer.cs` 7 sets `[assembly: DoNotParallelize]`. `GC.GetAllocatedBytesForCurrentThread()` counts only the current thread. Coverlet ("XPlat Code Coverage", `.squad/stack.md` 62) records hits into a static array, so after the warm-up call it should not allocate. The plan already lists this as unverified fact 11 and gives the Tester a route back to the Lead.
+- **Tier standard is right.**
+
+Objections:
+
+1. `minor`: Approach step 1 puts the check in a region called *Internal static methods*. No file in `F1Server.Service` uses that name; the existing names are `Static methods` (4 uses), `Methods` and `Private methods`. This is wording only and the Dev can follow it without a plan change. Instruction for the Dev: put `IsTimeTableInCarPositionOrder` and the private `GetCarPosition` in a `#region Static methods` (`#endregion // Static methods`), placed before the existing `#region Private methods` in `LapDataProcessor`, following AGENTS.md's order (static methods before instance methods).
