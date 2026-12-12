@@ -6,3 +6,5 @@ are quoted in full.
 | Date | Step | Member | Result |
 | ---- | ---- | ------ | ------ |
 | 2026-12-12 10:50 | 1 Intake | Orchestrator | Bug issue 701 (track map RB colour), branch claude/peaceful-hypatia-9klvhj off main 120c248 |
+| 2026-12-12 11:01 | 2 Plan | Lead | RESULT: ESCALATE — scope of AC 'no seeded name falls back to hash colour'; plan.md written for option A (opus/medium · 66,554 tokens · 26 tool uses · 190 s · 50 in · 15,167 out · 1,130,768 cache read · 64,953 cache write · 427,229 weighted) |
+| 2026-12-12 11:01 | 2 Plan | Product Manager | Chose option A: only F1 constructors fixed; others keep hash colour; follow-up issue for F2/classic teams |
