@@ -2,13 +2,13 @@
 //
 //   record  Records the live session (SignalR) while a session is replayed into the server
 //   export  Exports the responses of all API endpoints used by the web app
-//   verify  Checks that none of the anonymized names is left in the demo data and that the recording is timed by its session time
+//   verify  Checks that none of the anonymized names, e-mail addresses and IPv4 addresses is left in the demo data and that the recording is timed by its session time
 //   retime  Times an existing recording by its session time
 //
 // Every string value is anonymized before it is written, so the real names never reach the disk.
 // See F1ServerApp/README.md for the complete workflow.
 
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -20,6 +20,13 @@ const defaultOutputFolder = resolve(scriptFolder, '..', 'src', 'demo-data');
 const defaultServerUrl = 'http://localhost:4812/';
 const defaultReplacement = 'Demo Driver';
 const recordingFile = join('live', 'recording.json');
+const apiFolder = 'api';
+const stagingFolder = 'api.tmp';
+
+// An e-mail address and an IPv4 address (a longer dotted number is no address), checked by verify
+const emailPattern = /[\w.+-]+@[\w-]+\.[\w.]+/g;
+const ipv4Pattern = /(?<!\d|\d\.)(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)/g;
+const allowedAddresses = ['127.0.0.1', '0.0.0.0'];
 
 // Same maximum as SessionsController.MaxPageSize
 const sessionsPageSize = 100;
@@ -54,11 +61,14 @@ Options:
   --server <url>        URL of the F1 server API (default: ${defaultServerUrl})
   --name <name>         Name to anonymize, repeatable; "Real Name=Replacement" sets the replacement
                         (default replacement: "${defaultReplacement}", "${defaultReplacement} 2", ...)
+                        record, export and verify need at least one --name
+  --no-anonymize        record, export: write the data without --name, the names are not anonymized
+                        (not for verify)
   --out <folder>        Output folder (default: src/demo-data)
   --duration <seconds>  record: length of the recording in session seconds (default: 300)
   --skip <seconds>      record: session seconds to skip after the first live positions (default: 0)
 
-retime times an existing recording by its session time (uses --out only).`;
+retime times an existing recording by its session time (uses --out only, needs no --name).`;
 
 // Parses the command line
 function readOptions()
@@ -73,6 +83,7 @@ function readOptions()
       out: { type: 'string', default: defaultOutputFolder },
       duration: { type: 'string', default: '300' },
       skip: { type: 'string', default: '0' },
+      'no-anonymize': { type: 'boolean', default: false },
       help: { type: 'boolean', default: false }
     }
   });
@@ -86,7 +97,8 @@ function readOptions()
     outputFolder: resolve(values.out),
     duration: Number(values.duration) * 1000,
     skip: Number(values.skip) * 1000,
-    names: createNameReplacements(values.name)
+    names: createNameReplacements(values.name),
+    anonymize: values['no-anonymize'] === false
   };
 }
 
@@ -106,6 +118,27 @@ function createNameReplacements(names)
 
     return { name: name, replacement: replacement, pattern: new RegExp(escapeRegExp(name), 'gi') };
   });
+}
+
+// Requires a name, unless the data may be written without anonymization (record, export)
+function requireNames(options, allowUnanonymized)
+{
+  if (options.names.length > 0)
+  {
+    return;
+  }
+
+  if (allowUnanonymized === false)
+  {
+    throw new Error('At least one --name is required to verify the demo data.');
+  }
+
+  if (options.anonymize)
+  {
+    throw new Error('At least one --name is required; pass --no-anonymize to write the data without anonymization.');
+  }
+
+  console.warn('Warning: no --name given, the names are not anonymized.');
 }
 
 function escapeRegExp(value)
@@ -143,12 +176,12 @@ async function writeJson(outputFolder, file, data, names)
   await writeFile(path, JSON.stringify(anonymize(data, names)));
 }
 
-// Loads an API endpoint, null if the server answered with "not found"
-async function fetchApi(serverUrl, apiPath)
+// Loads an API endpoint, "not found" is no error only for an optional endpoint
+async function fetchApi(serverUrl, apiPath, optional = false)
 {
   const response = await fetch(serverUrl + 'api/' + apiPath);
 
-  if (response.status === 404)
+  if (optional && response.status === 404)
   {
     return { found: false, data: null };
   }
@@ -164,19 +197,14 @@ async function fetchApi(serverUrl, apiPath)
 }
 
 // Path of the demo file of an API path, must match DemoApiInterceptor
-function toDemoFile(apiPath)
+function toDemoFile(apiPath, folder = apiFolder)
 {
-  return join('api', ...(apiPath.replace(/\/+$/, '').toLowerCase() + '.json').split('/'));
+  return join(folder, ...(apiPath.replace(/\/+$/, '').toLowerCase() + '.json').split('/'));
 }
 
 // Records the live session of the server
 async function record(options)
 {
-  if (options.names.length === 0)
-  {
-    console.warn('Warning: no --name given, the names are not anonymized.');
-  }
-
   // Starts the timer of the server that broadcasts the live session data
   await fetch(options.serverUrl + 'api/livesession');
 
@@ -375,97 +403,120 @@ function round(value)
 // Exports the responses of all API endpoints used by the web app
 async function exportApi(options)
 {
-  if (options.names.length === 0)
-  {
-    console.warn('Warning: no --name given, the names are not anonymized.');
-  }
-
-  await rm(join(options.outputFolder, 'api'), { recursive: true, force: true });
-
-  // The live session data is written by the recording, it has to survive the export
-  const liveSessionData = await readJsonIfExists(join(options.outputFolder, recordingFile));
-
-  if (liveSessionData === null)
-  {
-    console.warn('Warning: no live recording found, run "record" to fill the live session page.');
-  }
-  else
-  {
-    await writeJson(options.outputFolder, toDemoFile('livesessiondata'), liveSessionData.sessions[0].data, options.names);
-  }
-
+  const staging = join(options.outputFolder, stagingFolder);
   let files = 0;
+  let sessions = [];
+  let tracks = [];
 
-  const save = async (apiPath) =>
+  // The export is written to a staging folder and replaces the api folder only after every request succeeded
+  await rm(staging, { recursive: true, force: true });
+
+  try
   {
-    const result = await fetchApi(options.serverUrl, apiPath);
+    // The live session data is written by the recording, it has to survive the export
+    const liveSessionData = await readJsonIfExists(join(options.outputFolder, recordingFile));
 
-    if (result.found)
+    if (liveSessionData === null)
     {
-      await writeJson(options.outputFolder, toDemoFile(apiPath), result.data, options.names);
-
-      files++;
+      console.warn('Warning: no live recording found, run "record" to fill the live session page.');
+    }
+    else
+    {
+      await writeJson(options.outputFolder, toDemoFile('livesessiondata', stagingFolder), liveSessionData.sessions[0].data, options.names);
     }
 
-    return result.data;
-  };
-
-  const games = await save('games') ?? [];
-
-  await save('statistics');
-  await save('sessions/lastfinishedsession');
-  await save('championship');
-
-  const sessions = await loadAllSessions(options.serverUrl);
-
-  await writeJson(options.outputFolder, toDemoFile('sessions'), { items: sessions, totalCount: sessions.length }, options.names);
-
-  files++;
-
-  for (const session of sessions)
-  {
-    const sessionId = session.sessionDbId;
-
-    console.log(`Session ${sessionId}: ${session.track} (${session.gameVersion})`);
-
-    await save(`sessions/session/${sessionId}`);
-    await save(`finalclassification/${sessionId}`);
-    await save(`cartelemetry/hasusertelemetry/${sessionId}`);
-    await save(`fastestlap/fastestlapdataofsession/${sessionId}`);
-
-    const participants = await save(`participants/participantsofsession/${sessionId}`) ?? [];
-
-    for (const participant of participants.filter(item => item.isHumanControlled))
+    const save = async (apiPath, optional = false) =>
     {
-      await save(`cartelemetry/telemetrybyparticipantfastestlap/${participant.participantDbId}`);
+      const result = await fetchApi(options.serverUrl, apiPath, optional);
+
+      if (result.found)
+      {
+        await writeJson(options.outputFolder, toDemoFile(apiPath, stagingFolder), result.data, options.names);
+
+        files++;
+      }
+
+      return result.data;
+    };
+
+    const games = await save('games') ?? [];
+
+    await save('statistics');
+    await save('sessions/lastfinishedsession');
+    await save('championship');
+
+    sessions = await loadAllSessions(options.serverUrl);
+
+    await writeJson(options.outputFolder, toDemoFile('sessions', stagingFolder), { items: sessions, totalCount: sessions.length }, options.names);
+
+    files++;
+
+    for (const session of sessions)
+    {
+      const sessionId = session.sessionDbId;
+
+      console.log(`Session ${sessionId}: ${session.track} (${session.gameVersion})`);
+
+      await save(`sessions/session/${sessionId}`);
+      await save(`finalclassification/${sessionId}`);
+      await save(`cartelemetry/hasusertelemetry/${sessionId}`);
+      await save(`fastestlap/fastestlapdataofsession/${sessionId}`);
+
+      const participants = await save(`participants/participantsofsession/${sessionId}`) ?? [];
+
+      for (const participant of participants.filter(item => item.isHumanControlled))
+      {
+        await save(`cartelemetry/telemetrybyparticipantfastestlap/${participant.participantDbId}`);
+      }
+
+      const championshipId = await save(`championship/isactivechampionship/${sessionId}`);
+
+      if (championshipId > 0)
+      {
+        await save(`championship/issessioninchampionshipactive/${championshipId}/${sessionId}`);
+      }
     }
 
-    const championshipId = await save(`championship/isactivechampionship/${sessionId}`);
+    tracks = await save('tracks') ?? [];
 
-    if (championshipId > 0)
+    for (const track of tracks)
     {
-      await save(`championship/issessioninchampionshipactive/${championshipId}/${sessionId}`);
+      const trackId = track.trackId;
+
+      await save(`tracks/track/${trackId}`);
+
+      // Optional, not found: the track has no learned outline
+      await save(`tracks/track/${trackId}/shape`, true);
+      await save(`fastestlap/fastestlap/${trackId}`);
+      await save(`sessions/sessionsoftrack/${trackId}`);
+
+      for (const game of games)
+      {
+        // Optional, not found: the track has no learned outline
+        await save(`tracks/track/${trackId}/shape/${game.id}`, true);
+      }
     }
   }
-
-  const tracks = await save('tracks') ?? [];
-
-  for (const track of tracks)
+  catch (err)
   {
-    const trackId = track.trackId;
+    await rm(staging, { recursive: true, force: true });
 
-    await save(`tracks/track/${trackId}`);
-    await save(`tracks/track/${trackId}/shape`);
-    await save(`fastestlap/fastestlap/${trackId}`);
-    await save(`sessions/sessionsoftrack/${trackId}`);
-
-    for (const game of games)
-    {
-      await save(`tracks/track/${trackId}/shape/${game.id}`);
-    }
+    throw err;
   }
 
-  console.log(`${files} API responses of ${sessions.length} sessions and ${tracks.length} tracks written to ${join(options.outputFolder, 'api')}`);
+  const apiPath = join(options.outputFolder, apiFolder);
+
+  try
+  {
+    await rm(apiPath, { recursive: true, force: true });
+    await rename(staging, apiPath);
+  }
+  catch (err)
+  {
+    throw new Error(`Could not replace ${apiPath} with ${staging}: ${err.message}; the new export is in ${stagingFolder}.`);
+  }
+
+  console.log(`${files} API responses of ${sessions.length} sessions and ${tracks.length} tracks written to ${apiPath}`);
 
   await verify(options);
 }
@@ -506,7 +557,7 @@ async function readJsonIfExists(path)
   }
 }
 
-// Checks that none of the names is left in the demo data
+// Checks that none of the names, e-mail addresses and IPv4 addresses is left in the demo data
 async function verify(options)
 {
   const files = await listFiles(options.outputFolder);
@@ -518,6 +569,8 @@ async function verify(options)
 
     options.names.filter(entry => new RegExp(escapeRegExp(entry.name), 'i').test(content))
                  .forEach(entry => findings.push(`${relative(options.outputFolder, file)} contains "${entry.name}"`));
+
+    findAddresses(content).forEach(address => findings.push(`${relative(options.outputFolder, file)} contains the ${address.kind} "${address.value}"`));
   }
 
   if (findings.length > 0)
@@ -529,7 +582,18 @@ async function verify(options)
 
   await verifyRecordingTime(options.outputFolder);
 
-  console.log(`${files.length} files checked, none of the ${options.names.length} names found.`);
+  console.log(`${files.length} files checked, none of the ${options.names.length} names and no e-mail or IPv4 address found.`);
+}
+
+// Finds the e-mail addresses and the IPv4 addresses of a text, except the local ones
+function findAddresses(content)
+{
+  const emails = [...content.matchAll(emailPattern)].map(match => ({ kind: 'e-mail address', value: match[0] }));
+
+  const addresses = [...content.matchAll(ipv4Pattern)].filter(match => match[0].split('.').every(part => Number(part) <= 255) && allowedAddresses.includes(match[0]) === false)
+                                                      .map(match => ({ kind: 'IPv4 address', value: match[0] }));
+
+  return [...emails, ...addresses];
 }
 
 // Checks that the recording plays as long as the session it shows
@@ -569,6 +633,8 @@ async function main()
   {
     case 'record':
     {
+      requireNames(options, true);
+
       await record(options);
 
       break;
@@ -576,6 +642,8 @@ async function main()
 
     case 'export':
     {
+      requireNames(options, true);
+
       await exportApi(options);
 
       break;
@@ -590,6 +658,8 @@ async function main()
 
     case 'verify':
     {
+      requireNames(options, false);
+
       await verify(options);
 
       break;

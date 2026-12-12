@@ -177,6 +177,15 @@ endpoints it calls are described in the domain areas.
   running server with `F1ServerApp/demo/export-demo-data.mjs` (`npm run demo:record`, `demo:export`, `demo:verify`,
   `demo:retime`, described in `F1ServerApp/README.md`); `demo:verify` fails when the recording's played time and its
   session time differ by more than 2 %, `demo:retime` repairs a recording made with arrival times.
+- The script fails instead of writing unchecked or incomplete data:
+  - `record`, `export` and `demo:verify` need at least one `--name`; `record` and `export` also run with
+    `--no-anonymize` (with a warning), `demo:retime` needs no name.
+  - `demo:verify` (and so every command that ends with it) also fails when a file holds an e-mail address or an IPv4
+    address other than `127.0.0.1` and `0.0.0.0`.
+  - `export` writes into `demo-data/api.tmp` and replaces `demo-data/api` only after every request succeeded; a
+    `404` stops it, except on the two track shape routes, which are skipped for a track without a learned outline.
+- The CI job `build-frontend` also runs `npm run build:demo`, so a change that breaks only the demo fails the pull
+  request.
 
 ## Limits and errors
 
@@ -192,6 +201,7 @@ endpoints it calls are described in the domain areas.
 - [0018 The session filter searches the loaded page](../decisions/0018-session-filter-searches-the-loaded-page.md)
 - [0019 The demo recording is timed by the session time](../decisions/0019-the-demo-recording-is-timed-by-the-session-time.md)
 - [0020 The demo data script is checked by running it](../decisions/0020-the-demo-data-script-is-checked-by-running-it.md)
+- [0025 The demo data script fails instead of writing unchecked or incomplete data](../decisions/0025-the-demo-data-script-fails-closed.md)
 
 ## Not here
 

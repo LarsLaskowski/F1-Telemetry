@@ -24,7 +24,9 @@ files in `src/demo-data/api`, and a `DemoSignalrService` that replays the live s
 rejected. `npm run start:demo` serves the demo locally at `http://localhost:4810/F1-Telemetry/`.
 
 The demo data is created from a running F1 server with `demo/export-demo-data.mjs`. Every string is
-anonymized before it is written, `--name` is repeatable (`"Real Name=Replacement"` sets the replacement):
+anonymized before it is written, `--name` is repeatable (`"Real Name=Replacement"` sets the replacement).
+`record`, `export` and `verify` need at least one `--name`; `record` and `export` also run with
+`--no-anonymize`, which writes the data without anonymization (a warning is printed):
 
 1. Start an F1 server with an **empty database** (everything in it ends up in the demo) and the web app
    API at `http://localhost:4812/` (otherwise pass `--server <url>` to every command).
@@ -45,14 +47,24 @@ anonymized before it is written, `--name` is repeatable (`"Real Name=Replacement
    npm run demo:export -- --name "Max Kane"
    ```
 
-5. `npm run demo:verify -- --name "Max Kane"` checks the data again (record and export do this as well),
-   including that the recording plays as long as the session time it covers (a difference of more than 2 %
-   fails), then check the demo with `npm run start:demo` and commit `src/demo-data`.
+   The export is written to `src/demo-data/api.tmp` and replaces `src/demo-data/api` only after every request
+   succeeded, so the previous export stays when the server is unreachable or a request fails. A `404` answer
+   stops the export, except on the track shape routes (`tracks/track/<id>/shape` and
+   `tracks/track/<id>/shape/<gameId>`), which are skipped for a track without a learned outline.
 
-`npm run demo:retime` repairs a recording made with arrival times instead of session times: it drops frames
-without a session time, sets every frame's time from its session time and runs `verify` afterwards.
+5. `npm run demo:verify -- --name "Max Kane"` checks the data again (record and export do this as well):
+   none of the names, and no e-mail address and no IPv4 address other than `127.0.0.1` and `0.0.0.0` may be
+   left in any file, and the recording has to play as long as the session time it covers (a difference of more
+   than 2 % fails). Then check the demo with `npm run start:demo` and commit `src/demo-data`. A leftover
+   `src/demo-data/api.tmp` of an interrupted export is ignored by Git; delete it before `npm run start:demo`,
+   because a local demo build copies it.
 
-The workflow `.github/workflows/demo.yml` publishes the demo to GitHub Pages for every release tag
+`npm run demo:retime` needs no `--name`. It repairs a recording made with arrival times instead of session
+times: it drops frames without a session time, sets every frame's time from its session time and runs `verify`
+afterwards.
+
+The CI job `build-frontend` builds the demo configuration (`npm run build:demo`) on every pull request. The
+workflow `.github/workflows/demo.yml` publishes the demo to GitHub Pages for every release tag
 (Settings > Pages > Source: GitHub Actions); without demo data nothing is published.
 
 ## Running unit tests

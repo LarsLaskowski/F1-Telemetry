@@ -350,7 +350,9 @@ the rates, the subscriptions and the client behavior are described in
   data in `F1ServerApp/src/demo-data` is real server output, recorded and
   exported - and anonymized - by `F1ServerApp/demo/export-demo-data.mjs`,
   because synthetic data cannot produce learned track shapes or plausible live
-  positions. Asset URLs must stay relative to the base href (`assets/...`), since
+  positions. The script fails instead of writing unchecked or incomplete data
+  ([decision 0025](decisions/0025-the-demo-data-script-fails-closed.md),
+  [Web app](areas/web-app.md#demo-build)). Asset URLs must stay relative to the base href (`assets/...`), since
   the demo is served below a sub-path.
 
 ## Deployment
@@ -397,7 +399,8 @@ the rates, the subscriptions and the client behavior are described in
     secrets to them; `build-test` still runs and still gates the PR in that case.
   - `build-frontend` builds `F1ServerApp` with `npm ci --force --ignore-scripts`
     across a Node.js version matrix (`24`, `26`) and runs the frontend tests with
-    `npm test -- --watch=false` (Vitest in jsdom). The demo workflow uses the same
+    `npm test -- --watch=false` (Vitest in jsdom); it also runs `npm run build:demo`, so
+    a change that breaks only the demo configuration fails the pull request. The demo workflow uses the same
     npm install flags; the frontend Docker image build uses plain `npm ci`.
   - `decision-records` runs `.squad/tools/decision-check.py --require-history
     --tags-fetched` on the full history, so a decision record that a release tag

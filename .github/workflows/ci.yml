@@ -228,6 +228,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The demo configuration compiles the demo files that the regular build and the tests never reach.
+      - name: Build demo
+        run: npm run build:demo
+
       # The unit tests run with Vitest in jsdom, so no browser is required.
       - name: Test
         run: npm test -- --watch=false
