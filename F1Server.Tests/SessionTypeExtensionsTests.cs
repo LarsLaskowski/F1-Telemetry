@@ -14,23 +14,30 @@ public class SessionTypeExtensionsTests
     /// <summary>
     /// Check that all race session types are detected as race
     /// </summary>
+    /// <param name="sessionType">Session type</param>
     [TestMethod]
-    public void SessionTypeExtensionsIsRaceWithRaceTypesReturnsTrue()
+    [TestCategory("AC4")]
+    [DataRow(SessionType.Race)]
+    [DataRow(SessionType.Race2)]
+    [DataRow(SessionType.Race3)]
+    public void SessionTypeExtensionsIsRaceWithRaceTypesReturnsTrue(SessionType sessionType)
     {
-        Assert.IsTrue(SessionType.Race.IsRace(), "Race should be a race session!");
-        Assert.IsTrue(SessionType.Race2.IsRace(), "Race2 should be a race session!");
-        Assert.IsTrue(SessionType.Race3.IsRace(), "Race3 should be a race session!");
+        Assert.IsTrue(sessionType.IsRace(), $"{sessionType} should be a race session!");
     }
 
     /// <summary>
     /// Check that non race session types are not detected as race
     /// </summary>
+    /// <param name="sessionType">Session type</param>
     [TestMethod]
-    public void SessionTypeExtensionsIsRaceWithNonRaceTypesReturnsFalse()
+    [TestCategory("AC4")]
+    [DataRow(SessionType.Sprint)]
+    [DataRow(SessionType.Unknown)]
+    [DataRow(SessionType.Practice1)]
+    [DataRow(SessionType.Qualifying1)]
+    public void SessionTypeExtensionsIsRaceWithNonRaceTypesReturnsFalse(SessionType sessionType)
     {
-        Assert.IsFalse(SessionType.Unknown.IsRace(), "Unknown should not be a race session!");
-        Assert.IsFalse(SessionType.Practice1.IsRace(), "Practice1 should not be a race session!");
-        Assert.IsFalse(SessionType.Qualifying1.IsRace(), "Qualifying1 should not be a race session!");
+        Assert.IsFalse(sessionType.IsRace(), $"{sessionType} should not be a race session!");
     }
 
     #endregion // Methods

@@ -1001,5 +1001,117 @@ public class LapDataProcessorTests
         Assert.AreEqual(0L, after - before, "The order check must not allocate managed memory!");
     }
 
+    /// <summary>
+    /// In a race a car whose position became 0 is removed from the time table
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void LapDataProcessorRaceCarWithoutPositionIsRemovedFromTimeTable()
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Race);
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 0,
+                                                          CarPosition = 0
+                                                      });
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 1,
+                                                          CarPosition = 1
+                                                      });
+        sessionRuntimeData.CurrentSession.TimeTable = [1, 0];
+
+        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+
+        var isProcessed = CreateProcessor(lapData).Process(lapData, sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, "Lap data packet not correctly processed!");
+        Assert.AreSequenceEqual(new List<int>
+                                {
+                                    1
+                                },
+                                sessionRuntimeData.CurrentSession.TimeTable,
+                                "A car without a position must be removed from the time table!");
+    }
+
+    /// <summary>
+    /// Every race session type follows the car positions and keeps the time table instance while they stay the same
+    /// </summary>
+    /// <param name="sessionType">Race session type</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(SessionType.Race2)]
+    [DataRow(SessionType.Race3)]
+    public void LapDataProcessorRaceSessionTypesFollowCarPositions(SessionType sessionType)
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, sessionType);
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 0,
+                                                          CarPosition = 2
+                                                      });
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 1,
+                                                          CarPosition = 1
+                                                      });
+        sessionRuntimeData.CurrentSession.TimeTable = [0, 1];
+
+        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+        var processor = CreateProcessor(lapData);
+
+        Assert.IsTrue(processor.Process(lapData, sessionRuntimeData), "Lap data packet not correctly processed!");
+        Assert.AreSequenceEqual(new List<int>
+                                {
+                                    1,
+                                    0
+                                },
+                                sessionRuntimeData.CurrentSession.TimeTable,
+                                "The time table should follow the current car position!");
+
+        var orderedTimeTable = sessionRuntimeData.CurrentSession.TimeTable;
+
+        Assert.IsTrue(processor.Process(lapData, sessionRuntimeData), "Second lap data packet not correctly processed!");
+        Assert.AreSame(orderedTimeTable, sessionRuntimeData.CurrentSession.TimeTable, "The time table should not be replaced when the order did not change!");
+    }
+
+    /// <summary>
+    /// Two drivers sharing a car position keep the time table instance when it already lists them in that order
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void LapDataProcessorRaceSharedCarPositionKeepsTimeTableInstance()
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Race);
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 0,
+                                                          CarPosition = 1
+                                                      });
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 1,
+                                                          CarPosition = 1
+                                                      });
+
+        var existingTimeTable = new List<int>
+                                {
+                                    0,
+                                    1
+                                };
+
+        sessionRuntimeData.CurrentSession.TimeTable = existingTimeTable;
+
+        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+
+        var isProcessed = CreateProcessor(lapData).Process(lapData, sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, "Lap data packet not correctly processed!");
+        Assert.AreSame(existingTimeTable, sessionRuntimeData.CurrentSession.TimeTable, "The time table should not be replaced for drivers sharing a position!");
+    }
+
     #endregion // Test methods
 }
