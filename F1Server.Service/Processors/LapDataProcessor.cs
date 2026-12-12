@@ -50,6 +50,23 @@ internal class LapDataProcessor : BaseProcessor
 
     #endregion // Constructors
 
+    #region Static methods
+
+    /// <summary>
+    /// Checks whether the time table lists the drivers in car position order
+    /// </summary>
+    /// <param name="timeTable">Time table entries (driver indices)</param>
+    /// <param name="drivers">Live drivers of the session</param>
+    /// <returns><c>true</c> when every time table entry belongs to a driver in car position order; otherwise <c>false</c></returns>
+#pragma warning disable S1172, RH2003 // Skeleton: removed with the implementation
+    internal static bool IsTimeTableInCarPositionOrder(List<int> timeTable, List<ILiveDriverData> drivers)
+    {
+        throw new NotImplementedException();
+    }
+#pragma warning restore S1172, RH2003
+
+    #endregion // Static methods
+
     #region Private methods
 
     /// <summary>
