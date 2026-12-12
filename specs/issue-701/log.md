@@ -16,3 +16,5 @@ are quoted in full.
 | 2026-12-12 11:07 | 7 Gate stamp | Orchestrator | PASS on 8010c3ac85ef1e584252063af1d648efdb1e9e28 (tier standard): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; scope-check.py pass · figure-check.py 0 hit(s) |
 | 2026-12-12 11:09 | 8 Review | Reviewer | VERDICT: APPROVE on 8010c3ac85ef1e584252063af1d648efdb1e9e28 — no findings (opus/medium · 38,229 tokens · 9 tool uses · 76 s · 18 in · 3,655 out · 254,971 cache read · 31,944 cache write · 141,943 weighted) |
 | 2026-12-12 11:09 | 9 PR approval | Orchestrator | approved by checklist |
+| 2026-12-12 11:09 | 10 Triage | Triage | RESULT: MILESTONES 0 same, 1 existing, 0 new — #790 to 1.22.0 (sonnet/medium · 21,875 tokens · 3 tool uses · 11 s · 4 in · 1,191 out · 17,264 cache read · 20,858 cache write · 33,758 weighted) |
+| 2026-12-12 11:09 | 10 Follow-up issue | Orchestrator | Created #790 (F2/classic team colours), milestone 1.22.0 |
