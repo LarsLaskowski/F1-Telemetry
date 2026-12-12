@@ -58,7 +58,7 @@ export class SignalrService
     {
       this.hubConnectedSubject.next(true);
 
-      // The server forgets the groups of a connection when it reconnects
+      // The server forgets the subscription of a connection when it reconnects
       this.joinLivePositions();
     });
     this.hubConnection.onclose(() => this.hubConnectedSubject.next(false));
@@ -136,7 +136,7 @@ export class SignalrService
     return new signalR.HubConnectionBuilder().withUrl(baseUrl + 'live', { withCredentials: false }).withAutomaticReconnect().build();
   }
 
-  // Joins the group of the live positions if a component subscribed and the connection is established
+  // Subscribes the connection to the live positions if a component subscribed and the connection is established
   private joinLivePositions(): void
   {
     if (this.livePositionsSubscribers > 0 && this.hubConnection?.state === signalR.HubConnectionState.Connected)

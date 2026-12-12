@@ -120,13 +120,19 @@ EA publishes no track maps, and the telemetry carries no track outline either, s
 the outline of every track is learned from the cars driving on it
 (`F1Server.Service/Tracks`): `SessionProcessor` creates a `TrackShapeRecorder` for a
 recorded session, `MotionProcessor` feeds it the paired Motion and LapData samples,
-`TrackShapeBuilder` turns them into an outline and `TrackShapeRepository` stores it.
+`TrackShapeBuilder` turns them into an outline and `TrackShapeRepository` stores it;
+`TrackService` deletes a shape on request, so it is learned again by the next recorded session.
 How a shape is learned, when it is stored and how it is served is described in
 [Track shapes](areas/track-shapes.md).
 
 - **Why the median of all cars:** the per-segment median is robust against spins
   and different racing lines, and pairing Motion and LapData by frame instead of
   taking the latest lap distance keeps low packet rates usable.
+- **Why two completed laps:** a shape is stored only after two laps were completed and
+  at least 90 % of the segments have a position, so one lap of one car cannot fix a poor outline
+  ([0021](decisions/0021-track-shapes-are-stored-on-two-completed-laps.md)); a stored
+  shape that is still poor can be deleted and learned again
+  ([0022](decisions/0022-a-learned-track-shape-can-be-deleted.md)).
 - **Why per track and game version:** the world coordinates of a track can change
   between game releases, so a shape learned in one game is not reused for another.
 
@@ -135,9 +141,9 @@ How a shape is learned, when it is stored and how it is served is described in
 The driver tracker shows every car of the live session on the learned outline.
 **`MotionProcessor`** turns the Motion packets of a valid session into an immutable
 **`LivePositionsData`** snapshot (`LivePositionsBuilder`); the hosted
-**`LivePositionsBroadcaster`** (`F1Server.WebApi/Core`) sends it to the subscribed
-clients, and **`TrackMapComponent`** draws it in the web app. The snapshot content,
-the rates, the hub group and the client behavior are described in
+**`LivePositionsBroadcaster`** (`F1Server.WebApi/Core`) sends it to each subscribed
+connection separately, and **`TrackMapComponent`** draws it in the web app. The snapshot content,
+the rates, the subscriptions and the client behavior are described in
 [Live session](areas/live-session.md).
 
 - **Why throttled by session time:** the game sends up to 60 Motion packets per
@@ -145,12 +151,21 @@ the rates, the hub group and the client behavior are described in
   deterministic for replays and tests, stops updates while the game is paused,
   and publishes immediately after a flashback, when the session time jumps back.
 - **Why the processing thread never waits:** it only replaces the snapshot
-  reference in `F1ServerApplicationData.LivePositions`; sending is the
-  broadcaster's job, so a slow client never delays packet processing.
+  reference in `F1ServerApplicationData.LivePositions`; sending is done by the
+  broadcaster and, on subscribe, by the hub for the calling client, so a slow client
+  never delays packet processing.
+- **Why the snapshot is sent on subscribe:** the broadcaster sends a snapshot only
+  once, and none is created while the session time stands still, so a client joining
+  during a pause would draw nothing
+  ([decision 0023](decisions/0023-a-subscribing-client-receives-the-current-snapshot.md)).
 - **Why a clear is sent as `null`:** a client keeps the last snapshot otherwise, so
   the cleared snapshot is sent once as `null`
   ([decision 0005](decisions/0005-cleared-live-positions-are-sent-as-null.md)).
-- **Why a subscription group:** ten updates per second with 20+ cars are wasted
+- **Why per connection:** a group send stays pending while one member does not
+  drain, which delayed every viewer, so each subscribed connection gets its own send
+  and a connection whose previous send is pending skips snapshots
+  ([decision 0024](decisions/0024-live-positions-are-sent-per-connection.md)).
+- **Why a subscription:** ten updates per second with 20+ cars are wasted
   bandwidth for pages without the tracker.
 - **Map orientation:** the SVG uses the world X/Z coordinates unchanged.
   Inverting Z (the usual "Y up" conversion) mirrors the tracks, which was
@@ -236,7 +251,8 @@ the rates, the hub group and the client behavior are described in
 - **Controllers stay thin** by design: business logic lives in services/processors,
   controllers only translate HTTP requests into service calls.
 - **`LiveSessionHub`** (`/live`) is a broadcast channel, not an RPC endpoint: its
-  only methods join and leave the live positions group, and all other messages are
+  only methods register and unregister the connection for the live positions (registering also sends the
+  current snapshot to the caller; the methods return nothing), and all other messages are
   sent by `LiveSessionController` through its `TimerManager` polling. Methods,
   messages and their timing are described in [Live session](areas/live-session.md).
 - **No authentication or authorization is implemented.** Every controller action
@@ -334,7 +350,9 @@ the rates, the hub group and the client behavior are described in
   data in `F1ServerApp/src/demo-data` is real server output, recorded and
   exported - and anonymized - by `F1ServerApp/demo/export-demo-data.mjs`,
   because synthetic data cannot produce learned track shapes or plausible live
-  positions. Asset URLs must stay relative to the base href (`assets/...`), since
+  positions. The script fails instead of writing unchecked or incomplete data
+  ([decision 0025](decisions/0025-the-demo-data-script-fails-closed.md),
+  [Web app](areas/web-app.md#demo-build)). Asset URLs must stay relative to the base href (`assets/...`), since
   the demo is served below a sub-path.
 
 ## Deployment
@@ -381,7 +399,8 @@ the rates, the hub group and the client behavior are described in
     secrets to them; `build-test` still runs and still gates the PR in that case.
   - `build-frontend` builds `F1ServerApp` with `npm ci --force --ignore-scripts`
     across a Node.js version matrix (`24`, `26`) and runs the frontend tests with
-    `npm test -- --watch=false` (Vitest in jsdom). The demo workflow uses the same
+    `npm test -- --watch=false` (Vitest in jsdom); it also runs `npm run build:demo`, so
+    a change that breaks only the demo configuration fails the pull request. The demo workflow uses the same
     npm install flags; the frontend Docker image build uses plain `npm ci`.
   - `decision-records` runs `.squad/tools/decision-check.py --require-history
     --tags-fetched` on the full history, so a decision record that a release tag

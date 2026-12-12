@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 
 using F1Server.Core;
@@ -21,12 +22,13 @@ namespace F1Server.Tests.Runtime;
 
 /// <summary>
 /// Replays recorded sessions of every game version with decoded motion packets through the <see cref="PacketProcessor"/>
-/// and verifies the learned track shape against the recorded car positions. The recordings contain the session,
-/// participants, motion and lap data packets of a real session in the order they were received. To keep the sample
-/// data small the frames are thinned to 2 - 3 Hz, which also covers recordings with a low packet rate, and every
-/// recording ends shortly after the track shape was learned. The live positions published at the end of the
-/// recording are verified against the learned shape as well, the drivers and teams of the production seed data are
-/// added to the test database for this, so every car is known with driver and team like on a real server
+/// and verifies the outline the track shape recorder learned against the recorded car positions. The recordings contain
+/// the session, participants, motion and lap data packets of a real session in the order they were received. To keep
+/// the sample data small the frames are thinned to 2 - 3 Hz, which also covers recordings with a low packet rate. Every
+/// recording ends before any car completes a lap, so no shape is stored: the outline is built from the builder of the
+/// recorder without storing it. The live positions published at the end of the recording are verified against this
+/// outline as well, the drivers and teams of the production seed data are added to the test database for this, so
+/// every car is known with driver and team like on a real server
 /// </summary>
 [TestClass]
 public class PacketProcessorTrackShapeTests
@@ -122,6 +124,39 @@ public class PacketProcessorTrackShapeTests
         services.AddSingleton(new PacketAnalyzer());
 
         return new PacketProcessor(services.BuildServiceProvider(), true);
+    }
+
+    /// <summary>
+    /// Replays a recording through a new packet processor, so every replay starts a new session
+    /// </summary>
+    /// <param name="packets">Packets of the recording</param>
+    /// <returns>Track shape recorder of the session at the end of the recording and database id of the game version</returns>
+    private static (TrackShapeRecorder? Recorder, long GameVersionDbId) ReplayRecording(List<ReceivedPacketData> packets)
+    {
+        using (var packetProcessor = CreatePacketProcessor(new F1ServerApplicationData()))
+        {
+            foreach (var packet in packets)
+            {
+                packetProcessor.ProcessPacket(packet);
+            }
+
+            return (packetProcessor.Session?.TrackShapeRecorder, packetProcessor.CurrentGameInfo.DbId);
+        }
+    }
+
+    /// <summary>
+    /// Removes the stored shape of a track for a game version through the repository, independent of the service under
+    /// test, so the other tests of the track find no shape
+    /// </summary>
+    /// <param name="trackDbId">Database id of the track</param>
+    /// <param name="gameVersionDbId">Database id of the game version</param>
+    private static void RemoveStoredShape(long trackDbId, long gameVersionDbId)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            dbFactory.GetRepository<TrackShapeRepository>()
+                     ?.RemoveWhere(shape => shape.TrackId == trackDbId && shape.GameVersionId == gameVersionDbId);
+        }
     }
 
     /// <summary>
@@ -227,12 +262,13 @@ public class PacketProcessorTrackShapeTests
             }
         }
 
-        return motionByFrame.Where(motion => lapDataByFrame.ContainsKey(motion.Key))
-                            .SelectMany(motion => motion.Value.PacketData!.CarMotionData
-                                                                         .Zip(lapDataByFrame[motion.Key].PacketData!.LapData)
-                                                                         .Where(car => TrackShapeRecorder.IsOnRaceTrack(car.Second))
-                                                                         .Select(car => (car.First.WorldPositionX, car.First.WorldPositionZ)))
-                            .ToList();
+        return [
+                   .. motionByFrame.Where(motion => lapDataByFrame.ContainsKey(motion.Key))
+                                   .SelectMany(motion => motion.Value.PacketData!.CarMotionData
+                                                                                .Zip(lapDataByFrame[motion.Key].PacketData!.LapData)
+                                                                                .Where(car => TrackShapeRecorder.IsOnRaceTrack(car.Second))
+                                                                                .Select(car => (car.First.WorldPositionX, car.First.WorldPositionZ)))
+               ];
     }
 
     /// <summary>
@@ -284,7 +320,7 @@ public class PacketProcessorTrackShapeTests
                                             .Order()
                                             .ToList();
 
-        Console.WriteLine($"{fileName}: live cars {livePositions.Cars.Count}, on track {onTrackDistances.Count}, distances {string.Join(", ", onTrackDistances.Select(distance => distance.ToString("F1")))}");
+        Console.WriteLine($"{fileName}: live cars {livePositions.Cars.Count}, on track {onTrackDistances.Count}, distances {string.Join(", ", onTrackDistances.Select(distance => distance.ToString("F1", CultureInfo.InvariantCulture)))}");
 
         Assert.IsNotEmpty(onTrackDistances, $"{fileName}: At least one car must be on the track at the end of the recording!");
         Assert.IsLessThan(10d, onTrackDistances[^1], $"{fileName}: The live positions of all cars on the track must lie on the outline!");
@@ -295,20 +331,22 @@ public class PacketProcessorTrackShapeTests
     #region Methods
 
     /// <summary>
-    /// Verifies that the track shape learned from a recorded session follows the positions the cars drove on
+    /// Verifies that a recorded session without a completed lap stores no track shape, and that the outline built from
+    /// its recorder without storing it follows the positions the cars drove on
     /// </summary>
     /// <param name="fileName">Name of the recording</param>
     /// <param name="trackId">Track id of the game</param>
     /// <param name="trackLength">Length of the track in meters</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
     [TestMethod]
+    [TestCategory("AC8")]
     [DataRow("F1-2021-Silverstone-OneShotQualifying.packets.gz", 7, 5896)]
     [DataRow("F1-2022-Austria-Qualifying1.packets.gz", 17, 4323)]
     [DataRow("F1-2023-Jeddah-Practice2.packets.gz", 29, 6175)]
     [DataRow("F1-2024-Suzuka-Qualifying3.packets.gz", 13, 5817)]
     [DataRow("F1-2025-Shanghai-Qualifying3.packets.gz", 2, 5441)]
     [DataRow("F1-2026-Melbourne-Practice1.packets.gz", 0, 5276)]
-    public async Task PacketProcessorReplayRecordedSessionLearnsTrackShapeAndPublishesLivePositionsAsync(string fileName, int trackId, int trackLength)
+    public async Task PacketProcessorReplayRecordedSessionStoresNoShapeAndBuildsOutlineAsync(string fileName, int trackId, int trackLength)
     {
         AddSeedDriversAndTeams();
 
@@ -318,6 +356,7 @@ public class PacketProcessorTrackShapeTests
         var appData = new F1ServerApplicationData();
 
         long gameVersionDbId;
+        TrackShapeRecorder? recorder;
 
         using (var packetProcessor = CreatePacketProcessor(appData))
         {
@@ -326,14 +365,19 @@ public class PacketProcessorTrackShapeTests
                 packetProcessor.ProcessPacket(packet);
             }
 
-            Assert.IsTrue(packetProcessor.Session?.TrackShapeRecorder?.IsFinished, $"{fileName}: The recording of the track shape must be finished!");
-
+            recorder = packetProcessor.Session?.TrackShapeRecorder;
             gameVersionDbId = packetProcessor.CurrentGameInfo.DbId;
         }
 
-        var points = await new TrackService().GetTrackShapeAsync(track.Id, gameVersionDbId).ConfigureAwait(false);
+        var storedPoints = await new TrackService().GetTrackShapeAsync(track.Id, gameVersionDbId).ConfigureAwait(false);
 
-        Assert.IsNotNull(points, $"{fileName}: The track shape must be stored!");
+        Assert.IsNotNull(recorder, $"{fileName}: The session must record the track shape!");
+        Assert.IsFalse(recorder.IsFinished, $"{fileName}: The recording of the track shape must continue without a completed lap!");
+        Assert.IsNull(storedPoints, $"{fileName}: No track shape must be stored without a completed lap!");
+
+        var points = recorder.Builder.Build();
+
+        Assert.IsNotNull(points, $"{fileName}: The recorder must cover the whole track!");
         Assert.HasCount((int)Math.Ceiling(trackLength / TrackShapeBuilder.DefaultPointSpacing), points, $"{fileName}: The track shape must contain one point every 5 meters!");
 
         var pointDistances = Enumerable.Range(0, points.Count).Select(index => GetPointDistance(points, index)).ToList();
@@ -346,6 +390,47 @@ public class PacketProcessorTrackShapeTests
         Assert.IsLessThan(10d, positionDistances[(int)(positionDistances.Count * 0.95)], $"{fileName}: The recorded positions must lie on the outline!");
 
         VerifyLivePositions(fileName, appData.LivePositions, points, track.Id, gameVersionDbId);
+    }
+
+    /// <summary>
+    /// Verifies that a session finding a stored shape at its start records no shape, and that the next session after the
+    /// shape was deleted records the shape again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task PacketProcessorReplayAfterShapeDeleteRecordsShapeAgainAsync()
+    {
+        AddSeedDriversAndTeams();
+
+        var packets = ReadRecording("F1-2022-Austria-Qualifying1.packets.gz");
+        var track = GetOrAddTrack(17);
+
+        var (firstRecorder, gameVersionDbId) = ReplayRecording(packets);
+
+        try
+        {
+            Assert.IsNotNull(firstRecorder, "The first session must record the track shape!");
+
+            using (var dbFactory = RepositoryFactory.CreateInstance())
+            {
+                Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, firstRecorder, gameVersionDbId), "The shape of the first session must be stored!");
+            }
+
+            var (recorderWithStoredShape, _) = ReplayRecording(packets);
+
+            var deletedShapes = await new TrackService().DeleteTrackShapeAsync(track.Id, gameVersionDbId).ConfigureAwait(false);
+
+            var (recorderAfterDelete, _) = ReplayRecording(packets);
+
+            Assert.IsNull(recorderWithStoredShape, "A session that finds the shape at its start must learn nothing!");
+            Assert.AreEqual(1, deletedShapes, "The stored shape must be deleted!");
+            Assert.IsNotNull(recorderAfterDelete, "The next session after the deletion must learn the shape again!");
+        }
+        finally
+        {
+            RemoveStoredShape(track.Id, gameVersionDbId);
+        }
     }
 
     #endregion // Methods

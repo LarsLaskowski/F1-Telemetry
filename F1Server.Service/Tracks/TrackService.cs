@@ -1,4 +1,6 @@
-﻿using F1Server.Data;
+﻿using System.Globalization;
+
+using F1Server.Data;
 using F1Server.Data.ViewData;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
@@ -35,6 +37,8 @@ public class TrackService
                                                               .ToListAsync()
                                                               .ConfigureAwait(false);
 
+            var trackIdsWithShape = await LoadTrackIdsWithShapeAsync(dbFactory).ConfigureAwait(false);
+
             var trackQuery = dbFactory.GetRepository<TrackRepository>()?.GetQuery();
 
             if (trackQuery != null)
@@ -46,8 +50,9 @@ public class TrackService
                                                             TrackNumber = obj.TrackNumber,
                                                             TrackName = obj.Name,
                                                             HasSession = uniqueSessionTracks != null && uniqueSessionTracks.Contains(obj.Id),
+                                                            HasShape = trackIdsWithShape.Contains(obj.Id),
                                                             Sessions = sessionQuery != null ? sessionQuery.Count(s => s.TrackId == obj.Id) : 0,
-                                                            ReferenceLapTime = TimeSpan.FromMilliseconds(obj.LapReferenceTime, 0).ToString(@"mm\:ss\.fff")
+                                                            ReferenceLapTime = TimeSpan.FromMilliseconds(obj.LapReferenceTime, 0).ToString(@"mm\:ss\.fff", CultureInfo.InvariantCulture)
                                                         })
                                          .ToListAsync()
                                          .ConfigureAwait(false);
@@ -58,7 +63,8 @@ public class TrackService
     }
 
     /// <summary>
-    /// Loads the data of a single track
+    /// Loads the data of a single track; the fields filled only in the track list (<c>HasSession</c>, <c>Sessions</c>,
+    /// <c>ReferenceLapTime</c> and <c>HasShape</c>) keep their defaults
     /// </summary>
     /// <param name="trackId">Database id of the track</param>
     /// <returns>Track data, or <see langword="null"/> when the track is unknown</returns>
@@ -168,9 +174,51 @@ public class TrackService
         return points;
     }
 
+    /// <summary>
+    /// Deletes the learned shape of a track for a game version, the shape is learned again by the next session
+    /// </summary>
+    /// <param name="trackId">Database id of the track</param>
+    /// <param name="gameVersionId">Database id of the game version</param>
+    /// <returns>Number of removed shapes, 0 if none existed, -1 if the deletion failed</returns>
+    public virtual async Task<int> DeleteTrackShapeAsync(long trackId, long gameVersionId)
+    {
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var shapeRepository = dbFactory.GetRepository<TrackShapeRepository>();
+
+            if (shapeRepository is null)
+            {
+                return -1;
+            }
+
+            // The points are removed by the foreign key cascade of the same statement
+            return await shapeRepository.RemoveWhereAsync(s => s.TrackId == trackId && s.GameVersionId == gameVersionId).ConfigureAwait(false);
+        }
+    }
+
     #endregion // Methods
 
     #region Private methods
+
+    /// <summary>
+    /// Loads the database ids of the tracks with a stored shape of any game version
+    /// </summary>
+    /// <param name="dbFactory">Repository factory of the current unit of work</param>
+    /// <returns>Distinct track ids, empty when the shape repository is missing</returns>
+    private static async Task<List<long>> LoadTrackIdsWithShapeAsync(RepositoryFactory dbFactory)
+    {
+        var shapeQuery = dbFactory.GetRepository<TrackShapeRepository>()?.GetQuery();
+
+        if (shapeQuery == null)
+        {
+            return [];
+        }
+
+        return await shapeQuery.Select(s => s.TrackId)
+                               .Distinct()
+                               .ToListAsync()
+                               .ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Converts the points of a stored shape
@@ -179,17 +227,18 @@ public class TrackService
     /// <returns>Points ordered from the start/finish line</returns>
     private static List<TrackShapePointData> ToPointData(TrackShapeEntity shape)
     {
-        return shape.Points
-                    .OrderBy(p => p.PointIndex)
-                    .Select(p => new TrackShapePointData
-                                 {
-                                     PointIndex = p.PointIndex,
-                                     LapDistance = p.LapDistance,
-                                     PositionX = p.PositionX,
-                                     PositionY = p.PositionY,
-                                     PositionZ = p.PositionZ
-                                 })
-                    .ToList();
+        return [
+                   .. shape.Points
+                           .OrderBy(p => p.PointIndex)
+                           .Select(p => new TrackShapePointData
+                                        {
+                                            PointIndex = p.PointIndex,
+                                            LapDistance = p.LapDistance,
+                                            PositionX = p.PositionX,
+                                            PositionY = p.PositionY,
+                                            PositionZ = p.PositionZ
+                                        })
+               ];
     }
 
     #endregion // Private methods

@@ -58,16 +58,18 @@ The web app image is configured with three environment variables, applied every 
 
 ### Proxying `/api` and `/live`
 
-- The web app container listens on port `80` and forwards every request whose path starts with `/api` or `/live` to
-  `http://F1SERVER_HOST:F1SERVER_PORT`, with the original path, over HTTP/1.1. It passes the headers `Host`,
-  `X-Real-IP`, `X-Forwarded-For` and `X-Forwarded-Host` on.
+- The web app container listens on port `80` and forwards the paths `/api` and `/live` and every path below them
+  (`/api/...`, `/live/...`) to `http://F1SERVER_HOST:F1SERVER_PORT`, with the original path, over HTTP/1.1. It passes
+  the headers `Host`, `X-Real-IP`, `X-Forwarded-For` and `X-Forwarded-Host` on.
 - For `/live` it also forwards WebSocket upgrades (`Upgrade` and `Connection` headers), does not buffer responses and
   keeps a connection open for up to 1 hour without data from the service.
 - A service that refuses the connection is answered with `502`, one that does not answer in time with `504`, each with
   nginx's built-in error page; the service's own error responses pass through unchanged.
-- Every other path is answered from the web app's files; a path that is not a file answers with the web app's
-  `index.html`. `index.html` and `/assets/env.js` are sent with `Cache-Control: no-cache`, so a browser picks up a new
-  version or a changed `F1SERVER_URL` on its next load.
+- Every other path, also one that only begins with `/api` or `/live` (the web app's page `/livesession`), is answered
+  from the web app's files; a path that is not a file answers with the web app's
+  `index.html`. `index.html`, also where it answers another path, and `/assets/env.js` are sent with
+  `Cache-Control: no-cache`, so a browser picks up a new version or a changed `F1SERVER_URL` on its next load; the
+  other files are sent without it.
 
 ### Name resolution at startup
 

@@ -205,8 +205,8 @@ describe('TrackMapComponent', () =>
     return fixture.nativeElement as HTMLElement;
   }
 
-  // Acceptance criterion AC8
-  it('removes the cars and keeps the outline when the snapshot is cleared', async () =>
+  // Acceptance criterion AC3
+  it('removes the cars and the outline and waits when the snapshot is cleared', async () =>
   {
     const element = await showMap();
 
@@ -217,7 +217,44 @@ describe('TrackMapComponent', () =>
 
     httpTesting.expectNone(() => true);
     expect(element.querySelectorAll('g.track-car').length).toBe(0);
-    expect(element.querySelector('path.track-outline')?.getAttribute('d')).toBe('M0 0 L100 0 L100 100 Z');
+    expect(element.querySelector('path.track-outline')).toBeNull();
+    expect(element.querySelector('.track-legend')).toBeNull();
+    expect(getInfo()).toBe('Waiting for live positions...');
+  });
+
+  // Acceptance criterion AC3
+  it('drops a pending outline request when the snapshot is cleared', async () =>
+  {
+    signalrService.livePositions.next(createSnapshot(7, 25));
+
+    const request = httpTesting.expectOne('http://server/api/tracks/track/7/shape/3');
+
+    signalrService.livePositions.next(null);
+    fixture.detectChanges();
+
+    expect(request.cancelled).toBe(true);
+    expect(getInfo()).toBe('Waiting for live positions...');
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('path.track-outline')).toBeNull();
+    expect(getInfo()).toBe('Waiting for live positions...');
+  });
+
+  // Acceptance criterion AC4
+  it('loads the outline again after a cleared snapshot on the same track', async () =>
+  {
+    await showMap();
+
+    signalrService.livePositions.next(null);
+    signalrService.livePositions.next(createSnapshot(7, 30));
+
+    httpTesting.expectOne('http://server/api/tracks/track/7/shape/3').flush(points);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('path.track-outline')).not.toBeNull();
   });
 
   it('lists every driver in the legend ordered by position', async () =>

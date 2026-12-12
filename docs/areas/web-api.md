@@ -46,7 +46,9 @@ both Docker images.
 
 ### Cross-origin access
 
-- Every origin may call every endpoint and the `/live` hub cross-origin, with any method and any request header.
+- Every origin may call every endpoint and the `/live` hub cross-origin, with any method and any request header,
+  except deleting a track shape: that endpoint grants no cross-origin access, so a web page of another origin cannot
+  send the `DELETE`. Same-origin calls through the web app's proxy and clients outside a browser can call it.
   Credentials (cookies, HTTP authentication) are not allowed cross-origin; the web app sends none.
 - The policy only matters when the browser calls the service directly (`F1SERVER_URL` set, see
   [Deployment](deployment.md)); through the web app's proxy the calls are same-origin.
@@ -54,10 +56,11 @@ both Docker images.
 ### No authentication
 
 - No endpoint and not the `/live` hub requires authentication or authorization: everyone who can reach the service
-  can read all data and call every changing endpoint (create championships, delete sessions, …).
+  can read all data and call every changing endpoint (create championships, delete sessions, delete track shapes, …).
 - The service is meant for a private network. Exposing it beyond that exposes every changing endpoint as well;
   the verb rule above stops only changes triggered by a plain link or a cross-site `GET`: under the any-origin policy
-  a preflighted `POST` or `DELETE` from another site passes.
+  a preflighted `POST` or `DELETE` from another site passes, except deleting a track shape, which grants no
+  cross-origin access.
 
 ### API description
 

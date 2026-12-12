@@ -138,8 +138,8 @@ public class TrackShapeBuilderTests
 
         Assert.IsNotNull(points, "A completely covered lap must produce a track shape!");
         Assert.HasCount(TrackLength / 5, points, "The track shape must contain one point every 5 meters!");
-        Assert.AreSequenceEqual(Enumerable.Range(0, TrackLength / 5).ToList(), points.Select(point => point.PointIndex).ToList(), "The points must be numbered consecutively from the start/finish line!");
-        Assert.AreSequenceEqual(Enumerable.Range(0, TrackLength / 5).Select(index => index * 5f).ToList(), points.Select(point => point.LapDistance).ToList(), "The points must be placed every 5 meters of lap distance!");
+        Assert.AreSequenceEqual(Enumerable.Range(0, TrackLength / 5), points.Select(point => point.PointIndex), "The points must be numbered consecutively from the start/finish line!");
+        Assert.AreSequenceEqual(Enumerable.Range(0, TrackLength / 5).Select(index => index * 5f), points.Select(point => point.LapDistance), "The points must be placed every 5 meters of lap distance!");
     }
 
     /// <summary>
@@ -219,7 +219,7 @@ public class TrackShapeBuilderTests
 
         Assert.IsNotNull(orderedPoints, "The ordered positions must produce a track shape!");
         Assert.IsNotNull(reversedPoints, "The reversed positions must produce a track shape!");
-        Assert.AreSequenceEqual(orderedPoints.Select(point => (point.PositionX, point.PositionZ)).ToList(), reversedPoints.Select(point => (point.PositionX, point.PositionZ)).ToList(), "The order of the positions must not change the track shape!");
+        Assert.AreSequenceEqual(orderedPoints.Select(point => (point.PositionX, point.PositionZ)), reversedPoints.Select(point => (point.PositionX, point.PositionZ)), "The order of the positions must not change the track shape!");
     }
 
     /// <summary>
@@ -333,18 +333,59 @@ public class TrackShapeBuilderTests
     }
 
     /// <summary>
-    /// Verifies that the positions of a segment are limited, so a long session does not grow the memory without bounds
+    /// Verifies that a new position for a full segment replaces the oldest one, so later laps outvote an early outlier:
+    /// the segment of 10 - 15 meters first gets 32 outliers 100 meters off the line, then 17 positions on the line, so
+    /// it holds 15 outliers and 17 positions on the line and its median lies on the line
     /// </summary>
     [TestMethod]
-    public void TrackShapeBuilderAddSampleFullSegmentReturnsFalse()
+    [TestCategory("AC5")]
+    public void TrackShapeBuilderAddSampleFullSegmentReplacesOldestPosition()
     {
-        var builder = CreateBuilder(Enumerable.Repeat(CreateCircleSample(TrackLength, 12f), TrackShapeBuilder.MaxSamplesPerSegment));
+        var onLine = CreateCircleSample(TrackLength, 12f);
+        var outlier = new TrackShapeSample(onLine.LapDistance, onLine.PositionX + 100f, onLine.PositionY, onLine.PositionZ);
+        var builder = CreateBuilder(CreateCircleSamples(TrackLength, 1f).Where(sample => sample.LapDistance < 10f || sample.LapDistance >= 15f)
+                                                                        .Concat(Enumerable.Repeat(outlier, TrackShapeBuilder.MaxSamplesPerSegment))
+                                                                        .Concat(Enumerable.Repeat(onLine, 16)));
+
+        var isAdded = builder.AddSample(onLine);
+
+        var points = builder.Build();
+
+        Assert.IsTrue(isAdded, "A position for a full segment must be taken over!");
+        Assert.IsNotNull(points, "A completely covered lap must produce a track shape!");
+        Assert.IsLessThan(DenseTolerance, GetLargestPositionDeviation(points), "The newer positions must replace the oldest outliers of the full segment!");
+    }
+
+    /// <summary>
+    /// Verifies that the positions of a segment are limited, so a long session does not grow the memory without bounds,
+    /// and that the number of positions counts the positions held, which the outline is built from
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void TrackShapeBuilderAddSampleFullSegmentKeepsSampleCount()
+    {
+        var builder = CreateBuilder(Enumerable.Repeat(CreateCircleSample(TrackLength, 12f), 2 * TrackShapeBuilder.MaxSamplesPerSegment));
 
         var isAdded = builder.AddSample(CreateCircleSample(TrackLength, 13f));
 
-        Assert.IsFalse(isAdded, "A position for a full segment must be rejected!");
-        Assert.AreEqual(TrackShapeBuilder.MaxSamplesPerSegment, builder.SampleCount, "Only the maximum number of positions per segment must be kept!");
+        Assert.IsTrue(isAdded, "A position for a full segment must be taken over!");
+        Assert.AreEqual(TrackShapeBuilder.MaxSamplesPerSegment, builder.SampleCount, "A segment must never hold more than the maximum number of positions!");
         Assert.AreEqual(1, builder.FilledSegments, "All positions belong to the same segment!");
+    }
+
+    /// <summary>
+    /// Verifies the share of filled segments: 50 of the 200 segments of 5 meters hold a position
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void TrackShapeBuilderFilledRatioReturnsShareOfFilledSegments()
+    {
+        var builder = CreateBuilder(CreateCircleSamples(TrackLength, 20f, 2.5f));
+
+        var filledRatio = builder.FilledRatio;
+
+        Assert.AreEqual(50, builder.FilledSegments, "Every fourth segment must hold a position!");
+        Assert.AreEqual(0.25f, filledRatio, 1e-6f, "The filled ratio must be the share of the segments with a position!");
     }
 
     /// <summary>

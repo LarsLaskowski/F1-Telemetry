@@ -87,4 +87,9 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0018](0018-session-filter-searches-the-loaded-page.md) | The session filter searches the loaded page | Accepted | 2026-12-10 |
 | [0019](0019-the-demo-recording-is-timed-by-the-session-time.md) | The demo recording is timed by the session time | Accepted | 2026-12-10 |
 | [0020](0020-the-demo-data-script-is-checked-by-running-it.md) | The demo data script is checked by running it | Accepted | 2026-12-10 |
+| [0021](0021-track-shapes-are-stored-on-two-completed-laps.md) | A track shape is stored only after 90 % coverage and two completed laps | Accepted | 2026-12-11 |
+| [0022](0022-a-learned-track-shape-can-be-deleted.md) | A learned track shape can be deleted through the API | Accepted | 2026-12-11 |
+| [0023](0023-a-subscribing-client-receives-the-current-snapshot.md) | A subscribing client receives the current live positions snapshot from the hub | Accepted | 2026-12-11 |
+| [0024](0024-live-positions-are-sent-per-connection.md) | Live positions are sent per connection, with at most one pending send each | Accepted | 2026-12-11 |
+| [0025](0025-the-demo-data-script-fails-closed.md) | The demo data script fails instead of writing unchecked or incomplete data | Accepted | 2026-12-12 |
 <!-- project:end index -->

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 using Microsoft.Extensions.Logging;
 
 namespace F1Server.Tests.Data;
@@ -16,6 +18,11 @@ public sealed class TypedRecordingLogger<T> : ILogger<T>
     /// </summary>
     private readonly RecordingLogger _inner = new();
 
+    /// <summary>
+    /// Event names with the structured state of the written log records in the order they were written
+    /// </summary>
+    private readonly ConcurrentQueue<(string? EventName, IReadOnlyList<KeyValuePair<string, object?>> State)> _records = new();
+
     #endregion // Fields
 
     #region Properties
@@ -24,6 +31,11 @@ public sealed class TypedRecordingLogger<T> : ILogger<T>
     /// Event names of the written log records in the order they were written
     /// </summary>
     public IReadOnlyCollection<string?> EventNames => _inner.EventNames;
+
+    /// <summary>
+    /// Event names with the structured state (key/value pairs) of the written log records in the order they were written
+    /// </summary>
+    public IReadOnlyCollection<(string? EventName, IReadOnlyList<KeyValuePair<string, object?>> State)> Records => [.. _records];
 
     #endregion // Properties
 
@@ -45,6 +57,9 @@ public sealed class TypedRecordingLogger<T> : ILogger<T>
     /// <inheritdoc/>
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
+        var values = state as IReadOnlyList<KeyValuePair<string, object?>> ?? [];
+
+        _records.Enqueue((eventId.Name, values));
         _inner.Log(logLevel, eventId, state, exception, formatter);
     }
 

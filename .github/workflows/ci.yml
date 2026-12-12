@@ -47,7 +47,7 @@ jobs:
           --results-directory ${{ runner.temp }}/TestResults
 
       - name: Publish test report
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
         # Creating check runs needs a writable token, which Dependabot and
         # fork-triggered runs do not get. Skip there; the test step itself
         # still fails the job on a failing test.
@@ -208,7 +208,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
@@ -227,6 +227,10 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # The demo configuration compiles the demo files that the regular build and the tests never reach.
+      - name: Build demo
+        run: npm run build:demo
 
       # The unit tests run with Vitest in jsdom, so no browser is required.
       - name: Test

@@ -4,6 +4,7 @@ using F1Server.Core.Enumerations;
 using F1Server.Core.PacketData;
 using F1Server.Core.Packets.Data;
 using F1Server.Core.Packets.Interfaces;
+using F1Server.Tests.Data;
 
 namespace F1Server.Tests;
 
@@ -44,9 +45,9 @@ public class PacketSession2026Tests
 
     #region Fields
 
-    private static PacketAnalyzer _packetAnalyzer;
-    private static ReceivedPacketData _packetData;
-    private static byte[] _packetContent;
+    private static PacketAnalyzer _packetAnalyzer = null!;
+    private static ReceivedPacketData _packetData = null!;
+    private static byte[] _packetContent = null!;
 
     #endregion // Fields
 
@@ -112,6 +113,63 @@ public class PacketSession2026Tests
         Assert.IsNotNull(receivedData.PacketHeader, "Synthetic F1 2026 session header could not be created!");
 
         return (receivedData.PacketHeader, content);
+    }
+
+    /// <summary>
+    /// Writes the zones of one array, the start of zone n is the base value plus 20 n, its end the base value plus 10.25 plus 20 n
+    /// </summary>
+    /// <param name="writer">Packet writer</param>
+    /// <param name="zoneCount">Number of zones to write</param>
+    /// <param name="baseStart">Start of the first zone</param>
+    private static void WriteZones(SyntheticPacketWriter writer, int zoneCount, float baseStart)
+    {
+        for (var zone = 0; zone < zoneCount; zone++)
+        {
+            writer.WriteFloat(baseStart + (20 * zone));
+            writer.WriteFloat(baseStart + 10.25f + (20 * zone));
+        }
+    }
+
+    /// <summary>
+    /// Decodes the recorded session packet whose F1 2026 block is overwritten with distinct values
+    /// </summary>
+    /// <returns>Decoded F1 2026 session data</returns>
+    private static ISessionData2026 DecodeSyntheticFields()
+    {
+        var writer = new SyntheticPacketWriter(_packetContent, ConstData.F12026HeaderSize);
+
+        writer.MoveTo(ConstData.F12025SessionSize);
+
+        writer.WriteByte(1);
+        writer.WriteByte(5);
+
+        WriteZones(writer, 8, 100.25f);
+
+        writer.WriteByte(3);
+
+        WriteZones(writer, 8, 500.25f);
+
+        writer.WriteByte(4);
+
+        WriteZones(writer, 4, 900.25f);
+
+        writer.WriteFloat(0.375f);
+        writer.WriteByte(1);
+        writer.WriteByte(2);
+        writer.WriteByte(0);
+        writer.WriteByte(3);
+        writer.WriteByte(0);
+
+        var session = _packetAnalyzer.GetSessionData(writer.CreatePacketHeader(), writer.Content);
+
+        if (session is SessionData data && data.PacketData is ISessionData2026 sessionData)
+        {
+            return sessionData;
+        }
+
+        Assert.Fail("Synthetic F1 2026 session packet did not produce an ISessionData2026 object!");
+
+        return new SessionData2026();
     }
 
     #endregion // Static methods
@@ -371,6 +429,40 @@ public class PacketSession2026Tests
         {
             Assert.Fail("Synthetic F1 2026 session packet did not produce an ISessionData2026 object!");
         }
+    }
+
+    /// <summary>
+    /// Check every field of the F1 2026 session block and the first and last entry of each zone array, written over
+    /// the recorded session packet with distinct values
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC10")]
+    public void PacketSessionSyntheticFields2026ExpectedValues()
+    {
+        var sessionData = DecodeSyntheticFields();
+
+        Assert.AreEqual((ushort)1, sessionData.ActiveAeroTrackStatus, "Incorrect active aero track status!");
+        Assert.AreEqual((ushort)5, sessionData.NumberActiveAeroZonesFull, "Incorrect number of full active aero zones!");
+        Assert.AreEqual(100.25f, sessionData.ActiveAeroZonesFull[0].ZoneStart, "Incorrect start of the first full active aero zone!");
+        Assert.AreEqual(110.5f, sessionData.ActiveAeroZonesFull[0].ZoneEnd, "Incorrect end of the first full active aero zone!");
+        Assert.AreEqual(240.25f, sessionData.ActiveAeroZonesFull[7].ZoneStart, "Incorrect start of the last full active aero zone!");
+        Assert.AreEqual(250.5f, sessionData.ActiveAeroZonesFull[7].ZoneEnd, "Incorrect end of the last full active aero zone!");
+        Assert.AreEqual((ushort)3, sessionData.NumberActiveAeroZonesPartial, "Incorrect number of partial active aero zones!");
+        Assert.AreEqual(500.25f, sessionData.ActiveAeroZonesPartial[0].ZoneStart, "Incorrect start of the first partial active aero zone!");
+        Assert.AreEqual(510.5f, sessionData.ActiveAeroZonesPartial[0].ZoneEnd, "Incorrect end of the first partial active aero zone!");
+        Assert.AreEqual(640.25f, sessionData.ActiveAeroZonesPartial[7].ZoneStart, "Incorrect start of the last partial active aero zone!");
+        Assert.AreEqual(650.5f, sessionData.ActiveAeroZonesPartial[7].ZoneEnd, "Incorrect end of the last partial active aero zone!");
+        Assert.AreEqual((ushort)4, sessionData.NumberDrsZones, "Incorrect number of DRS zones!");
+        Assert.AreEqual(900.25f, sessionData.DrsZones[0].ZoneStart, "Incorrect start of the first DRS zone!");
+        Assert.AreEqual(910.5f, sessionData.DrsZones[0].ZoneEnd, "Incorrect end of the first DRS zone!");
+        Assert.AreEqual(960.25f, sessionData.DrsZones[3].ZoneStart, "Incorrect start of the last DRS zone!");
+        Assert.AreEqual(970.5f, sessionData.DrsZones[3].ZoneEnd, "Incorrect end of the last DRS zone!");
+        Assert.AreEqual(0.375f, sessionData.StartReactionTime, "Incorrect start reaction time!");
+        Assert.AreEqual((ushort)1, sessionData.AntiLockBrakesAssist, "Incorrect anti lock brakes assist!");
+        Assert.AreEqual((ushort)2, sessionData.TractionControlAssist, "Incorrect traction control assist!");
+        Assert.IsFalse(sessionData.DynamicRacingLineHiVis, "Dynamic racing line hi-vis must be off!");
+        Assert.AreEqual((ushort)3, sessionData.DynamicRacingLineColourBlind, "Incorrect dynamic racing line colour blind mode!");
+        Assert.IsFalse(sessionData.RecurringRewindPrompt, "Recurring rewind prompt must be off!");
     }
 
     #endregion // Methods F1 2026

@@ -92,7 +92,7 @@ describe('SignalrService live positions', () =>
     await Promise.resolve();
   });
 
-  it('joins the group of the live positions with the first subscriber', () =>
+  it('subscribes to the live positions with the first subscriber', () =>
   {
     service.subscribeLivePositions();
     service.subscribeLivePositions();
@@ -119,7 +119,7 @@ describe('SignalrService live positions', () =>
     expect(received).toEqual([null, snapshot, null]);
   });
 
-  it('leaves the group and clears the snapshot when the last subscriber left', () =>
+  it('unsubscribes and clears the snapshot when the last subscriber left', () =>
   {
     service.subscribeLivePositions();
     service.subscribeLivePositions();
@@ -136,7 +136,7 @@ describe('SignalrService live positions', () =>
     expect(received).toEqual([null, snapshot, null]);
   });
 
-  it('joins the group again after a reconnect', () =>
+  it('subscribes again after a reconnect', () =>
   {
     service.subscribeLivePositions();
     service.connection.reconnect();
@@ -144,7 +144,7 @@ describe('SignalrService live positions', () =>
     expect(service.connection.invoked).toEqual(['SubscribeLivePositions', 'SubscribeLivePositions']);
   });
 
-  it('joins the group once the connection is established', async () =>
+  it('subscribes once the connection is established', async () =>
   {
     const lateService = new TestSignalrService(new LoggerService());
 

@@ -45,7 +45,28 @@ public class WebHosting : IWebHosting
 
     #endregion // Fields
 
+    #region Constants
+
+    /// <summary>
+    /// Name of the CORS policy
+    /// </summary>
+    internal const string CorsPolicyName = "F1ServerAllowSpecification";
+
+    #endregion // Constants
+
     #region Static methods
+
+    /// <summary>
+    /// Registers the CORS policy
+    /// </summary>
+    /// <param name="services">Service collection</param>
+    internal static void AddCorsPolicy(IServiceCollection services)
+    {
+        services.AddCors(options => options.AddPolicy(CorsPolicyName,
+                                                      build => build.AllowAnyMethod()
+                                                                    .AllowAnyHeader()
+                                                                    .AllowAnyOrigin()));
+    }
 
     /// <summary>
     /// Configures the tracer provider of the web host: the HTTP instrumentation only, without the sources of the service
@@ -280,6 +301,7 @@ public class WebHosting : IWebHosting
 
             builder.Services.AddSingleton<F1ServerApplicationData>(applicationData);
             builder.Services.AddSingleton<TimerManager>();
+            builder.Services.AddSingleton<LivePositionsSubscribers>();
             builder.Services.AddHostedService<LivePositionsBroadcaster>();
 
             AddBusinessServices(builder.Services);
@@ -299,10 +321,7 @@ public class WebHosting : IWebHosting
                                                                               };
                                             });
 
-            builder.Services.AddCors(options => options.AddPolicy("F1ServerAllowSpecification",
-                                                                  build => build.AllowAnyMethod()
-                                                                                .AllowAnyHeader()
-                                                                                .AllowAnyOrigin()));
+            AddCorsPolicy(builder.Services);
 
             builder.Services.AddControllersWithViews().AddApplicationPart(typeof(WebHosting).Assembly);
             builder.Services.AddEndpointsApiExplorer();
@@ -338,7 +357,7 @@ public class WebHosting : IWebHosting
             _webApplication.UseRouting();
             _webApplication.UseStatusCodePages();
 
-            _webApplication.UseCors("F1ServerAllowSpecification");
+            _webApplication.UseCors(CorsPolicyName);
 
             _webApplication.UseResponseCaching();
 
