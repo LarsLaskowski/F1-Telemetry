@@ -4,9 +4,8 @@ Source: Issue #701
 Tier: standard — `getTeamColor` gets a new rule checked before the table and new table entries, which changes the colour of the track map and its legend for users; no security control changes.
 Security areas touched: none
 
-Written for option A of the Lead's escalation (only the F1 constructors of the seed get fixed colours; F2, classic,
-supercar, safety car, My Team, Konnersport, APXGP and generic names keep the stable hash colour). With another answer
-AC5 and the test cases change.
+Scope settled by the Product Manager (option A): only the F1 constructors of the seed get fixed colours; F2, classic,
+supercar, safety car, My Team, Konnersport, APXGP and generic names keep the stable hash colour (follow-up issue).
 
 ## Problem / root cause
 
@@ -66,7 +65,8 @@ Early draft PR: no — a frontend-only change that CI's normal run covers
   harmless, they keep a future seed name (the game's current RB naming) coloured, and the diff stays smaller.
 - Word-boundary regex for the whole table (`\brb\b`): lost — changes the matching of every entry for one short name;
   the issue asks for the narrow exact/prefix rule.
-- Colours for all seeded names (literal AC "no seeded name falls back"): escalated, see the result.
+- Colours for all 195 seeded names (the issue's literal "no seeded name falls back"): lost — the Product Manager chose
+  option A (F1 constructors only); the other names go to a follow-up issue.
 
 ## Affected projects and types
 
@@ -109,5 +109,7 @@ Frontend presentation only; no guarantee of `.squad/project.md` or `docs/ARCHITE
 
 ## Out of scope / follow-ups
 
-Under option A: a follow-up issue "Track map: colours for F2, classic and other non-F1 seeded teams" listing the
-names of *Verified facts* 5.
+Follow-up issue for the orchestrator to create — title "Track map: colours for F2, classic and other non-F1 seeded
+teams"; body: after #701 only the F1 constructors have fixed track map colours, the other seeded names (*Verified
+facts* 5: F2 teams, classic teams, My Team, Konnersport, APXGP, F1 Generic, F1 Custom Team) still get the hash colour
+of `getTeamColor`; decide colours for them, or a deliberate hash fallback, without a clash with the F1 colours.
