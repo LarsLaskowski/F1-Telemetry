@@ -140,4 +140,50 @@ describe('TrackMap', () =>
     expect(TrackMap.getTeamColor('Custom Team')).toBe(color);
     expect(TrackMap.getTeamColor('Another Team')).not.toBe(color);
   });
+
+  it('AC1: gives the RB team the Racing Bulls color', () =>
+  {
+    expect(TrackMap.getTeamColor('RB')).toBe('#6692FF');
+    expect(TrackMap.getTeamColor("RB '24")).toBe('#6692FF');
+    expect(TrackMap.getTeamColor("RB '26")).toBe('#6692FF');
+  });
+
+  it('AC2: keeps Red Bull Racing apart from RB', () =>
+  {
+    expect(TrackMap.getTeamColor('Red Bull Racing')).toBe('#3671C6');
+    expect(TrackMap.getTeamColor("Red Bull Racing '26")).toBe('#3671C6');
+    expect(TrackMap.getTeamColor('Red Bull 2010')).toBe('#3671C6');
+    expect(TrackMap.getTeamColor('Herbert Racing')).not.toBe('#6692FF');
+  });
+
+  it('AC3: uses the colors of the historic teams', () =>
+  {
+    expect(TrackMap.getTeamColor('Renault')).toBe('#FFF500');
+    expect(TrackMap.getTeamColor('Renault 2006')).toBe('#FFF500');
+    expect(TrackMap.getTeamColor('Racing Point')).toBe('#F596C8');
+    expect(TrackMap.getTeamColor('Racing Point 2020')).toBe('#F596C8');
+    expect(TrackMap.getTeamColor('Toro Rosso')).toBe('#469BFF');
+  });
+
+  it('AC5: gives every seeded F1 team a known color', () =>
+  {
+    const names: string[] = [
+      'Mercedes', "Mercedes '26", 'Mercedes 2020', 'Ferrari', "Ferrari '26", 'Ferrari 1976', 'Ferrari 2020',
+      'Red Bull Racing', "Red Bull Racing '26", 'Red Bull 2010', 'Red Bull 2020',
+      'McLaren', "McLaren '26", 'McLaren 1988', 'McLaren 2020',
+      'Aston Martin', "Aston Martin '26", 'Alpine', "Alpine '26",
+      'Williams', "Williams '26", 'Williams 1992', 'Williams 2020',
+      'Alpha Tauri', "Alpha Tauri '22", 'Alpha Tauri 2020',
+      'Alfa Romeo', "Alfa Romeo '22", 'Alfa Romeo 2020',
+      'Sauber', "Sauber '24", "Sauber '25", "Audi '26", "Cadillac '26",
+      'Haas', "Haas '26", 'Haas 2020',
+      'RB', "RB '24", "RB '25", "RB '26",
+      'Renault', 'Renault 2006', 'Renault 2020',
+      'Racing Point', 'Racing Point 2020', 'Toro Rosso'
+    ];
+
+    const fallbacks = names.filter(name => TrackMap.getTeamColor(name).startsWith('hsl('));
+
+    expect(fallbacks).toEqual([]);
+  });
 });
