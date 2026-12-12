@@ -1,4 +1,7 @@
+using System.Globalization;
+
 using F1Server.Core.Enumerations;
+using F1Server.Core.Interfaces;
 using F1Server.Core.PacketData;
 using F1Server.Core.Packets.Data;
 using F1Server.Core.Packets.Interfaces;
@@ -268,6 +271,42 @@ public class LapDataProcessorTests
                                     {
                                         GameVersion = lapData.PacketHeader.GameVersion
                                     });
+    }
+
+    /// <summary>
+    /// Parses a comma separated list of driver indices; an empty text gives an empty list
+    /// </summary>
+    /// <param name="text">Text such as <c>1,0</c></param>
+    /// <returns>Time table</returns>
+    private static List<int> ParseTimeTable(string text)
+    {
+        return [
+                   .. text.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                          .Select(int.Parse)
+               ];
+    }
+
+    /// <summary>
+    /// Parses live drivers written as <c>arrayIndex:carPosition</c> separated by semicolons
+    /// </summary>
+    /// <param name="text">Text such as <c>0:2;1:1</c></param>
+    /// <returns>Live drivers</returns>
+    private static List<ILiveDriverData> ParseDrivers(string text)
+    {
+        var drivers = new List<ILiveDriverData>();
+
+        foreach (var entry in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = entry.Split(':');
+
+            drivers.Add(new LiveDriverData
+                        {
+                            ArrayIndex = int.Parse(parts[0], CultureInfo.InvariantCulture),
+                            CarPosition = int.Parse(parts[1], CultureInfo.InvariantCulture)
+                        });
+        }
+
+        return drivers;
     }
 
     #endregion // Static methods
@@ -898,6 +937,183 @@ public class LapDataProcessorTests
         Assert.IsTrue(isProcessed, "Lap data packet not correctly processed!");
         Assert.AreEqual(0, telemetryWriter.LapDataCount, "The lap data of an AI driver must not be published!");
         Assert.AreEqual(0, telemetryWriter.SessionDataCount, "The session data of an AI driver must not be published!");
+    }
+
+    /// <summary>
+    /// A time table that lists exactly the positioned drivers in ascending car position is in order
+    /// </summary>
+    /// <param name="timeTable">Time table entries</param>
+    /// <param name="drivers">Drivers as <c>arrayIndex:carPosition</c></param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("1,0", "0:2;1:1")]
+    [DataRow("1,0", "0:2;1:1;2:0")]
+    [DataRow("0", "0:1")]
+    public void LapDataProcessorTimeTableInCarPositionOrderReturnsTrue(string timeTable, string drivers)
+    {
+        var isInOrder = LapDataProcessor.IsTimeTableInCarPositionOrder(ParseTimeTable(timeTable), ParseDrivers(drivers));
+
+        Assert.IsTrue(isInOrder, "A time table in car position order must be recognized!");
+    }
+
+    /// <summary>
+    /// Every deviation from the car position order is reported
+    /// </summary>
+    /// <param name="timeTable">Time table entries</param>
+    /// <param name="drivers">Drivers as <c>arrayIndex:carPosition</c></param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("0,1", "0:2;1:1")]
+    [DataRow("0,1", "0:0;1:1")]
+    [DataRow("0,1", "0:0;1:1;2:3")]
+    [DataRow("1", "0:2;1:1")]
+    [DataRow("0,5", "0:1;1:2")]
+    [DataRow("0,1", "0:1;1:1")]
+    [DataRow("", "0:1")]
+    [DataRow("", "0:0")]
+    [DataRow("0", "0:0")]
+    public void LapDataProcessorTimeTableNotInCarPositionOrderReturnsFalse(string timeTable, string drivers)
+    {
+        var isInOrder = LapDataProcessor.IsTimeTableInCarPositionOrder(ParseTimeTable(timeTable), ParseDrivers(drivers));
+
+        Assert.IsFalse(isInOrder, "A time table that deviates from the car position order must be reported!");
+    }
+
+    /// <summary>
+    /// The order check allocates no managed memory, for a true and a false result
+    /// </summary>
+    /// <param name="timeTable">Time table entries</param>
+    /// <param name="drivers">Drivers as <c>arrayIndex:carPosition</c></param>
+    /// <param name="expected">Expected result</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("1,0", "0:2;1:1;2:3;3:4", false)]
+    [DataRow("1,0,2,3", "0:2;1:1;2:3;3:4", true)]
+    public void LapDataProcessorTimeTableOrderCheckAllocatesNothing(string timeTable, string drivers, bool expected)
+    {
+        var timeTableList = ParseTimeTable(timeTable);
+        var driverList = ParseDrivers(drivers);
+
+        Assert.AreEqual(expected, LapDataProcessor.IsTimeTableInCarPositionOrder(timeTableList, driverList), "Warm-up call returned an unexpected result!");
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var result = LapDataProcessor.IsTimeTableInCarPositionOrder(timeTableList, driverList);
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.AreEqual(expected, result, "The order check returned an unexpected result!");
+        Assert.AreEqual(0L, after - before, "The order check must not allocate managed memory!");
+    }
+
+    /// <summary>
+    /// In a race a car whose position became 0 is removed from the time table
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void LapDataProcessorRaceCarWithoutPositionIsRemovedFromTimeTable()
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Race);
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 0,
+                                                          CarPosition = 0
+                                                      });
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 1,
+                                                          CarPosition = 1
+                                                      });
+        sessionRuntimeData.CurrentSession.TimeTable = [1, 0];
+
+        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+
+        var isProcessed = CreateProcessor(lapData).Process(lapData, sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, "Lap data packet not correctly processed!");
+        Assert.AreSequenceEqual(new List<int>
+                                {
+                                    1
+                                },
+                                sessionRuntimeData.CurrentSession.TimeTable,
+                                "A car without a position must be removed from the time table!");
+    }
+
+    /// <summary>
+    /// Every race session type follows the car positions and keeps the time table instance while they stay the same
+    /// </summary>
+    /// <param name="sessionType">Race session type</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(SessionType.Race2)]
+    [DataRow(SessionType.Race3)]
+    public void LapDataProcessorRaceSessionTypesFollowCarPositions(SessionType sessionType)
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, sessionType);
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 0,
+                                                          CarPosition = 2
+                                                      });
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 1,
+                                                          CarPosition = 1
+                                                      });
+        sessionRuntimeData.CurrentSession.TimeTable = [0, 1];
+
+        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+        var processor = CreateProcessor(lapData);
+
+        Assert.IsTrue(processor.Process(lapData, sessionRuntimeData), "Lap data packet not correctly processed!");
+        Assert.AreSequenceEqual(new List<int>
+                                {
+                                    1,
+                                    0
+                                },
+                                sessionRuntimeData.CurrentSession.TimeTable,
+                                "The time table should follow the current car position!");
+
+        var orderedTimeTable = sessionRuntimeData.CurrentSession.TimeTable;
+
+        Assert.IsTrue(processor.Process(lapData, sessionRuntimeData), "Second lap data packet not correctly processed!");
+        Assert.AreSame(orderedTimeTable, sessionRuntimeData.CurrentSession.TimeTable, "The time table should not be replaced when the order did not change!");
+    }
+
+    /// <summary>
+    /// Two drivers sharing a car position keep the time table instance when it already lists them in that order
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void LapDataProcessorRaceSharedCarPositionKeepsTimeTableInstance()
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Race);
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 0,
+                                                          CarPosition = 1
+                                                      });
+        sessionRuntimeData.CurrentSession.Drivers.Add(new LiveDriverData
+                                                      {
+                                                          ArrayIndex = 1,
+                                                          CarPosition = 1
+                                                      });
+
+        var existingTimeTable = new List<int>
+                                {
+                                    0,
+                                    1
+                                };
+
+        sessionRuntimeData.CurrentSession.TimeTable = existingTimeTable;
+
+        var lapData = CreateLapData2025(1, DriverStatus.OnTrack, 100, 0);
+
+        var isProcessed = CreateProcessor(lapData).Process(lapData, sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, "Lap data packet not correctly processed!");
+        Assert.AreSame(existingTimeTable, sessionRuntimeData.CurrentSession.TimeTable, "The time table should not be replaced for drivers sharing a position!");
     }
 
     #endregion // Test methods
