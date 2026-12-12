@@ -52,7 +52,11 @@ describe('DemoApiInterceptor', () =>
   {
     http.get('https://demo/app/api/livesessiondata/').subscribe();
 
-    httpTesting.expectOne('https://demo/app/demo-data/api/livesessiondata.json').flush({});
+    const request = httpTesting.expectOne('https://demo/app/demo-data/api/livesessiondata.json');
+
+    expect(request.request.method).toBe('GET');
+
+    request.flush({});
   });
 
   it('answers the health check without a file', () =>
