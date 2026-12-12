@@ -12,3 +12,5 @@ are quoted in full.
 | 2026-12-12 08:04 | 2 Challenge notes | Orchestrator | minor objections and Security notes appended verbatim to plan.md; IPv4 lookbehind changed to (?<!\d\|\d\.) and host.192.168.1.20 added to AC6 as Security stated |
 | 2026-12-12 08:05 | 2 Plan revise (security notes) | Lead | RESULT: DONE — IPv4 fix confirmed, challenge notes accepted, non-ASCII/IPv6 check filed as follow-up issue (opus/medium · 15,785 tokens · 5 tool uses · 47 s · 12 in · 4,350 out · 659,199 cache read · 16,314 cache write · 150,229 weighted · continued) |
 | 2026-12-12 08:05 | 3 Plan security delta | Security | VERDICT: APPROVED — both findings answered, no new findings (opus/medium · 6,427 tokens · 3 tool uses · 19 s · 8 in · 1,549 out · 154,693 cache read · 7,541 cache write · 49,828 weighted · continued) |
+| 2026-12-12 08:05 | 5 Tests first skipped | Orchestrator | skipped — the plan declares no unit tests (script has no test runner, decision 0020); the Tester runs the check rows in step 6 |
+| 2026-12-12 08:05 | 3 Follow-up issue | Orchestrator | Follow-up issue #786 created (non-ASCII e-mail domains and IPv6 in demo:verify) |
