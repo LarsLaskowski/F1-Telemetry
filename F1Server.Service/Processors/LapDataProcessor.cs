@@ -58,12 +58,93 @@ internal class LapDataProcessor : BaseProcessor
     /// <param name="timeTable">Time table entries (driver indices)</param>
     /// <param name="drivers">Live drivers of the session</param>
     /// <returns><c>true</c> when every time table entry belongs to a driver in car position order; otherwise <c>false</c></returns>
-#pragma warning disable S1172, RH2003 // Skeleton: removed with the implementation
     internal static bool IsTimeTableInCarPositionOrder(List<int> timeTable, List<ILiveDriverData> drivers)
     {
-        throw new NotImplementedException();
+        var positionedCount = 0;
+
+        for (var index = 0; index < drivers.Count; index++)
+        {
+            if (drivers[index].CarPosition > 0)
+            {
+                positionedCount++;
+            }
+        }
+
+        if (positionedCount == 0 || positionedCount != timeTable.Count)
+        {
+            return false;
+        }
+
+        var previousPosition = 0;
+
+        for (var index = 0; index < timeTable.Count; index++)
+        {
+            var carPosition = GetCarPosition(drivers, timeTable[index]);
+
+            if (carPosition <= previousPosition)
+            {
+                return false;
+            }
+
+            previousPosition = carPosition;
+        }
+
+        return true;
     }
-#pragma warning restore S1172, RH2003
+
+    /// <summary>
+    /// Gets the car position of the first driver with the array index
+    /// </summary>
+    /// <param name="drivers">Live drivers of the session</param>
+    /// <param name="arrayIndex">Array index of the driver</param>
+    /// <returns>Car position of the driver; 0 when no driver has the array index</returns>
+    private static int GetCarPosition(List<ILiveDriverData> drivers, int arrayIndex)
+    {
+        for (var index = 0; index < drivers.Count; index++)
+        {
+            if (drivers[index].ArrayIndex == arrayIndex)
+            {
+                return drivers[index].CarPosition;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// Update the race time table with the current car positions
+    /// </summary>
+    /// <param name="session">Current session</param>
+    /// <returns>Is the time table up to date? Otherwise the caller falls back to grid and car positions</returns>
+    private static bool UpdateRaceTimeTable(LiveSessionData session)
+    {
+        if (session.SessionType.IsRace() && session.Drivers?.Count > 0)
+        {
+            // The order changes only on an overtake: skip the sort and the allocation while the table is still in order
+            if (IsTimeTableInCarPositionOrder(session.TimeTable, session.Drivers))
+            {
+                return true;
+            }
+
+            var carPositionOrder = session.Drivers.Where(d => d.CarPosition > 0)
+                                                  .OrderBy(d => d.CarPosition)
+                                                  .Select(d => d.ArrayIndex)
+                                                  .ToList();
+
+            if (carPositionOrder.Count > 0)
+            {
+                // Replace the list only if the order changed, the packets arrive with a high frequency
+                if (carPositionOrder.SequenceEqual(session.TimeTable) == false)
+                {
+                    session.TimeTable = carPositionOrder;
+                }
+
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     #endregion // Static methods
 
@@ -106,23 +187,9 @@ internal class LapDataProcessor : BaseProcessor
         sessionRuntimeData.CurrentSession.CurrentCarsOnTrack = carsOnTrack;
 
         // Race: the time table follows the current car position, including overtakes during a lap
-        if (sessionRuntimeData.CurrentSession.SessionType.IsRace() && sessionRuntimeData.CurrentSession.Drivers?.Count > 0)
+        if (UpdateRaceTimeTable(sessionRuntimeData.CurrentSession))
         {
-            var carPositionOrder = sessionRuntimeData.CurrentSession.Drivers.Where(d => d.CarPosition > 0)
-                                                                            .OrderBy(d => d.CarPosition)
-                                                                            .Select(d => d.ArrayIndex)
-                                                                            .ToList();
-
-            if (carPositionOrder.Count > 0)
-            {
-                // Replace the list only if the order changed, the packets arrive with a high frequency
-                if (carPositionOrder.SequenceEqual(sessionRuntimeData.CurrentSession.TimeTable) == false)
-                {
-                    sessionRuntimeData.CurrentSession.TimeTable = carPositionOrder;
-                }
-
-                return;
-            }
+            return;
         }
 
         // No one with a time? Use grid position or car position
