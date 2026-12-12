@@ -1,4 +1,5 @@
 using F1Server.Core.Enumerations;
+using F1Server.Core.Interfaces;
 using F1Server.Core.PacketData;
 using F1Server.Core.Packets.Data;
 using F1Server.Core.Packets.Interfaces;
@@ -268,6 +269,41 @@ public class LapDataProcessorTests
                                     {
                                         GameVersion = lapData.PacketHeader.GameVersion
                                     });
+    }
+
+    /// <summary>
+    /// Parses a comma separated list of driver indices; an empty text gives an empty list
+    /// </summary>
+    /// <param name="text">Text such as <c>1,0</c></param>
+    /// <returns>Time table</returns>
+    private static List<int> ParseTimeTable(string text)
+    {
+        return text.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                   .Select(int.Parse)
+                   .ToList();
+    }
+
+    /// <summary>
+    /// Parses live drivers written as <c>arrayIndex:carPosition</c> separated by semicolons
+    /// </summary>
+    /// <param name="text">Text such as <c>0:2;1:1</c></param>
+    /// <returns>Live drivers</returns>
+    private static List<ILiveDriverData> ParseDrivers(string text)
+    {
+        var drivers = new List<ILiveDriverData>();
+
+        foreach (var entry in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = entry.Split(':');
+
+            drivers.Add(new LiveDriverData
+                        {
+                            ArrayIndex = int.Parse(parts[0]),
+                            CarPosition = int.Parse(parts[1])
+                        });
+        }
+
+        return drivers;
     }
 
     #endregion // Static methods
@@ -898,6 +934,71 @@ public class LapDataProcessorTests
         Assert.IsTrue(isProcessed, "Lap data packet not correctly processed!");
         Assert.AreEqual(0, telemetryWriter.LapDataCount, "The lap data of an AI driver must not be published!");
         Assert.AreEqual(0, telemetryWriter.SessionDataCount, "The session data of an AI driver must not be published!");
+    }
+
+    /// <summary>
+    /// A time table that lists exactly the positioned drivers in ascending car position is in order
+    /// </summary>
+    /// <param name="timeTable">Time table entries</param>
+    /// <param name="drivers">Drivers as <c>arrayIndex:carPosition</c></param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("1,0", "0:2;1:1")]
+    [DataRow("1,0", "0:2;1:1;2:0")]
+    [DataRow("0", "0:1")]
+    public void LapDataProcessorTimeTableInCarPositionOrderReturnsTrue(string timeTable, string drivers)
+    {
+        var isInOrder = LapDataProcessor.IsTimeTableInCarPositionOrder(ParseTimeTable(timeTable), ParseDrivers(drivers));
+
+        Assert.IsTrue(isInOrder, "A time table in car position order must be recognized!");
+    }
+
+    /// <summary>
+    /// Every deviation from the car position order is reported
+    /// </summary>
+    /// <param name="timeTable">Time table entries</param>
+    /// <param name="drivers">Drivers as <c>arrayIndex:carPosition</c></param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("0,1", "0:2;1:1")]
+    [DataRow("0,1", "0:0;1:1")]
+    [DataRow("0,1", "0:0;1:1;2:3")]
+    [DataRow("1", "0:2;1:1")]
+    [DataRow("0,5", "0:1;1:2")]
+    [DataRow("0,1", "0:1;1:1")]
+    [DataRow("", "0:1")]
+    [DataRow("", "0:0")]
+    [DataRow("0", "0:0")]
+    public void LapDataProcessorTimeTableNotInCarPositionOrderReturnsFalse(string timeTable, string drivers)
+    {
+        var isInOrder = LapDataProcessor.IsTimeTableInCarPositionOrder(ParseTimeTable(timeTable), ParseDrivers(drivers));
+
+        Assert.IsFalse(isInOrder, "A time table that deviates from the car position order must be reported!");
+    }
+
+    /// <summary>
+    /// The order check allocates no managed memory, for a true and a false result
+    /// </summary>
+    /// <param name="timeTable">Time table entries</param>
+    /// <param name="drivers">Drivers as <c>arrayIndex:carPosition</c></param>
+    /// <param name="expected">Expected result</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("1,0", "0:2;1:1;2:3;3:4", false)]
+    [DataRow("1,0,2,3", "0:2;1:1;2:3;3:4", true)]
+    public void LapDataProcessorTimeTableOrderCheckAllocatesNothing(string timeTable, string drivers, bool expected)
+    {
+        var timeTableList = ParseTimeTable(timeTable);
+        var driverList = ParseDrivers(drivers);
+
+        Assert.AreEqual(expected, LapDataProcessor.IsTimeTableInCarPositionOrder(timeTableList, driverList), "Warm-up call returned an unexpected result!");
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var result = LapDataProcessor.IsTimeTableInCarPositionOrder(timeTableList, driverList);
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.AreEqual(expected, result, "The order check returned an unexpected result!");
+        Assert.AreEqual(0L, after - before, "The order check must not allocate managed memory!");
     }
 
     #endregion // Test methods
