@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using F1Server.Core.Enumerations;
 using F1Server.Core.Interfaces;
 using F1Server.Core.PacketData;
@@ -278,9 +280,10 @@ public class LapDataProcessorTests
     /// <returns>Time table</returns>
     private static List<int> ParseTimeTable(string text)
     {
-        return text.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                   .Select(int.Parse)
-                   .ToList();
+        return [
+                   .. text.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                          .Select(int.Parse)
+               ];
     }
 
     /// <summary>
@@ -298,8 +301,8 @@ public class LapDataProcessorTests
 
             drivers.Add(new LiveDriverData
                         {
-                            ArrayIndex = int.Parse(parts[0]),
-                            CarPosition = int.Parse(parts[1])
+                            ArrayIndex = int.Parse(parts[0], CultureInfo.InvariantCulture),
+                            CarPosition = int.Parse(parts[1], CultureInfo.InvariantCulture)
                         });
         }
 

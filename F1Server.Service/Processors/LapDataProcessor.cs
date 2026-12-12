@@ -208,12 +208,12 @@ internal class LapDataProcessor : BaseProcessor
             // Grid postion?
             if (hasGridPosition)
             {
-                sessionRuntimeData.CurrentSession.TimeTable = sessionRuntimeData.CurrentSession.Drivers.Where(d => d.GridPosition > 0).OrderBy(d => d.GridPosition).Select(d => d.ArrayIndex).ToList();
+                sessionRuntimeData.CurrentSession.TimeTable = [.. sessionRuntimeData.CurrentSession.Drivers.Where(d => d.GridPosition > 0).OrderBy(d => d.GridPosition).Select(d => d.ArrayIndex)];
             }
             else if (hasCarPosition)
             {
                 // Car position
-                sessionRuntimeData.CurrentSession.TimeTable = sessionRuntimeData.CurrentSession.Drivers.Where(d => d.CarPosition > 0).OrderBy(d => d.CarPosition).Select(d => d.ArrayIndex).ToList();
+                sessionRuntimeData.CurrentSession.TimeTable = [.. sessionRuntimeData.CurrentSession.Drivers.Where(d => d.CarPosition > 0).OrderBy(d => d.CarPosition).Select(d => d.ArrayIndex)];
             }
         }
     }
