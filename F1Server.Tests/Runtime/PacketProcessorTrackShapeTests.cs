@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO.Compression;
 
 using F1Server.Core;
@@ -12,10 +11,8 @@ using F1Server.Db.Entity.Tables;
 using F1Server.Service.Cache;
 using F1Server.Service.Runtime;
 using F1Server.Service.Tracks;
+using F1Server.Tests.Data;
 
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace F1Server.Tests.Runtime;
@@ -24,11 +21,13 @@ namespace F1Server.Tests.Runtime;
 /// Replays recorded sessions of every game version with decoded motion packets through the <see cref="PacketProcessor"/>
 /// and verifies the outline the track shape recorder learned against the recorded car positions. The recordings contain
 /// the session, participants, motion and lap data packets of a real session in the order they were received. To keep
-/// the sample data small the frames are thinned to 2 - 3 Hz, which also covers recordings with a low packet rate. Every
+/// the sample data small the frames are thinned to the packet rate the game version records: 3 Hz for F1 2021 and F1 2022,
+/// 6.7 Hz for F1 2023 and F1 2024, 10 Hz for F1 2025 and 20 Hz for F1 2026. Every
 /// recording ends before any car completes a lap, so no shape is stored: the outline is built from the builder of the
 /// recorder without storing it. The live positions published at the end of the recording are verified against this
 /// outline as well, the drivers and teams of the production seed data are added to the test database for this, so
-/// every car is known with driver and team like on a real server
+/// every car is known with driver and team like on a real server; the drivers and teams the class adds are removed again
+/// after its last test
 /// </summary>
 [TestClass]
 public class PacketProcessorTrackShapeTests
@@ -41,13 +40,57 @@ public class PacketProcessorTrackShapeTests
     private static readonly Lock _seedLock = new();
 
     /// <summary>
+    /// Game ids of the drivers the class added to the test database
+    /// </summary>
+    private static readonly HashSet<int> _addedDriverGameIds = [];
+
+    /// <summary>
+    /// Game ids of the teams the class added to the test database
+    /// </summary>
+    private static readonly HashSet<int> _addedTeamGameIds = [];
+
+    /// <summary>
     /// Were the seeded drivers and teams already added to the test database?
     /// </summary>
     private static bool _isSeedDataAdded;
 
     #endregion // Fields
 
+    #region Properties
+
+    /// <summary>
+    /// Gets or sets the test context that writes the measured values to the test output
+    /// </summary>
+    public TestContext TestContext { get; set; }
+
+    #endregion // Properties
+
     #region Static methods
+
+    /// <summary>
+    /// Removes the drivers and teams the class added, so the other test classes see the database as they expect it
+    /// </summary>
+    [ClassCleanup]
+    public static void ClassCleanup()
+    {
+        lock (_seedLock)
+        {
+            using (var dbFactory = RepositoryFactory.CreateInstance())
+            {
+                dbFactory.GetRepository<DriverRepository>()
+                         ?.RemoveWhere(driver => _addedDriverGameIds.Contains(driver.DriverGameId));
+                dbFactory.GetRepository<TeamRepository>()
+                         ?.RemoveWhere(team => _addedTeamGameIds.Contains(team.TeamGameId));
+            }
+
+            _addedDriverGameIds.Clear();
+            _addedTeamGameIds.Clear();
+            DriverRepositoryCache.Clear();
+            TeamRepositoryCache.Clear();
+
+            _isSeedDataAdded = false;
+        }
+    }
 
     /// <summary>
     /// Adds the drivers and teams of the production seed data that are missing in the test database, the in-memory
@@ -62,19 +105,13 @@ public class PacketProcessorTrackShapeTests
                 return;
             }
 
-            IModel model;
-
-            using (var dbContext = new F1ServerDbContext())
-            {
-                model = dbContext.GetService<IDesignTimeModel>().Model;
-            }
-
             using (var dbFactory = RepositoryFactory.CreateInstance())
             {
+                var seedDataRepository = dbFactory.GetRepository<SeedDataRepository>();
                 var driverRepository = dbFactory.GetRepository<DriverRepository>();
                 var teamRepository = dbFactory.GetRepository<TeamRepository>();
 
-                foreach (var driver in model.FindEntityType(typeof(DriverEntity))!.GetSeedData())
+                foreach (var driver in seedDataRepository!.GetSeedData(typeof(DriverEntity)))
                 {
                     var driverGameId = (int)driver[nameof(DriverEntity.DriverGameId)]!;
 
@@ -86,10 +123,11 @@ public class PacketProcessorTrackShapeTests
                                                   Name = (string)driver[nameof(DriverEntity.Name)]!,
                                                   DbIsHumanDriver = (int)driver[nameof(DriverEntity.DbIsHumanDriver)]!
                                               });
+                        _addedDriverGameIds.Add(driverGameId);
                     }
                 }
 
-                foreach (var team in model.FindEntityType(typeof(TeamEntity))!.GetSeedData())
+                foreach (var team in seedDataRepository.GetSeedData(typeof(TeamEntity)))
                 {
                     var teamGameId = (int)team[nameof(TeamEntity.TeamGameId)]!;
 
@@ -100,6 +138,7 @@ public class PacketProcessorTrackShapeTests
                                                 TeamGameId = teamGameId,
                                                 Name = (string)team[nameof(TeamEntity.Name)]!
                                             });
+                        _addedTeamGameIds.Add(teamGameId);
                     }
                 }
             }
@@ -129,11 +168,12 @@ public class PacketProcessorTrackShapeTests
     /// <summary>
     /// Replays a recording through a new packet processor, so every replay starts a new session
     /// </summary>
+    /// <param name="appData">Application data of the packet processor</param>
     /// <param name="packets">Packets of the recording</param>
     /// <returns>Track shape recorder of the session at the end of the recording and database id of the game version</returns>
-    private static (TrackShapeRecorder? Recorder, long GameVersionDbId) ReplayRecording(List<ReceivedPacketData> packets)
+    private static (TrackShapeRecorder? Recorder, long GameVersionDbId) ReplayRecording(F1ServerApplicationData appData, List<ReceivedPacketData> packets)
     {
-        using (var packetProcessor = CreatePacketProcessor(new F1ServerApplicationData()))
+        using (var packetProcessor = CreatePacketProcessor(appData))
         {
             foreach (var packet in packets)
             {
@@ -160,29 +200,15 @@ public class PacketProcessorTrackShapeTests
     }
 
     /// <summary>
-    /// Returns the track with the given game track id, the track is added when the test database does not contain it yet
+    /// Returns the track with the given game track id, the test initializer seeds every track of the game
     /// </summary>
     /// <param name="trackId">Track id of the game</param>
     /// <returns>Track</returns>
-    private static TrackEntity GetOrAddTrack(int trackId)
+    private static TrackEntity GetTrack(int trackId)
     {
         var track = TrackRepositoryCache.GetByTrackNumber(trackId);
 
-        if (track is null)
-        {
-            using (var dbFactory = RepositoryFactory.CreateInstance())
-            {
-                track = new TrackEntity
-                        {
-                            TrackNumber = trackId,
-                            Name = $"PacketProcessorTrackShapeTests Track {trackId}"
-                        };
-
-                Assert.IsTrue(dbFactory.GetRepository<TrackRepository>()?.Add(track), $"Track {trackId} could not be added to the database!");
-            }
-
-            TrackRepositoryCache.Clear();
-        }
+        Assert.IsNotNull(track, $"Track {trackId} must be seeded by the test initializer!");
 
         return track;
     }
@@ -311,16 +337,18 @@ public class PacketProcessorTrackShapeTests
         Assert.AreEqual(trackDbId, livePositions.TrackDbId, $"{fileName}: The live positions must name the track of the shape!");
         Assert.AreEqual(gameVersionDbId, livePositions.GameVersionDbId, $"{fileName}: The live positions must name the game version of the shape!");
         Assert.IsGreaterThanOrEqualTo(10, livePositions.Cars.Count, $"{fileName}: The live positions must contain every car of the session!");
-        Assert.IsTrue(livePositions.Cars.All(car => string.IsNullOrWhiteSpace(car.DriverName) == false), $"{fileName}: Every car must carry the name of the driver!");
-        Assert.IsTrue(livePositions.Cars.All(car => string.IsNullOrWhiteSpace(car.TeamName) == false), $"{fileName}: Every car must carry the name of the team!");
+
+        var carsWithoutDriver = livePositions.Cars.Where(car => string.IsNullOrWhiteSpace(car.DriverName)).Select(car => car.ArrayIndex).ToList();
+        var carsWithoutTeam = livePositions.Cars.Where(car => string.IsNullOrWhiteSpace(car.TeamName)).Select(car => car.ArrayIndex).ToList();
+
+        Assert.IsEmpty(carsWithoutDriver, $"{fileName}: Every car must carry the name of the driver, missing for the car indexes {string.Join(", ", carsWithoutDriver)}!");
+        Assert.IsEmpty(carsWithoutTeam, $"{fileName}: Every car must carry the name of the team, missing for the car indexes {string.Join(", ", carsWithoutTeam)}!");
 
         var onTrackDistances = livePositions.Cars
                                             .Where(car => car.DriverStatus is DriverStatus.FlyingLap or DriverStatus.OnTrack)
                                             .Select(car => GetDistanceToShape(points, (car.PositionX, car.PositionZ)))
                                             .Order()
                                             .ToList();
-
-        Console.WriteLine($"{fileName}: live cars {livePositions.Cars.Count}, on track {onTrackDistances.Count}, distances {string.Join(", ", onTrackDistances.Select(distance => distance.ToString("F1", CultureInfo.InvariantCulture)))}");
 
         Assert.IsNotEmpty(onTrackDistances, $"{fileName}: At least one car must be on the track at the end of the recording!");
         Assert.IsLessThan(10d, onTrackDistances[^1], $"{fileName}: The live positions of all cars on the track must lie on the outline!");
@@ -351,23 +379,11 @@ public class PacketProcessorTrackShapeTests
         AddSeedDriversAndTeams();
 
         var packets = ReadRecording(fileName);
-        var track = GetOrAddTrack(trackId);
+        var track = GetTrack(trackId);
 
         var appData = new F1ServerApplicationData();
 
-        long gameVersionDbId;
-        TrackShapeRecorder? recorder;
-
-        using (var packetProcessor = CreatePacketProcessor(appData))
-        {
-            foreach (var packet in packets)
-            {
-                packetProcessor.ProcessPacket(packet);
-            }
-
-            recorder = packetProcessor.Session?.TrackShapeRecorder;
-            gameVersionDbId = packetProcessor.CurrentGameInfo.DbId;
-        }
+        var (recorder, gameVersionDbId) = ReplayRecording(appData, packets);
 
         var storedPoints = await new TrackService().GetTrackShapeAsync(track.Id, gameVersionDbId).ConfigureAwait(false);
 
@@ -383,7 +399,7 @@ public class PacketProcessorTrackShapeTests
         var pointDistances = Enumerable.Range(0, points.Count).Select(index => GetPointDistance(points, index)).ToList();
         var positionDistances = GetRecordedTrackPositions(packets).Select(position => GetDistanceToShape(points, position)).Order().ToList();
 
-        Console.WriteLine($"{fileName}: length {pointDistances.Sum():F0}, max step {pointDistances.Max():F1}, closing {pointDistances[^1]:F1}, positions {positionDistances.Count}, p95 {positionDistances[(int)(positionDistances.Count * 0.95)]:F1}, max {positionDistances[^1]:F1}");
+        TestContext.WriteLine($"{fileName}: length {pointDistances.Sum():F0}, max step {pointDistances.Max():F1}, closing {pointDistances[^1]:F1}, positions {positionDistances.Count}, p95 {positionDistances[(int)(positionDistances.Count * 0.95)]:F1}, max {positionDistances[^1]:F1}");
 
         Assert.AreEqual(trackLength, pointDistances.Sum(), trackLength * 0.03, $"{fileName}: The length of the outline must match the track length!");
         Assert.IsLessThan(10d, pointDistances[^1], $"{fileName}: The outline must be closed at the start/finish line!");
@@ -404,9 +420,9 @@ public class PacketProcessorTrackShapeTests
         AddSeedDriversAndTeams();
 
         var packets = ReadRecording("F1-2022-Austria-Qualifying1.packets.gz");
-        var track = GetOrAddTrack(17);
+        var track = GetTrack(17);
 
-        var (firstRecorder, gameVersionDbId) = ReplayRecording(packets);
+        var (firstRecorder, gameVersionDbId) = ReplayRecording(new F1ServerApplicationData(), packets);
 
         try
         {
@@ -417,11 +433,11 @@ public class PacketProcessorTrackShapeTests
                 Assert.IsTrue(TrackShapeStorage.StoreShape(dbFactory, firstRecorder, gameVersionDbId), "The shape of the first session must be stored!");
             }
 
-            var (recorderWithStoredShape, _) = ReplayRecording(packets);
+            var (recorderWithStoredShape, _) = ReplayRecording(new F1ServerApplicationData(), packets);
 
             var deletedShapes = await new TrackService().DeleteTrackShapeAsync(track.Id, gameVersionDbId).ConfigureAwait(false);
 
-            var (recorderAfterDelete, _) = ReplayRecording(packets);
+            var (recorderAfterDelete, _) = ReplayRecording(new F1ServerApplicationData(), packets);
 
             Assert.IsNull(recorderWithStoredShape, "A session that finds the shape at its start must learn nothing!");
             Assert.AreEqual(1, deletedShapes, "The stored shape must be deleted!");

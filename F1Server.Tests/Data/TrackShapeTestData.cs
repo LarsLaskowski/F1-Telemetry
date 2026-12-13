@@ -121,20 +121,34 @@ internal static class TrackShapeTestData
     }
 
     /// <summary>
+    /// Creates a recorder with a completely covered straight track along the X axis, a sample every meter
+    /// </summary>
+    /// <param name="trackDbId">Database id of the track</param>
+    /// <param name="trackLength">Length of the track in meters</param>
+    /// <param name="startX">World position X of the start/finish line</param>
+    /// <returns>Recorder with a complete shape</returns>
+    public static TrackShapeRecorder CreateCompleteRecorder(long trackDbId, int trackLength, float startX = 0f)
+    {
+        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
+
+        foreach (var lapDistance in Enumerable.Range(0, trackLength))
+        {
+            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, startX + lapDistance, 0f, 0f));
+        }
+
+        Assert.IsTrue(recorder.Builder.IsComplete, "The synthetic recorder must be complete!");
+
+        return recorder;
+    }
+
+    /// <summary>
     /// Stores a complete straight test shape of a track for a game version
     /// </summary>
     /// <param name="trackDbId">Database id of the track</param>
     /// <param name="gameVersionDbId">Database id of the game version</param>
     public static void StoreTestShape(long trackDbId, long gameVersionDbId)
     {
-        const int trackLength = 300;
-
-        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
-
-        foreach (var lapDistance in Enumerable.Range(0, trackLength))
-        {
-            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, lapDistance, 0f, 0f));
-        }
+        var recorder = CreateCompleteRecorder(trackDbId, 300);
 
         using (var dbFactory = RepositoryFactory.CreateInstance())
         {

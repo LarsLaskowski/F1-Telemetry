@@ -154,7 +154,12 @@ public class TrackShapeBuilderTests
 
         Assert.IsNotNull(points, "A completely covered lap must produce a track shape!");
         Assert.IsLessThan(DenseTolerance, GetLargestPositionDeviation(points), "Every point must lie at the position of its lap distance!");
-        Assert.IsTrue(points.All(point => Math.Abs(point.PositionY - TrackHeight) < DenseTolerance), "The height of the points must be taken over!");
+
+        var offendingPointIndexes = Enumerable.Range(0, points.Count)
+                                              .Where(index => Math.Abs(points[index].PositionY - TrackHeight) >= DenseTolerance)
+                                              .ToList();
+
+        Assert.IsEmpty(offendingPointIndexes, $"The height of the points must be taken over, wrong at the point indexes {string.Join(", ", offendingPointIndexes)}!");
     }
 
     /// <summary>

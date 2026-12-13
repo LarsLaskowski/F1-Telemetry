@@ -168,12 +168,7 @@ public class TracksControllerTests
         const long gameVersionDbId = 771900002;
         const int trackLength = 500;
 
-        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
-
-        foreach (var lapDistance in Enumerable.Range(0, trackLength))
-        {
-            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, lapDistance, 0f, 0f));
-        }
+        var recorder = TrackShapeTestData.CreateCompleteRecorder(trackDbId, trackLength);
 
         using (var dbFactory = RepositoryFactory.CreateInstance())
         {
@@ -200,12 +195,7 @@ public class TracksControllerTests
         const long trackDbId = 771900003;
         const int trackLength = 400;
 
-        var recorder = new TrackShapeRecorder(trackDbId, trackLength);
-
-        foreach (var lapDistance in Enumerable.Range(0, trackLength))
-        {
-            recorder.Builder.AddSample(new TrackShapeSample(lapDistance, lapDistance, 0f, 0f));
-        }
+        var recorder = TrackShapeTestData.CreateCompleteRecorder(trackDbId, trackLength);
 
         using (var dbFactory = RepositoryFactory.CreateInstance())
         {
