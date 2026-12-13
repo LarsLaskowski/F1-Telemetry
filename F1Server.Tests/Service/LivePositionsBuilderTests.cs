@@ -93,6 +93,32 @@ public class LivePositionsBuilderTests
         return new MotionData(header, TrackShapeTestData.CreateMotion(gameVersion));
     }
 
+    /// <summary>
+    /// Replays one second of motion packets at the given rate and counts the snapshots that are due
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    /// <param name="packetsPerSecond">Rate of the motion packets in Hz</param>
+    /// <returns>Number of snapshots created during the second</returns>
+    private static int CountSnapshots(int gameVersion, int packetsPerSecond)
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(gameVersion);
+        var snapshots = 0;
+
+        foreach (var frame in Enumerable.Range(0, packetsPerSecond))
+        {
+            var sessionTime = 100f + ((float)frame / packetsPerSecond);
+
+            if (LivePositionsBuilder.IsDue(sessionRuntimeData, sessionTime))
+            {
+                LivePositionsBuilder.Create(CreateMotionPacket(gameVersion, sessionTime), sessionRuntimeData, GameVersionDbId);
+
+                snapshots++;
+            }
+        }
+
+        return snapshots;
+    }
+
     #endregion // Static methods
 
     #region Methods
@@ -163,20 +189,7 @@ public class LivePositionsBuilderTests
     [TestMethod]
     public void LivePositionsBuilderIsDueLimitsToTenPerSecond()
     {
-        var sessionRuntimeData = CreateSessionRuntimeData(2026);
-        var snapshots = 0;
-
-        foreach (var frame in Enumerable.Range(0, 60))
-        {
-            var sessionTime = 100f + (frame / 60f);
-
-            if (LivePositionsBuilder.IsDue(sessionRuntimeData, sessionTime))
-            {
-                LivePositionsBuilder.Create(CreateMotionPacket(2026, sessionTime), sessionRuntimeData, GameVersionDbId);
-
-                snapshots++;
-            }
-        }
+        var snapshots = CountSnapshots(2026, 60);
 
         Assert.AreEqual(10, snapshots, "One second of motion packets at 60 Hz must result in 10 snapshots!");
     }
@@ -215,20 +228,33 @@ public class LivePositionsBuilderTests
     }
 
     /// <summary>
-    /// Verifies that the first packet and a packet after a flashback are published immediately
+    /// Verifies that the first packet of a session is published
     /// </summary>
     [TestMethod]
-    public void LivePositionsBuilderIsDueAfterFlashbackReturnsTrue()
+    [TestCategory("AC4")]
+    public void LivePositionsBuilderIsDueFirstPacketReturnsTrue()
     {
         var sessionRuntimeData = new SessionRuntimeData(2022, (ulong)SessionDbId, SessionType.Race);
 
         var isFirstDue = LivePositionsBuilder.IsDue(sessionRuntimeData, 50f);
 
-        sessionRuntimeData.LastLivePositionsSessionTime = 50f;
+        Assert.IsTrue(isFirstDue, "The first packet must be published!");
+    }
+
+    /// <summary>
+    /// Verifies that a packet after a flashback is published immediately
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void LivePositionsBuilderIsDueAfterFlashbackReturnsTrue()
+    {
+        var sessionRuntimeData = new SessionRuntimeData(2022, (ulong)SessionDbId, SessionType.Race)
+                                 {
+                                     LastLivePositionsSessionTime = 50f
+                                 };
 
         var isFlashbackDue = LivePositionsBuilder.IsDue(sessionRuntimeData, 45f);
 
-        Assert.IsTrue(isFirstDue, "The first packet must be published!");
         Assert.IsTrue(isFlashbackDue, "A packet after a flashback must be published immediately!");
     }
 

@@ -500,6 +500,58 @@ public class TrackShapeRecorderTests
     }
 
     /// <summary>
+    /// Verifies that a flashback within the lap, which moves the car back by less than half of the track, is no crossing
+    /// of the start/finish line: after one crossing the car drives to 4799 m, jumps back to 4000 m and crosses the line
+    /// again, which completes one lap
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void TrackShapeRecorderAddLapDataFlashbackWithinLapCountsNoCrossing()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetLapDistances(4990f, 15f, 3f));
+        DriveCar(recorder, 0, GetLapDistances(5f, 4794f, 3f));
+        DriveCar(recorder, 0, GetLapDistances(4000f, 1015f, 3f));
+
+        Assert.AreEqual(1, recorder.CompletedLaps, "Only the crossing after the flashback must complete a lap!");
+    }
+
+    /// <summary>
+    /// Verifies that a negative lap distance of a car on its out-lap, rising past 0, is no crossing of the start/finish
+    /// line: the first real crossing is the first one of the car and completes no lap. This pins the current behavior
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void TrackShapeRecorderAddLapDataNegativeLapDistanceOnOutLapCountsNoCrossing()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetLapDistances(-300f, 297f, 3f), DriverStatus.OutLap);
+        DriveCar(recorder, 0, GetLapDistances(0f, 5007f, 3f), DriverStatus.OutLap);
+
+        Assert.AreEqual(0, recorder.CompletedLaps, "The rise of the lap distance from below 0 to 0 must not count as a crossing!");
+    }
+
+    /// <summary>
+    /// Verifies that a pass of the pit lane across the start/finish line completes no lap: after one crossing the car
+    /// drives to 4898 m, a frame in the pit lane at 4950 m follows and the car is back on its out-lap at 200 m
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC8")]
+    public void TrackShapeRecorderAddLapDataPitLaneAcrossStartLineCountsNoLap()
+    {
+        var recorder = new TrackShapeRecorder(TrackDbId, TrackLength);
+
+        DriveCar(recorder, 0, GetLapDistances(4990f, 15f, 3f));
+        DriveCar(recorder, 0, GetLapDistances(5f, 4893f, 3f));
+        AddFrame(recorder, CreateCar(0, 4950f, DriverStatus.InLap, PitStatus.Pitting));
+        DriveCar(recorder, 0, [200f], DriverStatus.OutLap);
+
+        Assert.AreEqual(0, recorder.CompletedLaps, "A pass of the pit lane across the line must not complete a lap!");
+    }
+
+    /// <summary>
     /// Verifies that a car on its in-lap, which may drive into the pit entry, contributes no position, while another
     /// car of the same frame does
     /// </summary>

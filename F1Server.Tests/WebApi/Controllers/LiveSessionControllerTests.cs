@@ -86,5 +86,38 @@ public class LiveSessionControllerTests
         }
     }
 
+    /// <summary>
+    /// Verifies that the timer broadcasts the live session state on every tick, also when the state did not change, so
+    /// clients that connect after the session started receive it
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC6")]
+    public void LiveSessionControllerGetUnchangedStateBroadcastsLiveSessionOnEveryTick()
+    {
+        var appData = new F1ServerApplicationData
+                      {
+                          IsLiveSession = true,
+                          LiveSessionId = 460201
+                      };
+
+        using (var hub = new RecordingHubContext())
+        {
+            using (var timerManager = new TimerManager())
+            {
+                var controller = new LiveSessionController(appData, timerManager, hub, NullLogger<LiveSessionController>.Instance);
+
+                controller.Get();
+
+                var liveSessionStates = hub.WaitForMessages("IsLiveSession", "all", 2, BroadcastTimeout);
+
+                Assert.HasCount(2, liveSessionStates, "The unchanged live session state must be broadcast on every tick!");
+                Assert.IsTrue((bool?)liveSessionStates[0][0], "The first broadcast must report the active live session!");
+                Assert.IsTrue((bool?)liveSessionStates[1][0], "The second broadcast of the unchanged state must report the active live session!");
+                Assert.AreEqual(460201L, liveSessionStates[0][1], "The first broadcast must contain the live session id!");
+                Assert.AreEqual(460201L, liveSessionStates[1][1], "The second broadcast must contain the live session id!");
+            }
+        }
+    }
+
     #endregion // Methods
 }

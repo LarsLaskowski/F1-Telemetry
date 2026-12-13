@@ -570,6 +570,51 @@ public class LivePositionsBroadcasterTests
     }
 
     /// <summary>
+    /// Verifies that the started background loop survives a faulted send, logs it once and sends the next snapshot
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    [TestCategory("AC7")]
+    public async Task LivePositionsBroadcasterStartFaultedSendKeepsSendingAsync()
+    {
+        var second = CreateSnapshot(2);
+        var appData = new F1ServerApplicationData();
+        var logger = new TypedRecordingLogger<LivePositionsBroadcaster>();
+
+        using (var hub = new RecordingHubContext())
+        {
+            hub.SetSendResult(ConnectionA, Task.FromException(new InvalidOperationException("Send failed")));
+
+            using (var broadcaster = new LivePositionsBroadcaster(appData, CreateSubscribers(ConnectionA), hub, logger))
+            {
+                await broadcaster.StartAsync(CancellationToken.None).ConfigureAwait(false);
+
+                appData.LivePositions = CreateSnapshot(1);
+                hub.WaitForMessages(LivePositionsBroadcaster.LivePositionsMethod, RecipientA, 1, BroadcastTimeout);
+
+                hub.SetSendResult(ConnectionA, Task.CompletedTask);
+                appData.LivePositions = second;
+
+                var messages = hub.WaitForMessages(LivePositionsBroadcaster.LivePositionsMethod, RecipientA, 2, BroadcastTimeout);
+
+                Assert.IsNotNull(broadcaster.ExecuteTask, "The background loop must have been started!");
+
+                var isLoopRunning = broadcaster.ExecuteTask.IsCompleted == false;
+
+                using (var stopCancellation = new CancellationTokenSource(BroadcastTimeout))
+                {
+                    await broadcaster.StopAsync(stopCancellation.Token).ConfigureAwait(false);
+                }
+
+                Assert.HasCount(2, messages, "The subscriber must get the next snapshot after the faulted send!");
+                Assert.AreSame(second, messages[1][0], "The next snapshot must be the one sent after the faulted send!");
+                Assert.AreEqual(1, CountEvents(logger, FailedEvent), "The faulted send must be logged exactly once!");
+                Assert.IsTrue(isLoopRunning, "A faulted send must not end the background loop!");
+            }
+        }
+    }
+
+    /// <summary>
     /// Verifies that unsubscribing and subscribing again does not start a second send to a stalled connection
     /// </summary>
     [TestMethod]

@@ -23,7 +23,7 @@ public class LiveSessionHubTests
     #region Methods
 
     /// <summary>
-    /// Verifies that a subscribing client is registered as subscriber and no longer receives the snapshots when unsubscribing
+    /// Verifies that a subscribing client is registered as subscriber
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
     [TestMethod]
@@ -39,6 +39,25 @@ public class LiveSessionHubTests
                 await hub.SubscribeLivePositionsAsync().ConfigureAwait(false);
 
                 Assert.AreEqual(ConnectionId, subscribers.GetSubscriptions().Single().ConnectionId, "The connection must be registered as subscriber!");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Verifies that an unsubscribing client is no longer an active subscriber while its entry is kept
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task LiveSessionHubUnsubscribeLivePositionsKeepsInactiveEntryAsync()
+    {
+        var subscribers = new LivePositionsSubscribers();
+
+        using (var hubContext = new RecordingHubContext())
+        {
+            using (var hub = CreateHub(hubContext, new F1ServerApplicationData(), subscribers))
+            {
+                await hub.SubscribeLivePositionsAsync().ConfigureAwait(false);
 
                 await hub.UnsubscribeLivePositionsAsync().ConfigureAwait(false);
 
