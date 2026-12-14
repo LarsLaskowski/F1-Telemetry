@@ -316,22 +316,22 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <returns>Inserted lap entity, or null when the insert failed</returns>
     private static LapEntity? InsertLap(LapHistoryTimes lapTimes, ushort lapNumber, bool isInvalidLapTime, SessionHistoryLapContext context)
     {
-        LapEntity? lapDbData = new LapEntity
-                               {
-                                   IsCompleted = true,
-                                   Sector1Time = lapTimes.Sector1Time,
-                                   Sector2Time = lapTimes.Sector2Time,
-                                   Sector3Time = lapTimes.Sector3Time,
-                                   LapNumber = lapNumber,
-                                   LapTime = lapTimes.LapTime,
-                                   IsFinished = true,
-                                   DriverStatus = DriverStatus.OnTrack,
-                                   PitStatus = PitStatus.None,
-                                   ResultStatus = ResultStatus.Active,
-                                   ParticipantId = context.ParticipantRuntimeData.ParticipantDbId,
-                                   SessionId = context.LiveSessionData.DbId,
-                                   IsInvalidLapTime = isInvalidLapTime
-                               };
+        var lapDbData = new LapEntity
+                        {
+                            IsCompleted = true,
+                            Sector1Time = lapTimes.Sector1Time,
+                            Sector2Time = lapTimes.Sector2Time,
+                            Sector3Time = lapTimes.Sector3Time,
+                            LapNumber = lapNumber,
+                            LapTime = lapTimes.LapTime,
+                            IsFinished = true,
+                            DriverStatus = DriverStatus.OnTrack,
+                            PitStatus = PitStatus.None,
+                            ResultStatus = ResultStatus.Active,
+                            ParticipantId = context.ParticipantRuntimeData.ParticipantDbId,
+                            SessionId = context.LiveSessionData.DbId,
+                            IsInvalidLapTime = isInvalidLapTime
+                        };
 
         ITyreStintHistoryDataBase? tyre = null;
 
@@ -347,15 +347,13 @@ internal class SessionHistoryProcessor : BaseProcessor
 
         if (context.DbFactory.Value.GetRepository<LapRepository>()?.Add(lapDbData) == false)
         {
-            lapDbData = null;
+            return null;
         }
-        else
-        {
-            LapRepositoryCache.AddOrUpdate(lapDbData);
 
-            // The new lap is completed and can be the new fastest lap of the session
-            FastestLapPerSessionCache.InvalidateSession(lapDbData.SessionId);
-        }
+        LapRepositoryCache.AddOrUpdate(lapDbData);
+
+        // The new lap is completed and can be the new fastest lap of the session
+        FastestLapPerSessionCache.InvalidateSession(lapDbData.SessionId);
 
         return lapDbData;
     }
