@@ -233,7 +233,7 @@ internal class PacketProcessor : IDisposable
     }
 
     /// <summary>
-    /// Records a failed processor in the log and the processing error counter
+    /// Takes over the last exception of a failed processor as last error and counts it in the processing error counter, tagged with the bounded packet type and exception type name
     /// </summary>
     /// <param name="packetType">Packet type</param>
     /// <param name="processor">Failed processor</param>
