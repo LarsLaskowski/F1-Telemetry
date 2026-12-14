@@ -155,30 +155,7 @@ internal class SessionProcessor : BaseProcessor
     /// <returns>Is something changed?</returns>
     private static bool CheckAssistantChanges2022(SessionAttributesEntity dbSessionAttributesData, ISessionData2022 sessionData)
     {
-        var isChanged = false;
-
-        if (dbSessionAttributesData.GearBoxAssistFirst != sessionData.GearboxAssist)
-        {
-            dbSessionAttributesData.GearBoxAssistLast = sessionData.GearboxAssist;
-            dbSessionAttributesData.GearBoxAssistChanged = true;
-            isChanged = true;
-        }
-
-        if (dbSessionAttributesData.BrakingAssistFirst != sessionData.BrakingAssist)
-        {
-            dbSessionAttributesData.BrakingAssistLast = sessionData.BrakingAssist;
-            dbSessionAttributesData.BrakingAssistChanged = true;
-            isChanged = true;
-        }
-
-        if (dbSessionAttributesData.SteeringAssistFirst != sessionData.IsSteeringAssist)
-        {
-            dbSessionAttributesData.SteeringAssistLast = sessionData.IsSteeringAssist;
-            dbSessionAttributesData.SteeringAssistChanged = true;
-            isChanged = true;
-        }
-
-        return isChanged;
+        return ApplyAssistantChanges(dbSessionAttributesData, sessionData.GearboxAssist, sessionData.BrakingAssist, sessionData.IsSteeringAssist);
     }
 
     /// <summary>
@@ -189,25 +166,38 @@ internal class SessionProcessor : BaseProcessor
     /// <returns>Is something changed?</returns>
     private static bool CheckAssistantChanges2023(SessionAttributesEntity dbSessionAttributesData, ISessionData2023 sessionData)
     {
+        return ApplyAssistantChanges(dbSessionAttributesData, sessionData.GearboxAssist, sessionData.BrakingAssist, sessionData.IsSteeringAssist);
+    }
+
+    /// <summary>
+    /// Compare the current assistant settings with the first recorded ones and store the changes
+    /// </summary>
+    /// <param name="dbSessionAttributesData">Database session object</param>
+    /// <param name="gearboxAssist">Current gearbox assist</param>
+    /// <param name="brakingAssist">Current braking assist</param>
+    /// <param name="isSteeringAssist">Is the steering assist active?</param>
+    /// <returns>Is something changed?</returns>
+    private static bool ApplyAssistantChanges(SessionAttributesEntity dbSessionAttributesData, GearboxAssist gearboxAssist, BrakingAssist brakingAssist, bool isSteeringAssist)
+    {
         var isChanged = false;
 
-        if (dbSessionAttributesData.GearBoxAssistFirst != sessionData.GearboxAssist)
+        if (dbSessionAttributesData.GearBoxAssistFirst != gearboxAssist)
         {
-            dbSessionAttributesData.GearBoxAssistLast = sessionData.GearboxAssist;
+            dbSessionAttributesData.GearBoxAssistLast = gearboxAssist;
             dbSessionAttributesData.GearBoxAssistChanged = true;
             isChanged = true;
         }
 
-        if (dbSessionAttributesData.BrakingAssistFirst != sessionData.BrakingAssist)
+        if (dbSessionAttributesData.BrakingAssistFirst != brakingAssist)
         {
-            dbSessionAttributesData.BrakingAssistLast = sessionData.BrakingAssist;
+            dbSessionAttributesData.BrakingAssistLast = brakingAssist;
             dbSessionAttributesData.BrakingAssistChanged = true;
             isChanged = true;
         }
 
-        if (dbSessionAttributesData.SteeringAssistFirst != sessionData.IsSteeringAssist)
+        if (dbSessionAttributesData.SteeringAssistFirst != isSteeringAssist)
         {
-            dbSessionAttributesData.SteeringAssistLast = sessionData.IsSteeringAssist;
+            dbSessionAttributesData.SteeringAssistLast = isSteeringAssist;
             dbSessionAttributesData.SteeringAssistChanged = true;
             isChanged = true;
         }
