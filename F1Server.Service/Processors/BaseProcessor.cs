@@ -77,7 +77,7 @@ public abstract class BaseProcessor
     /// <summary>
     /// Last exception
     /// </summary>
-    public string LastException { get; set; }
+    public string LastException { get; private set; } = string.Empty;
 
     /// <summary>
     /// Type name of the last exception
@@ -131,10 +131,8 @@ public abstract class BaseProcessor
     /// <param name="exception">Exception</param>
     protected void SetLastException(Exception exception)
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable RH2003, S1172
-        throw new NotImplementedException();
-#pragma warning restore RH2003, S1172
+        LastException = exception.ToString();
+        LastExceptionType = exception.GetType().Name;
     }
 
     /// <summary>
@@ -142,10 +140,8 @@ public abstract class BaseProcessor
     /// </summary>
     protected void ClearLastException()
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable RH2003, S2325, CA1822
-        throw new NotImplementedException();
-#pragma warning restore RH2003, S2325, CA1822
+        LastException = string.Empty;
+        LastExceptionType = string.Empty;
     }
 
     #endregion // Methods

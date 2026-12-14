@@ -157,7 +157,7 @@ internal class CarTelemetryProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         var processStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -179,7 +179,7 @@ internal class CarTelemetryProcessor : BaseProcessor
             }
             catch (Exception ex)
             {
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 Logger?.LogError(ex, "Error processing CarTelemetry packet!");
 

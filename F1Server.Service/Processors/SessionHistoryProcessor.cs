@@ -526,7 +526,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         var processStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -549,7 +549,7 @@ internal class SessionHistoryProcessor : BaseProcessor
             }
             catch (Exception ex)
             {
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 Logger?.ErrorProcessingSessionHistoryPacket(ex);
 

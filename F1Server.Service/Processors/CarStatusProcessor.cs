@@ -108,7 +108,7 @@ internal class CarStatusProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         var processStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -128,7 +128,7 @@ internal class CarStatusProcessor : BaseProcessor
             }
             catch (Exception ex)
             {
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 isProcessed = false;
 

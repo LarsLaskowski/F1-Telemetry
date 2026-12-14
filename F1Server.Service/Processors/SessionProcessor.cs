@@ -560,7 +560,7 @@ internal class SessionProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         using var currentActivity = AppActivity.SrvSource.StartActivity("SessionProcessor");
 
@@ -612,7 +612,7 @@ internal class SessionProcessor : BaseProcessor
                 currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                 currentActivity?.AddException(ex);
 
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 Logger?.LogError(ex, "Error processing Session packet!");
 

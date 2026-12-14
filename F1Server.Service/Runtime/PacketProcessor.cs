@@ -239,10 +239,16 @@ internal class PacketProcessor : IDisposable
     /// <param name="processor">Failed processor</param>
     internal void RecordProcessorError(PacketTypes packetType, BaseProcessor processor)
     {
-        // Skeleton: removed with the implementation
-#pragma warning disable RH2003, S1172, S2325, CA1822
-        throw new NotImplementedException();
-#pragma warning restore RH2003, S1172, S2325, CA1822
+        if (string.IsNullOrWhiteSpace(processor.LastException))
+        {
+            return;
+        }
+
+        LastError = processor.LastException;
+
+        _appData?.AppMetrics?.ProcessingErrors.Add(1,
+                                                   new KeyValuePair<string, object?>("PacketType", packetType),
+                                                   new KeyValuePair<string, object?>("ErrorType", processor.LastExceptionType));
     }
 
     #endregion // Methods
@@ -585,11 +591,9 @@ internal class PacketProcessor : IDisposable
             {
                 isProcessed = processor.Process(packetContent, Session);
 
-                if (isProcessed == false && string.IsNullOrWhiteSpace(processor.LastException) == false)
+                if (isProcessed == false)
                 {
-                    LastError = processor.LastException;
-
-                    _appData?.AppMetrics?.ProcessingErrors.Add(1, new KeyValuePair<string, object?>("LastError", processor.LastException));
+                    RecordProcessorError(packetHeader.PacketType, processor);
                 }
 
                 if (Session?.IsInvalidSession == true)

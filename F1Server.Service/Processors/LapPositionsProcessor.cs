@@ -60,7 +60,7 @@ internal class LapPositionsProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         using var currentActivity = AppActivity.SrvSource.StartActivity("LapPositionsProcessor");
 
@@ -79,7 +79,7 @@ internal class LapPositionsProcessor : BaseProcessor
                 currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                 currentActivity?.AddException(ex);
 
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 Logger?.LogError(ex, "Error processing LapPositions packet!");
 

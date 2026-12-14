@@ -133,7 +133,7 @@ internal class FinalClassificationProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         using var currentActivity = AppActivity.SrvSource.StartActivity("FinalClassificationProcessor");
 
@@ -153,7 +153,7 @@ internal class FinalClassificationProcessor : BaseProcessor
                 currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                 currentActivity?.AddException(ex);
 
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 Logger?.LogError(ex, "Error processing final classification packet!");
 

@@ -499,7 +499,7 @@ internal class ParticipantsProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         using var currentActivity = AppActivity.SrvSource.StartActivity("ParticipantsProcessor");
 
@@ -519,7 +519,7 @@ internal class ParticipantsProcessor : BaseProcessor
                 currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                 currentActivity?.AddException(ex);
 
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 Logger?.LogError(ex, "Error processing Participants packet!");
 
