@@ -1,6 +1,7 @@
 using F1Server.Core.Enumerations;
 using F1Server.Core.PacketData;
 using F1Server.Core.Packets.Data;
+using F1Server.Core.Packets.Interfaces;
 using F1Server.Data;
 using F1Server.Db.Entity;
 using F1Server.Db.Entity.Repositories;
@@ -99,6 +100,31 @@ public class SessionHistoryProcessorTests
     /// Reference lap time in milliseconds of the tracks created for the tests in this class
     /// </summary>
     private const uint ReferenceLapTime = 90000;
+
+    /// <summary>
+    /// Car index of the test participant of the minute part tests
+    /// </summary>
+    private const ushort MinutesCarIndex = 20;
+
+    /// <summary>
+    /// Sector 1 time in milliseconds of the minute part tests (1 min + 5 100 ms)
+    /// </summary>
+    private const uint MinutesSector1 = 65100;
+
+    /// <summary>
+    /// Sector 2 time in milliseconds of the minute part tests (0 min + 30 000 ms)
+    /// </summary>
+    private const uint MinutesSector2 = 30000;
+
+    /// <summary>
+    /// Sector 3 time in milliseconds of the minute part tests (1 min + 2 000 ms)
+    /// </summary>
+    private const uint MinutesSector3 = 62000;
+
+    /// <summary>
+    /// Lap time in milliseconds of the minute part tests, the sum of the three sectors
+    /// </summary>
+    private const uint MinutesLapTime = 157100;
 
     /// <summary>
     /// Format of a lap time
@@ -537,6 +563,151 @@ public class SessionHistoryProcessorTests
         Assert.AreEqual(TimeSpan.FromMilliseconds(HistoryLapTime).ToString(LapTimeLiteral), refreshedLapData.FastestLap, "The lap time refreshed by the session history packet should be reported as fastest lap!");
     }
 
+    /// <summary>
+    /// An unknown lap with minute parts in its sector times is inserted with the combined sector times, and a repeated
+    /// packet does not update the stored row again
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow(2023)]
+    [DataRow(2024)]
+    [DataRow(2025)]
+    [DataRow(2026)]
+    public void SessionHistoryProcessorUnknownLapWithSectorMinutesIsStoredCombined(int gameVersion)
+    {
+        var fixture = CreateMinutesFixture(0, gameVersion);
+        var sessionHistoryData = CreateMinutesHistoryData(fixture.PacketHeader, [CreateMinutesLap(gameVersion, MinutesLapTime, [5100, 1, 30000, 0, 2000, 1])]);
+
+        Assert.IsTrue(fixture.Processor.Process(sessionHistoryData, fixture.SessionRuntimeData), $"F1 {gameVersion} session history packet not correctly processed!");
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var lapRow = GetLapRow(dbFactory, fixture.ParticipantDbId, 1);
+
+            Assert.IsNotNull(lapRow, $"The unknown lap of F1 {gameVersion} must be inserted!");
+            Assert.AreEqual(MinutesLapTime, lapRow.LapTime, $"The lap time of F1 {gameVersion} must be stored!");
+            Assert.AreEqual(MinutesSector1, lapRow.Sector1Time, $"The sector 1 time of F1 {gameVersion} must include the minute part!");
+            Assert.AreEqual(MinutesSector2, lapRow.Sector2Time, $"The sector 2 time of F1 {gameVersion} must stay the millisecond part!");
+            Assert.AreEqual(MinutesSector3, lapRow.Sector3Time, $"The sector 3 time of F1 {gameVersion} must include the minute part!");
+        }
+
+        AssertMinutesFastestSectors(fixture, gameVersion);
+
+        // A sentinel written directly to the database reveals whether the repeated packet updates the row again
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            Assert.IsTrue(dbFactory.GetRepository<LapRepository>()?.Refresh(l => l.ParticipantId == fixture.ParticipantDbId && l.LapNumber == 1,
+                                                                            obj => obj.Sector3Time = SentinelSector3Time),
+                          "The sentinel value could not be written to the lap row!");
+        }
+
+        Assert.IsTrue(fixture.Processor.Process(sessionHistoryData, fixture.SessionRuntimeData), $"Repeated F1 {gameVersion} session history packet not correctly processed!");
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            Assert.AreEqual(SentinelSector3Time, GetLapRow(dbFactory, fixture.ParticipantDbId, 1)?.Sector3Time, $"The repeated packet of F1 {gameVersion} must not update the unchanged lap again!");
+        }
+    }
+
+    /// <summary>
+    /// A stored lap that holds the millisecond parts only is corrected by a session history packet with minute parts
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DataRow(2023)]
+    [DataRow(2024)]
+    [DataRow(2025)]
+    [DataRow(2026)]
+    public void SessionHistoryProcessorStoredLapIsCorrectedWithSectorMinutes(int gameVersion)
+    {
+        var fixture = CreateMinutesFixture(1, gameVersion);
+
+        // The lap is stored with the millisecond parts only and is not cached
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var lapEntity = new LapEntity
+                            {
+                                LapNumber = 1,
+                                ParticipantId = fixture.ParticipantDbId,
+                                SessionId = fixture.SessionDbId,
+                                LapTime = MinutesLapTime,
+                                Sector1Time = 5100,
+                                Sector2Time = 30000,
+                                Sector3Time = 2000,
+                                IsCompleted = true,
+                                DriverStatus = DriverStatus.OnTrack,
+                                PitStatus = PitStatus.None,
+                                ResultStatus = ResultStatus.Active
+                            };
+
+            Assert.IsTrue(dbFactory.GetRepository<LapRepository>()?.Add(lapEntity), "Lap entity could not be added to the database!");
+        }
+
+        var sessionHistoryData = CreateMinutesHistoryData(fixture.PacketHeader, [CreateMinutesLap(gameVersion, MinutesLapTime, [5100, 1, 30000, 0, 2000, 1])]);
+
+        Assert.IsTrue(fixture.Processor.Process(sessionHistoryData, fixture.SessionRuntimeData), $"F1 {gameVersion} session history packet not correctly processed!");
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var lapRow = GetLapRow(dbFactory, fixture.ParticipantDbId, 1);
+
+            Assert.IsNotNull(lapRow, $"The stored lap of F1 {gameVersion} must still exist!");
+            Assert.AreEqual(MinutesSector1, lapRow.Sector1Time, $"The sector 1 time of F1 {gameVersion} must be corrected with the minute part!");
+            Assert.AreEqual(MinutesSector2, lapRow.Sector2Time, $"The sector 2 time of F1 {gameVersion} must stay the millisecond part!");
+            Assert.AreEqual(MinutesSector3, lapRow.Sector3Time, $"The sector 3 time of F1 {gameVersion} must be corrected with the minute part!");
+        }
+
+        AssertMinutesFastestSectors(fixture, gameVersion);
+    }
+
+    /// <summary>
+    /// A lap the participant runtime data still holds gets the combined sector times, and a later faster sector 1
+    /// without a minute part is the fastest sector 1
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    [TestMethod]
+    [TestCategory("AC6")]
+    [DataRow(2023)]
+    [DataRow(2024)]
+    [DataRow(2025)]
+    [DataRow(2026)]
+    public void SessionHistoryProcessorRuntimeLapGetsSectorMinutes(int gameVersion)
+    {
+        var fixture = CreateMinutesFixture(2, gameVersion);
+        var participantRuntimeData = fixture.SessionRuntimeData.Participants[MinutesCarIndex];
+        var lapOne = new LapEntity
+                     {
+                         LapNumber = 1,
+                         ParticipantId = fixture.ParticipantDbId,
+                         SessionId = fixture.SessionDbId
+                     };
+
+        Assert.IsTrue(participantRuntimeData.AddLap(lapOne), "The first lap could not be added to the participant runtime data!");
+        Assert.IsTrue(participantRuntimeData.AddLap(new LapEntity
+                                                    {
+                                                        LapNumber = 2,
+                                                        ParticipantId = fixture.ParticipantDbId,
+                                                        SessionId = fixture.SessionDbId
+                                                    }),
+                      "The second lap could not be added to the participant runtime data!");
+
+        var sessionHistoryData = CreateMinutesHistoryData(fixture.PacketHeader,
+                                                          [
+                                                              CreateMinutesLap(gameVersion, MinutesLapTime, [5100, 1, 30000, 0, 2000, 1]),
+                                                              CreateMinutesLap(gameVersion, 90000, [30000, 0, 30000, 0, 30000, 0])
+                                                          ]);
+
+        Assert.IsTrue(fixture.Processor.Process(sessionHistoryData, fixture.SessionRuntimeData), $"F1 {gameVersion} session history packet not correctly processed!");
+        Assert.AreEqual(MinutesLapTime, lapOne.LapTime, $"The lap time of F1 {gameVersion} must be taken from the packet!");
+        Assert.AreEqual(MinutesSector1, lapOne.Sector1Time, $"The sector 1 time of the runtime lap of F1 {gameVersion} must include the minute part!");
+        Assert.AreEqual(MinutesSector2, lapOne.Sector2Time, $"The sector 2 time of the runtime lap of F1 {gameVersion} must stay the millisecond part!");
+        Assert.AreEqual(MinutesSector3, lapOne.Sector3Time, $"The sector 3 time of the runtime lap of F1 {gameVersion} must include the minute part!");
+        Assert.AreEqual(30000u, fixture.LiveDriverData.FastestSector1, $"The faster sector 1 of F1 {gameVersion} must be the fastest one of the driver!");
+        Assert.AreEqual(30000u, fixture.SessionRuntimeData.CurrentSession.FastestSector1, $"The faster sector 1 of F1 {gameVersion} must be the fastest one of the session!");
+    }
+
     #endregion // Test methods
 
     #region Methods
@@ -712,6 +883,153 @@ public class SessionHistoryProcessorTests
             Assert.IsNotNull(lapRows, "Lap query returned no result!");
             Assert.HasCount(1, lapRows, message);
         }
+    }
+
+    /// <summary>
+    /// Creates the entities, the runtime data and the processor of a minute part test; the entities are unique per
+    /// test and game version
+    /// </summary>
+    /// <param name="testIndex">Index of the test (0 to 2)</param>
+    /// <param name="gameVersion">Game version (2023 to 2026)</param>
+    /// <returns>The fixture of the test</returns>
+    private static (SessionRuntimeData SessionRuntimeData, SessionHistoryProcessor Processor, PacketHeader PacketHeader, LiveDriverData LiveDriverData, long SessionDbId, long ParticipantDbId) CreateMinutesFixture(int testIndex, int gameVersion)
+    {
+        var key = (testIndex * 10) + (gameVersion - 2023);
+        var sessionUniqueId = 704704000000UL + (ulong)key;
+        var (sessionDbId, participantDbId) = CreateTestEntities(704000 + key, (ushort)(1700 + key), 704100 + key, sessionUniqueId, MinutesCarIndex, 704200 + key);
+
+        var sessionRuntimeData = new SessionRuntimeData(gameVersion, sessionUniqueId, SessionType.Race)
+                                 {
+                                     HasParticipants = true,
+                                     IsRecordable = true,
+                                     CurrentSession = new LiveSessionData
+                                                      {
+                                                          DbId = sessionDbId,
+                                                          SessionGameId = sessionUniqueId,
+                                                          SessionType = SessionType.Race
+                                                      }
+                                 };
+
+        var liveDriverData = new LiveDriverData
+                             {
+                                 ArrayIndex = MinutesCarIndex
+                             };
+
+        var participantRuntimeData = new ParticipantRuntimeData(sessionRuntimeData)
+                                     {
+                                         IsValidObject = true,
+                                         ParticipantDbId = participantDbId,
+                                         ArrayIndex = MinutesCarIndex,
+                                         LiveData = liveDriverData
+                                     };
+
+        sessionRuntimeData.CurrentSession.Drivers.Add(liveDriverData);
+
+        Assert.IsTrue(sessionRuntimeData.Participants.TryAdd(MinutesCarIndex, participantRuntimeData), "Participant runtime data could not be registered!");
+
+        var packetHeader = new PacketHeader
+                           {
+                               GameVersion = (ushort)gameVersion,
+                               PacketType = PacketTypes.SessionHistory,
+                               UniqueSessionId = sessionUniqueId,
+                               PlayerCarIndex = MinutesCarIndex
+                           };
+
+        var processor = new SessionHistoryProcessor(TestData.ServiceProvider,
+                                                    packetHeader,
+                                                    new LiveGameData
+                                                    {
+                                                        GameVersion = gameVersion
+                                                    });
+
+        return (sessionRuntimeData, processor, packetHeader, liveDriverData, sessionDbId, participantDbId);
+    }
+
+    /// <summary>
+    /// Creates a lap history entry of the game version of the header with all valid flags set
+    /// </summary>
+    /// <param name="gameVersion">Game version (2023 to 2026)</param>
+    /// <param name="lapTime">Lap time in milliseconds</param>
+    /// <param name="sectorParts">Millisecond part and minute part of sector 1, 2 and 3 in this order</param>
+    /// <returns>Lap history entry</returns>
+    private static SessionHistoryLapData2023 CreateMinutesLap(int gameVersion, uint lapTime, ushort[] sectorParts)
+    {
+        SessionHistoryLapData2023 lap = gameVersion switch
+                                        {
+                                            2023 => new SessionHistoryLapData2023(),
+                                            2024 => new SessionHistoryLapData2024(),
+                                            2026 => new SessionHistoryLapData2026(),
+                                            _ => new SessionHistoryLapData2025()
+                                        };
+
+        lap.LapTime = lapTime;
+        lap.Sector1Time = sectorParts[0];
+        lap.Sector1TimeMinutes = sectorParts[1];
+        lap.Sector2Time = sectorParts[2];
+        lap.Sector2TimeMinutes = sectorParts[3];
+        lap.Sector3Time = sectorParts[4];
+        lap.Sector3TimeMinutes = sectorParts[5];
+        lap.LapValidFlag = 0x0F;
+
+        return lap;
+    }
+
+    /// <summary>
+    /// Creates a session history packet of the game version of the header reporting the given laps
+    /// </summary>
+    /// <param name="packetHeader">Header of the packet</param>
+    /// <param name="laps">Laps created for the game version of the header</param>
+    /// <returns>Session history packet data</returns>
+    private static SessionHistoryData CreateMinutesHistoryData(PacketHeader packetHeader, SessionHistoryLapData2023[] laps)
+    {
+        ISessionHistoryDataBase sessionHistory = packetHeader.GameVersion switch
+                                                 {
+                                                     2023 => new SessionHistoryData2023(),
+                                                     2024 => new SessionHistoryData2024(),
+                                                     2026 => new SessionHistoryData2026(),
+                                                     _ => new SessionHistoryData2025()
+                                                 };
+
+        sessionHistory.CarIndex = MinutesCarIndex;
+        sessionHistory.NumberOfLaps = (ushort)laps.Length;
+
+        for (var lap = 0; lap < laps.Length; ++lap)
+        {
+            sessionHistory.LapHistory[lap] = laps[lap];
+        }
+
+        return new SessionHistoryData(packetHeader, sessionHistory);
+    }
+
+    /// <summary>
+    /// Reads the stored lap row of a participant
+    /// </summary>
+    /// <param name="dbFactory">Repository factory</param>
+    /// <param name="participantDbId">Database id of the participant</param>
+    /// <param name="lapNumber">Number of the lap</param>
+    /// <returns>Lap row or null</returns>
+    private static LapEntity? GetLapRow(RepositoryFactory dbFactory, long participantDbId, int lapNumber)
+    {
+        return dbFactory.GetRepository<LapRepository>()
+                        ?.GetQuery()
+                        ?.FirstOrDefault(l => l.ParticipantId == participantDbId && l.LapNumber == lapNumber);
+    }
+
+    /// <summary>
+    /// Asserts that the combined sector times of the minute part tests are the fastest sectors of the driver and the session
+    /// </summary>
+    /// <param name="fixture">Fixture of the test</param>
+    /// <param name="gameVersion">Game version</param>
+    private static void AssertMinutesFastestSectors((SessionRuntimeData SessionRuntimeData, SessionHistoryProcessor Processor, PacketHeader PacketHeader, LiveDriverData LiveDriverData, long SessionDbId, long ParticipantDbId) fixture, int gameVersion)
+    {
+        var liveSession = fixture.SessionRuntimeData.CurrentSession;
+
+        Assert.AreEqual(MinutesSector1, fixture.LiveDriverData.FastestSector1, $"The combined sector 1 of F1 {gameVersion} must be the fastest one of the driver!");
+        Assert.AreEqual(MinutesSector2, fixture.LiveDriverData.FastestSector2, $"The sector 2 of F1 {gameVersion} must be the fastest one of the driver!");
+        Assert.AreEqual(MinutesSector3, fixture.LiveDriverData.FastestSector3, $"The combined sector 3 of F1 {gameVersion} must be the fastest one of the driver!");
+        Assert.AreEqual(MinutesSector1, liveSession.FastestSector1, $"The combined sector 1 of F1 {gameVersion} must be the fastest one of the session!");
+        Assert.AreEqual(MinutesSector2, liveSession.FastestSector2, $"The sector 2 of F1 {gameVersion} must be the fastest one of the session!");
+        Assert.AreEqual(MinutesSector3, liveSession.FastestSector3, $"The combined sector 3 of F1 {gameVersion} must be the fastest one of the session!");
     }
 
     #endregion // Methods

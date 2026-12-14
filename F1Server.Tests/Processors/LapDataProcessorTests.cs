@@ -48,6 +48,16 @@ public class LapDataProcessorTests
     /// </summary>
     private const uint Sector2TimeMs = 30500;
 
+    /// <summary>
+    /// Sector 2 time in milliseconds of the packets with minute parts (0 min + 30 000 ms)
+    /// </summary>
+    private const ushort MinutesSector2Ms = 30000;
+
+    /// <summary>
+    /// Last lap time in milliseconds of the lap with a sector 1 of one minute and 5 100 ms
+    /// </summary>
+    private const uint MinutesLastLapTimeMs = 157100;
+
     #endregion // Constants
 
     #region Static methods
@@ -212,6 +222,45 @@ public class LapDataProcessorTests
                                                   Sector2Time = (ushort)Sector2TimeMs
                                               }
                                      };
+
+        return CreateLapData(gameVersion, lapDataComplete);
+    }
+
+    /// <summary>
+    /// Creates a lap data packet of F1 2023 or later with a flying lap on car index 0 whose sector 1 is sent as
+    /// minute part and millisecond part and whose sector 2 is 0 min + 30 000 ms
+    /// </summary>
+    /// <param name="gameVersion">Game version (2023 to 2026)</param>
+    /// <param name="lapNumber">Current lap number</param>
+    /// <param name="lastLapTime">Last lap time in milliseconds</param>
+    /// <param name="sector1">Minute part and millisecond part of sector 1</param>
+    /// <returns>Lap data packet</returns>
+    private static LapData CreateSectorMinutesLapData(int gameVersion, ushort lapNumber, uint lastLapTime, (ushort Minutes, ushort Milliseconds) sector1)
+    {
+        ILapDataComplete lapDataComplete = gameVersion switch
+                                           {
+                                               2023 => new LapDataComplete2023(),
+                                               2024 => new LapDataComplete2024(),
+                                               2026 => new LapDataComplete2026(),
+                                               _ => new LapDataComplete2025()
+                                           };
+
+        LapData2023 lap = gameVersion switch
+                          {
+                              2023 => new LapData2023(),
+                              2024 => new LapData2024(),
+                              2026 => new LapData2026(),
+                              _ => new LapData2025()
+                          };
+
+        lap.CurrentLapNumber = lapNumber;
+        lap.CurrentDriverStatus = DriverStatus.FlyingLap;
+        lap.LastLapTime = lastLapTime;
+        lap.Sector1Time = sector1.Milliseconds;
+        lap.Sector1TimeMinutes = sector1.Minutes;
+        lap.Sector2Time = MinutesSector2Ms;
+
+        lapDataComplete.LapData[0] = lap;
 
         return CreateLapData(gameVersion, lapDataComplete);
     }
@@ -440,6 +489,97 @@ public class LapDataProcessorTests
         Assert.AreEqual(expectedLapsDriven, participantRuntimeData.LiveData.LapsDriven, $"The driven laps of F1 {gameVersion} are not counted as expected!");
         Assert.AreEqual(1, sessionRuntimeData.CurrentSession.CurrentCarsOnTrack, "The car on a flying lap should be counted as on track!");
         Assert.IsNotNull(participantRuntimeData.GetLap(1), "A lap entity should be started for the recordable lap!");
+    }
+
+    /// <summary>
+    /// A sector 1 time with a minute part is converted to the combined milliseconds for the live data and the lap entity
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    /// <param name="minutes">Minute part of sector 1</param>
+    /// <param name="milliseconds">Millisecond part of sector 1</param>
+    /// <param name="expectedSector1">Expected sector 1 time in milliseconds</param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow(2023, 1, 5100, 65100u)]
+    [DataRow(2024, 1, 5100, 65100u)]
+    [DataRow(2025, 1, 5100, 65100u)]
+    [DataRow(2026, 1, 5100, 65100u)]
+    [DataRow(2023, 1, 0, 60000u)]
+    [DataRow(2024, 1, 0, 60000u)]
+    [DataRow(2025, 1, 0, 60000u)]
+    [DataRow(2026, 1, 0, 60000u)]
+    public void LapDataProcessorSectorWithMinutesUpdatesLiveData(int gameVersion, int minutes, int milliseconds, uint expectedSector1)
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(gameVersion, SessionType.Practice1);
+        var participantRuntimeData = AddParticipant(sessionRuntimeData, 704100 + gameVersion);
+        var lapData = CreateSectorMinutesLapData(gameVersion, 1, 0, ((ushort)minutes, (ushort)milliseconds));
+
+        var isProcessed = CreateProcessor(lapData).Process(lapData, sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, $"F1 {gameVersion} lap data packet not correctly processed!");
+        Assert.IsNotNull(participantRuntimeData.LiveData, "The live data of the participant should still be available!");
+        Assert.AreEqual(expectedSector1, participantRuntimeData.LiveData.FastestSector1, $"The sector 1 time of F1 {gameVersion} should include the minute part for the driver!");
+        Assert.AreEqual(expectedSector1, sessionRuntimeData.CurrentSession.FastestSector1, $"The sector 1 time of F1 {gameVersion} should include the minute part for the session!");
+        Assert.AreEqual((uint)MinutesSector2Ms, participantRuntimeData.LiveData.FastestSector2, $"The sector 2 time of F1 {gameVersion} should stay the millisecond part!");
+
+        var lapEntity = participantRuntimeData.GetLap(1);
+
+        Assert.IsNotNull(lapEntity, "A lap entity should be started for the recordable lap!");
+        Assert.AreEqual(expectedSector1, lapEntity.Sector1Time, $"The sector 1 time of the lap entity of F1 {gameVersion} should include the minute part!");
+    }
+
+    /// <summary>
+    /// A faster sector 1 without a minute part replaces an earlier sector 1 time of more than one minute
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow(2023)]
+    [DataRow(2024)]
+    [DataRow(2025)]
+    [DataRow(2026)]
+    public void LapDataProcessorFasterSectorAfterSectorWithMinutesIsFastest(int gameVersion)
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(gameVersion, SessionType.Practice1);
+        var participantRuntimeData = AddParticipant(sessionRuntimeData, 704110 + gameVersion);
+        var slowLapData = CreateSectorMinutesLapData(gameVersion, 1, 0, (1, 5100));
+        var fastLapData = CreateSectorMinutesLapData(gameVersion, 1, 0, (0, 30000));
+        var processor = CreateProcessor(slowLapData);
+
+        Assert.IsTrue(processor.Process(slowLapData, sessionRuntimeData), $"F1 {gameVersion} slow lap data packet not correctly processed!");
+        Assert.IsTrue(processor.Process(fastLapData, sessionRuntimeData), $"F1 {gameVersion} fast lap data packet not correctly processed!");
+        Assert.IsNotNull(participantRuntimeData.LiveData, "The live data of the participant should still be available!");
+        Assert.AreEqual(30000u, participantRuntimeData.LiveData.FastestSector1, $"The faster sector 1 of F1 {gameVersion} should be the fastest one of the driver!");
+        Assert.AreEqual(30000u, sessionRuntimeData.CurrentSession.FastestSector1, $"The faster sector 1 of F1 {gameVersion} should be the fastest one of the session!");
+    }
+
+    /// <summary>
+    /// The sector 3 time of a lap finished by the next lap data packet is derived from the combined sector 1 time
+    /// </summary>
+    /// <param name="gameVersion">Game version</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(2023)]
+    [DataRow(2024)]
+    [DataRow(2025)]
+    [DataRow(2026)]
+    public void LapDataProcessorFinishedLapWithSectorMinutesHasCorrectSectorThree(int gameVersion)
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(gameVersion, SessionType.Practice1);
+        var participantRuntimeData = AddParticipant(sessionRuntimeData, 704120 + gameVersion);
+        var runningLapData = CreateSectorMinutesLapData(gameVersion, 1, 0, (1, 5100));
+        var nextLapData = CreateSectorMinutesLapData(gameVersion, 2, MinutesLastLapTimeMs, (0, 0));
+        var processor = CreateProcessor(runningLapData);
+
+        Assert.IsTrue(processor.Process(runningLapData, sessionRuntimeData), $"F1 {gameVersion} running lap data packet not correctly processed!");
+
+        var lapEntity = participantRuntimeData.GetLap(1);
+
+        Assert.IsNotNull(lapEntity, "A lap entity should be started for the recordable lap!");
+        Assert.IsTrue(processor.Process(nextLapData, sessionRuntimeData), $"F1 {gameVersion} next lap data packet not correctly processed!");
+        Assert.AreEqual(65100u, lapEntity.Sector1Time, $"The sector 1 time of the lap of F1 {gameVersion} should include the minute part!");
+        Assert.AreEqual(MinutesLastLapTimeMs - 65100u - MinutesSector2Ms, lapEntity.Sector3Time, $"The sector 3 time of F1 {gameVersion} should be the lap time minus the combined sector 1 and sector 2 time!");
+        Assert.IsTrue(lapEntity.IsCompleted, $"The lap of F1 {gameVersion} should be completed!");
     }
 
     /// <summary>
