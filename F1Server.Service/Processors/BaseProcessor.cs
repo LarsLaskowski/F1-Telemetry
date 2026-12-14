@@ -79,6 +79,11 @@ public abstract class BaseProcessor
     /// </summary>
     public string LastException { get; set; }
 
+    /// <summary>
+    /// Type name of the last exception
+    /// </summary>
+    public string LastExceptionType { get; private set; } = string.Empty;
+
     #endregion // Properties
 
     #region Methods
@@ -118,6 +123,29 @@ public abstract class BaseProcessor
         {
             currentActivity?.SetStatus(ActivityStatusCode.Error, LastException);
         }
+    }
+
+    /// <summary>
+    /// Records the last exception of this processor
+    /// </summary>
+    /// <param name="exception">Exception</param>
+    protected void SetLastException(Exception exception)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable RH2003, S1172
+        throw new NotImplementedException();
+#pragma warning restore RH2003, S1172
+    }
+
+    /// <summary>
+    /// Clears the last exception of this processor
+    /// </summary>
+    protected void ClearLastException()
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable RH2003, S2325, CA1822
+        throw new NotImplementedException();
+#pragma warning restore RH2003, S2325, CA1822
     }
 
     #endregion // Methods

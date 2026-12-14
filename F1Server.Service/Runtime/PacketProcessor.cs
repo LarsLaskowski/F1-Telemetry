@@ -232,6 +232,19 @@ internal class PacketProcessor : IDisposable
         return _processorFactory.GetProcessor(packetHeader, CurrentGameInfo);
     }
 
+    /// <summary>
+    /// Records a failed processor in the log and the processing error counter
+    /// </summary>
+    /// <param name="packetType">Packet type</param>
+    /// <param name="processor">Failed processor</param>
+    internal void RecordProcessorError(PacketTypes packetType, BaseProcessor processor)
+    {
+        // Skeleton: removed with the implementation
+#pragma warning disable RH2003, S1172, S2325, CA1822
+        throw new NotImplementedException();
+#pragma warning restore RH2003, S1172, S2325, CA1822
+    }
+
     #endregion // Methods
 
     #region Private methods
