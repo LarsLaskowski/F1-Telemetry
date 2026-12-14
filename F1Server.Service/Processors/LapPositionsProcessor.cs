@@ -27,7 +27,7 @@ internal class LapPositionsProcessor : BaseProcessor
     public LapPositionsProcessor(IServiceProvider serviceProvider, PacketHeader packetHeader, LiveGameData gameInfo)
         : base(serviceProvider, packetHeader, gameInfo)
     {
-        Logger?.LogInformation("LapPositionsProcessor created.");
+        Logger?.LapPositionsProcessorCreated();
     }
 
     #endregion // Constructors
@@ -39,7 +39,7 @@ internal class LapPositionsProcessor : BaseProcessor
     /// </summary>
     /// <param name="lapPositions">Lap positions data</param>
     /// <returns>Status</returns>
-    private bool ProcessLapPositionsPacket(ILapPositionsBase? lapPositions)
+    private static bool ProcessLapPositionsPacket(ILapPositionsBase? lapPositions)
     {
         var isProcessed = false;
 
@@ -81,7 +81,7 @@ internal class LapPositionsProcessor : BaseProcessor
 
                 SetLastException(ex);
 
-                Logger?.LogError(ex, "Error processing LapPositions packet!");
+                Logger?.ErrorProcessingLapPositionsPacket(ex);
 
                 isProcessed = false;
             }
@@ -90,7 +90,7 @@ internal class LapPositionsProcessor : BaseProcessor
         {
             currentActivity?.SetStatus(ActivityStatusCode.Error, "Unexpected data object or session not valid!");
 
-            Logger?.LogWarning("Unexpected data object or session not valid (processor: {Processor})!", nameof(LapPositionsProcessor));
+            Logger?.UnexpectedLapPositionsDataOrInvalidSession(nameof(LapPositionsProcessor));
         }
 
         return isProcessed;

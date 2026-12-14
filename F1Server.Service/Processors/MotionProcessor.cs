@@ -41,7 +41,7 @@ internal class MotionProcessor : BaseProcessor
     {
         _appData = serviceProvider.GetRequiredService<F1ServerApplicationData>();
 
-        Logger?.LogInformation("MotionProcessor created.");
+        Logger?.MotionProcessorCreated();
     }
 
     #endregion // Constructors
