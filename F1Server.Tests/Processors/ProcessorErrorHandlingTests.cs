@@ -8,15 +8,17 @@ using F1Server.Data;
 using F1Server.Service.Processors;
 using F1Server.Service.Runtime;
 using F1Server.Service.Tracks;
+using F1Server.Tests.Data;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace F1Server.Tests.Processors;
 
 /// <summary>
 /// Tests of the error handling of the packet processors: a failing processor records the exception type and
-/// reports a failure, an unexpected data object is ignored, both with an available logger
+/// reports a failure, an unexpected data object is ignored, each with and without a logger
 /// </summary>
 [TestClass]
 public class ProcessorErrorHandlingTests
@@ -42,14 +44,15 @@ public class ProcessorErrorHandlingTests
     /// </summary>
     /// <param name="hasLogger">Is a logger available?</param>
     /// <param name="telemetryWriter">Telemetry writer, or null for none</param>
+    /// <param name="recordingLogger">Logger recording the events when a logger is available, or null for a logger that discards them</param>
     /// <returns>Service provider</returns>
-    private static ServiceProvider CreateServiceProvider(bool hasLogger, RecordingTelemetryWriter? telemetryWriter = null)
+    private static ServiceProvider CreateServiceProvider(bool hasLogger, RecordingTelemetryWriter? telemetryWriter = null, RecordingLogger? recordingLogger = null)
     {
         var services = new ServiceCollection();
 
         services.AddSingleton(new F1ServerApplicationData
                               {
-                                  Logger = hasLogger ? NullLogger.Instance : null!,
+                                  Logger = hasLogger ? (recordingLogger ?? (ILogger)NullLogger.Instance) : null!,
                                   TelemetryWriter = telemetryWriter
                               });
 
@@ -182,7 +185,7 @@ public class ProcessorErrorHandlingTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void CarStatusProcessorUnexpectedDataObjectWithLoggerIsIgnored(bool hasLogger)
+    public void CarStatusProcessorUnexpectedDataObjectIsIgnored(bool hasLogger)
     {
         using (var serviceProvider = CreateServiceProvider(hasLogger))
         {
@@ -265,7 +268,9 @@ public class ProcessorErrorHandlingTests
 
         carTelemetry.CarTelemetryData[0] = null!;
 
-        using (var serviceProvider = CreateServiceProvider(hasLogger))
+        var recordingLogger = new RecordingLogger();
+
+        using (var serviceProvider = CreateServiceProvider(hasLogger, recordingLogger: recordingLogger))
         {
             var carTelemetryProcessor = new CarTelemetryProcessor(serviceProvider, CreatePacketHeader(PacketTypes.CarTelemetry), CreateGameInfo());
 
@@ -273,6 +278,11 @@ public class ProcessorErrorHandlingTests
 
             Assert.IsTrue(isProcessed, "A telemetry analysis error must not fail the packet processing!");
             Assert.AreEqual(string.Empty, carTelemetryProcessor.LastExceptionType, "A logged analysis error must not be recorded as processor failure!");
+
+            if (hasLogger)
+            {
+                Assert.Contains("ErrorAnalyzingCarTelemetryData", recordingLogger.EventNames, "The analysis error must be logged!");
+            }
         }
     }
 
@@ -283,7 +293,7 @@ public class ProcessorErrorHandlingTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void CarTelemetryProcessorUnexpectedDataObjectWithLoggerIsIgnored(bool hasLogger)
+    public void CarTelemetryProcessorUnexpectedDataObjectIsIgnored(bool hasLogger)
     {
         using (var serviceProvider = CreateServiceProvider(hasLogger))
         {
@@ -296,7 +306,7 @@ public class ProcessorErrorHandlingTests
     }
 
     /// <summary>
-    /// A failing final classification car entry is logged and a failing packet records the exception type
+    /// A final classification whose number of cars cannot be read records the exception type and reports a failure
     /// </summary>
     /// <param name="hasLogger">Is a logger available?</param>
     [TestMethod]
@@ -328,11 +338,12 @@ public class ProcessorErrorHandlingTests
     [DataRow(false)]
     public void FinalClassificationProcessorMissingCarEntryIsLoggedAndProcessed(bool hasLogger)
     {
+        var recordingLogger = new RecordingLogger();
         var sessionRuntimeData = CreateSessionRuntimeData();
 
         sessionRuntimeData.CurrentSession.IsFinished = true;
 
-        using (var serviceProvider = CreateServiceProvider(hasLogger))
+        using (var serviceProvider = CreateServiceProvider(hasLogger, recordingLogger: recordingLogger))
         {
             var processor = new FinalClassificationProcessor(serviceProvider, CreatePacketHeader(PacketTypes.FinalClassification), CreateGameInfo());
 
@@ -340,6 +351,11 @@ public class ProcessorErrorHandlingTests
 
             Assert.IsTrue(isProcessed, "A car entry that cannot be read must not fail the packet processing!");
             Assert.AreEqual(string.Empty, processor.LastExceptionType, "A logged car entry error must not be recorded as processor failure!");
+
+            if (hasLogger)
+            {
+                Assert.Contains("ErrorProcessingFinalClassificationData", recordingLogger.EventNames, "The car entry error must be logged!");
+            }
         }
     }
 
@@ -350,7 +366,7 @@ public class ProcessorErrorHandlingTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void FinalClassificationProcessorUnexpectedDataObjectWithLoggerIsIgnored(bool hasLogger)
+    public void FinalClassificationProcessorUnexpectedDataObjectIsIgnored(bool hasLogger)
     {
         using (var serviceProvider = CreateServiceProvider(hasLogger))
         {
@@ -369,7 +385,7 @@ public class ProcessorErrorHandlingTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void LapPositionsProcessorUnexpectedDataObjectWithLoggerIsIgnored(bool hasLogger)
+    public void LapPositionsProcessorUnexpectedDataObjectIsIgnored(bool hasLogger)
     {
         using (var serviceProvider = CreateServiceProvider(hasLogger))
         {
@@ -435,7 +451,7 @@ public class ProcessorErrorHandlingTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void ParticipantsProcessorUnexpectedDataObjectWithLoggerIsIgnored(bool hasLogger)
+    public void ParticipantsProcessorUnexpectedDataObjectIsIgnored(bool hasLogger)
     {
         using (var serviceProvider = CreateServiceProvider(hasLogger))
         {
@@ -485,7 +501,7 @@ public class ProcessorErrorHandlingTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void SessionProcessorUnexpectedDataObjectWithLoggerIsNotProcessed(bool hasLogger)
+    public void SessionProcessorUnexpectedDataObjectIsNotProcessed(bool hasLogger)
     {
         using (var serviceProvider = CreateServiceProvider(hasLogger))
         {
