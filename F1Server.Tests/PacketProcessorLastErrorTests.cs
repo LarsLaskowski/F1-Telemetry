@@ -39,6 +39,16 @@ public class PacketProcessorLastErrorTests
     /// </summary>
     private const int PacketTypeOffset = 5;
 
+    /// <summary>
+    /// Unique session identifier shared by the packets of the failing processor test
+    /// </summary>
+    private const ulong SessionIdentifier = 705705705705UL;
+
+    /// <summary>
+    /// Offset of the unique session identifier inside a packet header of the game version 2025
+    /// </summary>
+    private const int SessionIdentifierOffset = 7;
+
     #endregion // Constants
 
     #region Static methods
@@ -57,7 +67,18 @@ public class PacketProcessorLastErrorTests
     /// </summary>
     /// <param name="appMetrics">Application metrics of the packet processor</param>
     /// <returns>Packet processor instance</returns>
-    private static PacketProcessor CreatePacketProcessor(AppMetrics appMetrics)
+    private static PacketProcessor CreatePacketProcessor(AppMetrics? appMetrics)
+    {
+        return CreatePacketProcessor(appMetrics, false);
+    }
+
+    /// <summary>
+    /// Creates a packet processor with an isolated service provider and the given metrics
+    /// </summary>
+    /// <param name="appMetrics">Application metrics of the packet processor, or null for none</param>
+    /// <param name="useDatabase">Flag using the test database</param>
+    /// <returns>Packet processor instance</returns>
+    private static PacketProcessor CreatePacketProcessor(AppMetrics? appMetrics, bool useDatabase)
     {
         var applicationData = new F1ServerApplicationData
                               {
@@ -70,7 +91,7 @@ public class PacketProcessorLastErrorTests
         services.AddSingleton(applicationData);
         services.AddSingleton(new PacketAnalyzer());
 
-        return new PacketProcessor(services.BuildServiceProvider(), false);
+        return new PacketProcessor(services.BuildServiceProvider(), useDatabase);
     }
 
     /// <summary>
@@ -110,6 +131,28 @@ public class PacketProcessorLastErrorTests
         receivedData.SetRawData(packetContent);
 
         Assert.AreEqual(packetType, receivedData.PacketHeader?.PacketType, $"Packet type of {fileName} could not be replaced!");
+
+        return receivedData;
+    }
+
+    /// <summary>
+    /// Reads a sample packet file of the game version 2025 and replaces its unique session identifier,
+    /// so that packets of different sample files belong to the same session
+    /// </summary>
+    /// <param name="fileName">Name of the sample packet file</param>
+    /// <param name="sessionIdentifier">Unique session identifier to write into the packet header</param>
+    /// <returns>Received packet data</returns>
+    private static ReceivedPacketData GetPacketDataWithSessionIdentifier(string fileName, ulong sessionIdentifier)
+    {
+        var packetContent = File.ReadAllBytes(Path.Combine("SampleData", fileName));
+
+        BitConverter.GetBytes(sessionIdentifier).CopyTo(packetContent, SessionIdentifierOffset);
+
+        var receivedData = new ReceivedPacketData();
+
+        receivedData.SetRawData(packetContent);
+
+        Assert.AreEqual(sessionIdentifier, receivedData.PacketHeader?.UniqueSessionId, $"Session identifier of {fileName} could not be replaced!");
 
         return receivedData;
     }
@@ -307,6 +350,67 @@ public class PacketProcessorLastErrorTests
 
             Assert.IsEmpty(measurements, "A processor without exception text must not be counted!");
             Assert.AreEqual(lastError, packetProcessor.LastError, "A processor without exception text must keep the last error!");
+        }
+    }
+
+    /// <summary>
+    /// A processor that fails while processing a packet is reported by the packet processor with the last error and the error counter
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void PacketProcessorProcessPacketFailingProcessorReportsLastErrorAndCounts()
+    {
+        var appMetrics = new AppMetrics();
+        var measurements = new List<(long Value, Dictionary<string, object?> Tags)>();
+
+        using (var packetProcessor = CreatePacketProcessor(appMetrics, true))
+            using (var listener = new MeterListener())
+            {
+                listener.InstrumentPublished = (instrument, meterListener) =>
+                                               {
+                                                   if (ReferenceEquals(instrument, appMetrics.ProcessingErrors))
+                                                   {
+                                                       meterListener.EnableMeasurementEvents(instrument);
+                                                   }
+                                               };
+                listener.SetMeasurementEventCallback<long>((_, value, tags, _) => measurements.Add((value, tags.ToArray().ToDictionary(tag => tag.Key, tag => tag.Value))));
+                listener.Start();
+
+                packetProcessor.ProcessPacket(GetPacketDataWithSessionIdentifier("F1-2025-Session.packet", SessionIdentifier));
+
+                var session = packetProcessor.Session;
+
+                Assert.IsNotNull(session, "The session packet must create the session!");
+                Assert.IsTrue(session.IsValid, "The created session must be valid for the car telemetry processor!");
+
+                // A participant entry without data makes the car telemetry processor fail
+                session.HasParticipants = true;
+
+                Assert.IsTrue(session.Participants.TryAdd(0, null!), "The participant entry could not be registered!");
+
+                packetProcessor.ProcessPacket(GetPacketDataWithSessionIdentifier("F1-2025-CarTelemetry.packet", SessionIdentifier));
+
+                Assert.Contains("NullReferenceException", packetProcessor.LastError, "The last error must hold the exception of the processor!");
+                Assert.HasCount(1, measurements, "Exactly one processing error must be counted!");
+                Assert.AreEqual("NullReferenceException", measurements[0].Tags["ErrorType"], "The error type tag must hold the exception type name!");
+                Assert.AreEqual(PacketTypes.CarTelemetry, measurements[0].Tags["PacketType"], "The packet type tag must hold the processed packet type!");
+            }
+    }
+
+    /// <summary>
+    /// Without metrics a failed processor still reports its last error
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void PacketProcessorRecordProcessorErrorWithoutMetricsKeepsLastError()
+    {
+        var processor = CreateFailedProcessor(new InvalidOperationException(ErrorMarker));
+
+        using (var packetProcessor = CreatePacketProcessor(null))
+        {
+            packetProcessor.RecordProcessorError(PacketTypes.CarTelemetry, processor);
+
+            Assert.AreEqual(processor.LastException, packetProcessor.LastError, "The last error must be reported without metrics!");
         }
     }
 
