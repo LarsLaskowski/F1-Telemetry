@@ -168,3 +168,25 @@ unchanged.
 - The header-rejection measurement keeps its tag key `LastError` (`PacketProcessor.cs:334`): bounded, and renaming it
   would break existing dashboards without fixing a defect.
 - Exception text in spans (see *Security considerations*).
+
+## Challenge notes
+
+Plan challenge for issue #705, `/home/user/F1-Telemetry/specs/issue-705/plan.md`. The plan holds up apart from one minor gap in the tests.
+
+**What I checked and found to be true:**
+- **The call site:** `PacketProcessor.cs:575-580` tags the counter with the key `LastError` and the full `processor.LastException` as its value. The other two uses of the counter at `:334` and `:371` are bounded.
+- **The nine processors:** a grep for `LastException` finds 9 processors, each with one reset at the start of `Process` and one assignment in its `catch`. Their `catch` blocks keep the log call (Motion `:125`, LapData `:787`). `BaseProcessor.cs:80` has no initializer. No other writer exists, and the tests only read the property.
+- **Test plumbing:** `TestableProcessor` exists. `CreatePacketProcessor` builds a fresh `AppMetrics` (`PacketProcessorLastErrorTests.cs:39-50`), and each `AppMetrics` creates its own `Meter` (`AppMetrics.cs:102`).
+- **The exact count in AC1:** `InitMeters` sends `ProcessingErrors.Add(0)` (`AppMetrics.cs:134`), but that happens in the constructor, before the instrument reference exists for a `ReferenceEquals` filter. So "exactly one measurement" holds if the listener starts after `AppMetrics` is created.
+- **AC5 fixture:** it matches the code (`LapDataProcessorTests.cs:447-464`, `LapDataProcessor.cs:649`).
+- **Other tags with exception text:** a sweep of `KeyValuePair<string, object?>(` tags outside the tests finds none besides `:579`. `F1ServerDbContext.cs:597` already tags `DbErrorCount` with `ExceptionType` = `GetType().Name`. The plan follows the issue's `ErrorType`, which is fine.
+- **Tier:** `standard` fits `.squad/routing.md:108`.
+
+**Objections:**
+
+1. minor: AC1–AC3 test `RecordProcessorError` directly through `TestableProcessor`, so nothing tests the reported call site in `ProcessPacket` (`PacketProcessor.cs:575-580`).
+   - A wrong build would pass every plan-named test: for example one that adds `RecordProcessorError` but leaves the old `ProcessingErrors.Add(1, ("LastError", processor.LastException))` at `:579`, or never calls the new method.
+   - The changed `if (isProcessed == false) { RecordProcessorError(...); }` line is also changed code the plan's coverage note does not mention.
+   - Instruction:
+     - **Reviewer:** check that `ProcessPacket` no longer contains any `ProcessingErrors.Add` and no `LastException` used as a tag, and that it calls `RecordProcessorError(packetHeader.PacketType, processor)` only when `isProcessed == false`.
+     - **Tester:** in the coverage pass, if the *Coverage gate* reports that line uncovered, cover it by driving a processor failure through `PacketProcessor` rather than by calling the helper directly.
