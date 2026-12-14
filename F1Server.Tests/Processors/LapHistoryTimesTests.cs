@@ -45,9 +45,9 @@ public class LapHistoryTimesTests
     {
         var lapTimes = new LapHistoryTimes(CreateLapWithMinutes(gameVersion));
 
-        Assert.AreEqual(157100u, lapTimes.LapTime, $"The lap time of F1 {gameVersion} must be kept!");
+        Assert.AreEqual(189100u, lapTimes.LapTime, $"The lap time of F1 {gameVersion} must be kept!");
         Assert.AreEqual(65100u, lapTimes.Sector1Time, $"The sector 1 time of F1 {gameVersion} must include the minute part!");
-        Assert.AreEqual(30000u, lapTimes.Sector2Time, $"The sector 2 time of F1 {gameVersion} must stay the millisecond value without a minute part!");
+        Assert.AreEqual(62000u, lapTimes.Sector2Time, $"The sector 2 time of F1 {gameVersion} must include the minute part!");
         Assert.AreEqual(62000u, lapTimes.Sector3Time, $"The sector 3 time of F1 {gameVersion} must include the minute part!");
         Assert.IsTrue(lapTimes.IsLapTimeCompleteValid, $"The lap of F1 {gameVersion} with all valid flags must be complete and valid!");
     }
@@ -87,7 +87,7 @@ public class LapHistoryTimesTests
     }
 
     /// <summary>
-    /// Creates a lap history entry with the sectors 1 min + 5 100 ms, 0 min + 30 000 ms and 1 min + 2 000 ms, all valid flags set
+    /// Creates a lap history entry with the sectors 1 min + 5 100 ms, 1 min + 2 000 ms and 1 min + 2 000 ms, all valid flags set
     /// </summary>
     /// <param name="gameVersion">Game version (2023 to 2026)</param>
     /// <returns>Lap history entry</returns>
@@ -101,10 +101,11 @@ public class LapHistoryTimesTests
                       _ => new SessionHistoryLapData2025()
                   };
 
-        lap.LapTime = 157100;
+        lap.LapTime = 189100;
         lap.Sector1Time = 5100;
         lap.Sector1TimeMinutes = 1;
-        lap.Sector2Time = 30000;
+        lap.Sector2Time = 2000;
+        lap.Sector2TimeMinutes = 1;
         lap.Sector3Time = 2000;
         lap.Sector3TimeMinutes = 1;
         lap.LapValidFlag = 0x0F;

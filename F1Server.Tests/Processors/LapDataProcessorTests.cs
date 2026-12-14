@@ -49,9 +49,14 @@ public class LapDataProcessorTests
     private const uint Sector2TimeMs = 30500;
 
     /// <summary>
-    /// Sector 2 time in milliseconds of the packets with minute parts (0 min + 30 000 ms)
+    /// Millisecond part of sector 2 of the packets with minute parts (1 min + 2 000 ms)
     /// </summary>
-    private const ushort MinutesSector2Ms = 30000;
+    private const ushort MinutesSector2Ms = 2000;
+
+    /// <summary>
+    /// Combined sector 2 time in milliseconds of the packets with minute parts (1 min + 2 000 ms = 62 000 ms)
+    /// </summary>
+    private const uint MinutesSector2Combined = 62000;
 
     /// <summary>
     /// Last lap time in milliseconds of the lap with a sector 1 of one minute and 5 100 ms
@@ -228,7 +233,7 @@ public class LapDataProcessorTests
 
     /// <summary>
     /// Creates a lap data packet of F1 2023 or later with a flying lap on car index 0 whose sector 1 is sent as
-    /// minute part and millisecond part and whose sector 2 is 0 min + 30 000 ms
+    /// minute part and millisecond part and whose sector 2 is 1 min + 2 000 ms
     /// </summary>
     /// <param name="gameVersion">Game version (2023 to 2026)</param>
     /// <param name="lapNumber">Current lap number</param>
@@ -259,6 +264,7 @@ public class LapDataProcessorTests
         lap.Sector1Time = sector1.Milliseconds;
         lap.Sector1TimeMinutes = sector1.Minutes;
         lap.Sector2Time = MinutesSector2Ms;
+        lap.Sector2TimeMinutes = 1;
 
         lapDataComplete.LapData[0] = lap;
 
@@ -520,12 +526,14 @@ public class LapDataProcessorTests
         Assert.IsNotNull(participantRuntimeData.LiveData, "The live data of the participant should still be available!");
         Assert.AreEqual(expectedSector1, participantRuntimeData.LiveData.FastestSector1, $"The sector 1 time of F1 {gameVersion} should include the minute part for the driver!");
         Assert.AreEqual(expectedSector1, sessionRuntimeData.CurrentSession.FastestSector1, $"The sector 1 time of F1 {gameVersion} should include the minute part for the session!");
-        Assert.AreEqual((uint)MinutesSector2Ms, participantRuntimeData.LiveData.FastestSector2, $"The sector 2 time of F1 {gameVersion} should stay the millisecond part!");
+        Assert.AreEqual(MinutesSector2Combined, participantRuntimeData.LiveData.FastestSector2, $"The sector 2 time of F1 {gameVersion} should include the minute part for the driver!");
+        Assert.AreEqual(MinutesSector2Combined, sessionRuntimeData.CurrentSession.FastestSector2, $"The sector 2 time of F1 {gameVersion} should include the minute part for the session!");
 
         var lapEntity = participantRuntimeData.GetLap(1);
 
         Assert.IsNotNull(lapEntity, "A lap entity should be started for the recordable lap!");
         Assert.AreEqual(expectedSector1, lapEntity.Sector1Time, $"The sector 1 time of the lap entity of F1 {gameVersion} should include the minute part!");
+        Assert.AreEqual(MinutesSector2Combined, lapEntity.Sector2Time, $"The sector 2 time of the lap entity of F1 {gameVersion} should include the minute part!");
     }
 
     /// <summary>
@@ -578,7 +586,7 @@ public class LapDataProcessorTests
         Assert.IsNotNull(lapEntity, "A lap entity should be started for the recordable lap!");
         Assert.IsTrue(processor.Process(nextLapData, sessionRuntimeData), $"F1 {gameVersion} next lap data packet not correctly processed!");
         Assert.AreEqual(65100u, lapEntity.Sector1Time, $"The sector 1 time of the lap of F1 {gameVersion} should include the minute part!");
-        Assert.AreEqual(MinutesLastLapTimeMs - 65100u - MinutesSector2Ms, lapEntity.Sector3Time, $"The sector 3 time of F1 {gameVersion} should be the lap time minus the combined sector 1 and sector 2 time!");
+        Assert.AreEqual(MinutesLastLapTimeMs - 65100u - MinutesSector2Combined, lapEntity.Sector3Time, $"The sector 3 time of F1 {gameVersion} should be the lap time minus the combined sector 1 and sector 2 time!");
         Assert.IsTrue(lapEntity.IsCompleted, $"The lap of F1 {gameVersion} should be completed!");
     }
 

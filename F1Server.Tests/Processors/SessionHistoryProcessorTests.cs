@@ -114,9 +114,9 @@ public class SessionHistoryProcessorTests
     private const uint MinutesSector1 = 65100;
 
     /// <summary>
-    /// Sector 2 time in milliseconds of the minute part tests (0 min + 30 000 ms)
+    /// Sector 2 time in milliseconds of the minute part tests (1 min + 2 000 ms)
     /// </summary>
-    private const uint MinutesSector2 = 30000;
+    private const uint MinutesSector2 = 62000;
 
     /// <summary>
     /// Sector 3 time in milliseconds of the minute part tests (1 min + 2 000 ms)
@@ -126,7 +126,7 @@ public class SessionHistoryProcessorTests
     /// <summary>
     /// Lap time in milliseconds of the minute part tests, the sum of the three sectors
     /// </summary>
-    private const uint MinutesLapTime = 157100;
+    private const uint MinutesLapTime = 189100;
 
     /// <summary>
     /// Format of a lap time
@@ -579,7 +579,7 @@ public class SessionHistoryProcessorTests
     public void SessionHistoryProcessorUnknownLapWithSectorMinutesIsStoredCombined(int gameVersion)
     {
         var fixture = CreateMinutesFixture(0, gameVersion);
-        var sessionHistoryData = CreateMinutesHistoryData(fixture.PacketHeader, [CreateMinutesLap(gameVersion, MinutesLapTime, [5100, 1, 30000, 0, 2000, 1])]);
+        var sessionHistoryData = CreateMinutesHistoryData(fixture.PacketHeader, [CreateMinutesLap(gameVersion, MinutesLapTime, [5100, 1, 2000, 1, 2000, 1])]);
 
         Assert.IsTrue(fixture.Processor.Process(sessionHistoryData, fixture.SessionRuntimeData), $"F1 {gameVersion} session history packet not correctly processed!");
 
@@ -590,7 +590,7 @@ public class SessionHistoryProcessorTests
             Assert.IsNotNull(lapRow, $"The unknown lap of F1 {gameVersion} must be inserted!");
             Assert.AreEqual(MinutesLapTime, lapRow.LapTime, $"The lap time of F1 {gameVersion} must be stored!");
             Assert.AreEqual(MinutesSector1, lapRow.Sector1Time, $"The sector 1 time of F1 {gameVersion} must include the minute part!");
-            Assert.AreEqual(MinutesSector2, lapRow.Sector2Time, $"The sector 2 time of F1 {gameVersion} must stay the millisecond part!");
+            Assert.AreEqual(MinutesSector2, lapRow.Sector2Time, $"The sector 2 time of F1 {gameVersion} must include the minute part!");
             Assert.AreEqual(MinutesSector3, lapRow.Sector3Time, $"The sector 3 time of F1 {gameVersion} must include the minute part!");
         }
 
@@ -636,7 +636,7 @@ public class SessionHistoryProcessorTests
                                 SessionId = fixture.SessionDbId,
                                 LapTime = MinutesLapTime,
                                 Sector1Time = 5100,
-                                Sector2Time = 30000,
+                                Sector2Time = 2000,
                                 Sector3Time = 2000,
                                 IsCompleted = true,
                                 DriverStatus = DriverStatus.OnTrack,
@@ -647,7 +647,7 @@ public class SessionHistoryProcessorTests
             Assert.IsTrue(dbFactory.GetRepository<LapRepository>()?.Add(lapEntity), "Lap entity could not be added to the database!");
         }
 
-        var sessionHistoryData = CreateMinutesHistoryData(fixture.PacketHeader, [CreateMinutesLap(gameVersion, MinutesLapTime, [5100, 1, 30000, 0, 2000, 1])]);
+        var sessionHistoryData = CreateMinutesHistoryData(fixture.PacketHeader, [CreateMinutesLap(gameVersion, MinutesLapTime, [5100, 1, 2000, 1, 2000, 1])]);
 
         Assert.IsTrue(fixture.Processor.Process(sessionHistoryData, fixture.SessionRuntimeData), $"F1 {gameVersion} session history packet not correctly processed!");
 
@@ -657,7 +657,7 @@ public class SessionHistoryProcessorTests
 
             Assert.IsNotNull(lapRow, $"The stored lap of F1 {gameVersion} must still exist!");
             Assert.AreEqual(MinutesSector1, lapRow.Sector1Time, $"The sector 1 time of F1 {gameVersion} must be corrected with the minute part!");
-            Assert.AreEqual(MinutesSector2, lapRow.Sector2Time, $"The sector 2 time of F1 {gameVersion} must stay the millisecond part!");
+            Assert.AreEqual(MinutesSector2, lapRow.Sector2Time, $"The sector 2 time of F1 {gameVersion} must include the minute part!");
             Assert.AreEqual(MinutesSector3, lapRow.Sector3Time, $"The sector 3 time of F1 {gameVersion} must be corrected with the minute part!");
         }
 
@@ -697,14 +697,14 @@ public class SessionHistoryProcessorTests
 
         var sessionHistoryData = CreateMinutesHistoryData(fixture.PacketHeader,
                                                           [
-                                                              CreateMinutesLap(gameVersion, MinutesLapTime, [5100, 1, 30000, 0, 2000, 1]),
+                                                              CreateMinutesLap(gameVersion, MinutesLapTime, [5100, 1, 2000, 1, 2000, 1]),
                                                               CreateMinutesLap(gameVersion, 90000, [30000, 0, 30000, 0, 30000, 0])
                                                           ]);
 
         Assert.IsTrue(fixture.Processor.Process(sessionHistoryData, fixture.SessionRuntimeData), $"F1 {gameVersion} session history packet not correctly processed!");
         Assert.AreEqual(MinutesLapTime, lapOne.LapTime, $"The lap time of F1 {gameVersion} must be taken from the packet!");
         Assert.AreEqual(MinutesSector1, lapOne.Sector1Time, $"The sector 1 time of the runtime lap of F1 {gameVersion} must include the minute part!");
-        Assert.AreEqual(MinutesSector2, lapOne.Sector2Time, $"The sector 2 time of the runtime lap of F1 {gameVersion} must stay the millisecond part!");
+        Assert.AreEqual(MinutesSector2, lapOne.Sector2Time, $"The sector 2 time of the runtime lap of F1 {gameVersion} must include the minute part!");
         Assert.AreEqual(MinutesSector3, lapOne.Sector3Time, $"The sector 3 time of the runtime lap of F1 {gameVersion} must include the minute part!");
         Assert.AreEqual(30000u, fixture.LiveDriverData.FastestSector1, $"The faster sector 1 of F1 {gameVersion} must be the fastest one of the driver!");
         Assert.AreEqual(30000u, fixture.SessionRuntimeData.CurrentSession.FastestSector1, $"The faster sector 1 of F1 {gameVersion} must be the fastest one of the session!");
@@ -1027,10 +1027,10 @@ public class SessionHistoryProcessorTests
         var liveSession = fixture.SessionRuntimeData.CurrentSession;
 
         Assert.AreEqual(MinutesSector1, fixture.LiveDriverData.FastestSector1, $"The combined sector 1 of F1 {gameVersion} must be the fastest one of the driver!");
-        Assert.AreEqual(MinutesSector2, fixture.LiveDriverData.FastestSector2, $"The sector 2 of F1 {gameVersion} must be the fastest one of the driver!");
+        Assert.AreEqual(MinutesSector2, fixture.LiveDriverData.FastestSector2, $"The combined sector 2 of F1 {gameVersion} must be the fastest one of the driver!");
         Assert.AreEqual(MinutesSector3, fixture.LiveDriverData.FastestSector3, $"The combined sector 3 of F1 {gameVersion} must be the fastest one of the driver!");
         Assert.AreEqual(MinutesSector1, liveSession.FastestSector1, $"The combined sector 1 of F1 {gameVersion} must be the fastest one of the session!");
-        Assert.AreEqual(MinutesSector2, liveSession.FastestSector2, $"The sector 2 of F1 {gameVersion} must be the fastest one of the session!");
+        Assert.AreEqual(MinutesSector2, liveSession.FastestSector2, $"The combined sector 2 of F1 {gameVersion} must be the fastest one of the session!");
         Assert.AreEqual(MinutesSector3, liveSession.FastestSector3, $"The combined sector 3 of F1 {gameVersion} must be the fastest one of the session!");
     }
 
