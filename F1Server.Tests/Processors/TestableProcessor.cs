@@ -6,8 +6,8 @@ using F1Server.Service.Runtime;
 namespace F1Server.Tests.Processors;
 
 /// <summary>
-/// Minimal <see cref="BaseProcessor"/> subclass exposing the protected <see cref="BaseProcessor.RecordSlowProcessingActivity"/>
-/// helper for direct testing
+/// Minimal <see cref="BaseProcessor"/> subclass exposing the protected <see cref="BaseProcessor.RecordSlowProcessingActivity"/>,
+/// <see cref="BaseProcessor.SetLastException"/> and <see cref="BaseProcessor.ClearLastException"/> helpers for direct testing
 /// </summary>
 internal sealed class TestableProcessor : BaseProcessor
 {
@@ -37,6 +37,23 @@ internal sealed class TestableProcessor : BaseProcessor
     public void InvokeRecordSlowProcessingActivity(string processorName, TimeSpan elapsed, bool isProcessed)
     {
         RecordSlowProcessingActivity(processorName, elapsed, isProcessed);
+    }
+
+    /// <summary>
+    /// Exposes the protected <see cref="BaseProcessor.SetLastException"/> helper for testing
+    /// </summary>
+    /// <param name="exception">Exception to record</param>
+    public void InvokeSetLastException(Exception exception)
+    {
+        SetLastException(exception);
+    }
+
+    /// <summary>
+    /// Exposes the protected <see cref="BaseProcessor.ClearLastException"/> helper for testing
+    /// </summary>
+    public void InvokeClearLastException()
+    {
+        ClearLastException();
     }
 
     #endregion // Methods

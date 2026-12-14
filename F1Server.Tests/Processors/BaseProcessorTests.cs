@@ -51,9 +51,68 @@ public class BaseProcessorTests
         Assert.AreEqual(ActivityStatusCode.Error, recordedActivity.Status, "The recorded span status was not Error!");
     }
 
+    /// <summary>
+    /// Recording an exception stores its full text and its type name
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void BaseProcessorSetLastExceptionRecordsTextAndTypeName()
+    {
+        var processor = CreateProcessor();
+        var exception = new InvalidOperationException("marker-705 secret text");
+
+        processor.InvokeSetLastException(exception);
+
+        Assert.AreEqual(exception.ToString(), processor.LastException, "The last exception must hold the full exception text!");
+        Assert.AreEqual("InvalidOperationException", processor.LastExceptionType, "The last exception type must hold the type name only!");
+    }
+
+    /// <summary>
+    /// Clearing the last exception resets its text and its type name
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void BaseProcessorClearLastExceptionResetsTextAndTypeName()
+    {
+        var processor = CreateProcessor();
+
+        processor.InvokeSetLastException(new InvalidOperationException("marker-705 secret text"));
+        processor.InvokeClearLastException();
+
+        Assert.AreEqual(string.Empty, processor.LastException, "The last exception text must be cleared!");
+        Assert.AreEqual(string.Empty, processor.LastExceptionType, "The last exception type must be cleared!");
+    }
+
+    /// <summary>
+    /// A new processor has neither an exception text nor an exception type
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void BaseProcessorNewProcessorHasNoLastException()
+    {
+        var processor = CreateProcessor();
+
+        Assert.AreEqual(string.Empty, processor.LastException, "A new processor must have an empty last exception text!");
+        Assert.AreEqual(string.Empty, processor.LastExceptionType, "A new processor must have an empty last exception type!");
+    }
+
     #endregion // Test methods
 
     #region Private methods
+
+    /// <summary>
+    /// Creates a testable processor
+    /// </summary>
+    /// <returns>Testable processor</returns>
+    private static TestableProcessor CreateProcessor()
+    {
+        return new TestableProcessor(TestData.ServiceProvider,
+                                     new PacketHeader(),
+                                     new LiveGameData
+                                     {
+                                         GameVersion = 2025
+                                     });
+    }
 
     /// <summary>
     /// Attaches an <see cref="ActivityListener"/> to <see cref="AppActivity.SrvSource"/>, runs <paramref name="invoke"/>
