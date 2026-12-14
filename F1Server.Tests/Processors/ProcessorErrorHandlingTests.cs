@@ -252,13 +252,38 @@ public class ProcessorErrorHandlingTests
     }
 
     /// <summary>
-    /// A missing telemetry entry of a recorded lap is logged and does not fail the processing
+    /// A missing telemetry entry of a recorded lap does not fail the processing
     /// </summary>
     /// <param name="hasLogger">Is a logger available?</param>
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void CarTelemetryProcessorMissingTelemetryEntryIsLoggedAndProcessed(bool hasLogger)
+    public void CarTelemetryProcessorMissingTelemetryEntryIsProcessed(bool hasLogger)
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData();
+
+        AddParticipant(sessionRuntimeData, false);
+
+        var carTelemetry = new CarTelemetry2025();
+
+        carTelemetry.CarTelemetryData[0] = null!;
+
+        using (var serviceProvider = CreateServiceProvider(hasLogger))
+        {
+            var carTelemetryProcessor = new CarTelemetryProcessor(serviceProvider, CreatePacketHeader(PacketTypes.CarTelemetry), CreateGameInfo());
+
+            var isProcessed = carTelemetryProcessor.Process(new CarTelemetry(CreatePacketHeader(PacketTypes.CarTelemetry), carTelemetry), sessionRuntimeData);
+
+            Assert.IsTrue(isProcessed, "A telemetry analysis error must not fail the packet processing!");
+            Assert.AreEqual(string.Empty, carTelemetryProcessor.LastExceptionType, "An analysis error must not be recorded as processor failure!");
+        }
+    }
+
+    /// <summary>
+    /// A missing telemetry entry of a recorded lap is logged
+    /// </summary>
+    [TestMethod]
+    public void CarTelemetryProcessorMissingTelemetryEntryIsLogged()
     {
         var sessionRuntimeData = CreateSessionRuntimeData();
 
@@ -270,19 +295,13 @@ public class ProcessorErrorHandlingTests
 
         var recordingLogger = new RecordingLogger();
 
-        using (var serviceProvider = CreateServiceProvider(hasLogger, recordingLogger: recordingLogger))
+        using (var serviceProvider = CreateServiceProvider(true, recordingLogger: recordingLogger))
         {
             var carTelemetryProcessor = new CarTelemetryProcessor(serviceProvider, CreatePacketHeader(PacketTypes.CarTelemetry), CreateGameInfo());
 
-            var isProcessed = carTelemetryProcessor.Process(new CarTelemetry(CreatePacketHeader(PacketTypes.CarTelemetry), carTelemetry), sessionRuntimeData);
+            carTelemetryProcessor.Process(new CarTelemetry(CreatePacketHeader(PacketTypes.CarTelemetry), carTelemetry), sessionRuntimeData);
 
-            Assert.IsTrue(isProcessed, "A telemetry analysis error must not fail the packet processing!");
-            Assert.AreEqual(string.Empty, carTelemetryProcessor.LastExceptionType, "A logged analysis error must not be recorded as processor failure!");
-
-            if (hasLogger)
-            {
-                Assert.Contains("ErrorAnalyzingCarTelemetryData", recordingLogger.EventNames, "The analysis error must be logged!");
-            }
+            Assert.Contains("ErrorAnalyzingCarTelemetryData", recordingLogger.EventNames, "The analysis error must be logged!");
         }
     }
 
@@ -330,32 +349,47 @@ public class ProcessorErrorHandlingTests
     }
 
     /// <summary>
-    /// A car entry that cannot be read is logged and the remaining processing continues
+    /// A car entry that cannot be read does not fail the processing
     /// </summary>
     /// <param name="hasLogger">Is a logger available?</param>
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void FinalClassificationProcessorMissingCarEntryIsLoggedAndProcessed(bool hasLogger)
+    public void FinalClassificationProcessorMissingCarEntryIsProcessed(bool hasLogger)
     {
-        var recordingLogger = new RecordingLogger();
         var sessionRuntimeData = CreateSessionRuntimeData();
 
         sessionRuntimeData.CurrentSession.IsFinished = true;
 
-        using (var serviceProvider = CreateServiceProvider(hasLogger, recordingLogger: recordingLogger))
+        using (var serviceProvider = CreateServiceProvider(hasLogger))
         {
             var processor = new FinalClassificationProcessor(serviceProvider, CreatePacketHeader(PacketTypes.FinalClassification), CreateGameInfo());
 
             var isProcessed = processor.Process(new FinalClassificationData(CreatePacketHeader(PacketTypes.FinalClassification), new FailingFinalClassification(false)), sessionRuntimeData);
 
             Assert.IsTrue(isProcessed, "A car entry that cannot be read must not fail the packet processing!");
-            Assert.AreEqual(string.Empty, processor.LastExceptionType, "A logged car entry error must not be recorded as processor failure!");
+            Assert.AreEqual(string.Empty, processor.LastExceptionType, "A car entry error must not be recorded as processor failure!");
+        }
+    }
 
-            if (hasLogger)
-            {
-                Assert.Contains("ErrorProcessingFinalClassificationData", recordingLogger.EventNames, "The car entry error must be logged!");
-            }
+    /// <summary>
+    /// A car entry that cannot be read is logged
+    /// </summary>
+    [TestMethod]
+    public void FinalClassificationProcessorMissingCarEntryIsLogged()
+    {
+        var recordingLogger = new RecordingLogger();
+        var sessionRuntimeData = CreateSessionRuntimeData();
+
+        sessionRuntimeData.CurrentSession.IsFinished = true;
+
+        using (var serviceProvider = CreateServiceProvider(true, recordingLogger: recordingLogger))
+        {
+            var processor = new FinalClassificationProcessor(serviceProvider, CreatePacketHeader(PacketTypes.FinalClassification), CreateGameInfo());
+
+            processor.Process(new FinalClassificationData(CreatePacketHeader(PacketTypes.FinalClassification), new FailingFinalClassification(false)), sessionRuntimeData);
+
+            Assert.Contains("ErrorProcessingFinalClassificationData", recordingLogger.EventNames, "The car entry error must be logged!");
         }
     }
 
