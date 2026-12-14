@@ -268,6 +268,20 @@ internal class ParticipantsProcessor : BaseProcessor
     }
 
     /// <summary>
+    /// Check whether the game driver id belongs to a human driver
+    /// </summary>
+    /// <param name="gameDriverId">Driver id from the game</param>
+    /// <param name="gameVersion">Version of the game</param>
+    /// <returns><c>true</c> if the id is the human driver id of the game version</returns>
+    private static bool IsHumanGameDriver(int gameDriverId, int gameVersion)
+    {
+        // Human drivers send id 255 up to F1 2025; since F1 2026 the id is a uint16 and humans send 65535
+        return (gameVersion <= 2020 && gameDriverId >= 100)
+               || (gameVersion < 2026 && gameDriverId == 255)
+               || (gameVersion >= 2026 && gameDriverId == 65535);
+    }
+
+    /// <summary>
     /// Get the correct driver id
     /// </summary>
     /// <param name="dbFactory">Database factory object, reused from the caller instead of opening a new one per vehicle</param>
@@ -283,15 +297,7 @@ internal class ParticipantsProcessor : BaseProcessor
 
         driverFullName = gameDriverName;
 
-        isHumanDriver = false;
-
-        // Human drivers send id 255 up to F1 2025; since F1 2026 the id is a uint16 and humans send 65535
-        if ((gameVersion <= 2020 && gameDriverId >= 100)
-            || (gameVersion < 2026 && gameDriverId == 255)
-            || (gameVersion >= 2026 && gameDriverId == 65535))
-        {
-            isHumanDriver = true;
-        }
+        isHumanDriver = IsHumanGameDriver(gameDriverId, gameVersion);
 
         if (isHumanDriver)
         {
