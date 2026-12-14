@@ -114,7 +114,9 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="context">Per-packet processing context</param>
     private void UpdateSingleLap(ILapHistoryDataBase lapData, ushort lapNumber, SessionHistoryLapContext context)
     {
-        if (lapData.LapTime > 0 || lapData.Sector1Time > 0 || lapData.Sector2Time > 0 || lapData.Sector3Time > 0)
+        var lapTimes = new LapHistoryTimes(lapData);
+
+        if (lapTimes.LapTime > 0 || lapTimes.Sector1Time > 0 || lapTimes.Sector2Time > 0 || lapTimes.Sector3Time > 0)
         {
             var participantRuntimeData = context.ParticipantRuntimeData;
 
@@ -123,10 +125,10 @@ internal class SessionHistoryProcessor : BaseProcessor
 
             if (lapEntity != null)
             {
-                lapEntity.LapTime = lapData.LapTime;
-                lapEntity.Sector1Time = lapData.Sector1Time;
-                lapEntity.Sector2Time = lapData.Sector2Time;
-                lapEntity.Sector3Time = lapData.Sector3Time;
+                lapEntity.LapTime = lapTimes.LapTime;
+                lapEntity.Sector1Time = lapTimes.Sector1Time;
+                lapEntity.Sector2Time = lapTimes.Sector2Time;
+                lapEntity.Sector3Time = lapTimes.Sector3Time;
 
                 if (IsLapCompleted(lapEntity))
                 {
@@ -156,7 +158,7 @@ internal class SessionHistoryProcessor : BaseProcessor
             else
             {
                 // Lap is finished or unknown
-                UpdateFinishedLap(lapData, lapNumber, context);
+                UpdateFinishedLap(lapTimes, lapNumber, context);
             }
         }
     }
@@ -185,10 +187,10 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <summary>
     /// Check and if neccessary update a finished lap
     /// </summary>
-    /// <param name="lapData">Lap data</param>
+    /// <param name="lapTimes">Lap and sector times</param>
     /// <param name="lapNumber">Number of lap</param>
     /// <param name="context">Per-packet processing context</param>
-    private void UpdateFinishedLap(ILapHistoryDataBase lapData, ushort lapNumber, SessionHistoryLapContext context)
+    private void UpdateFinishedLap(LapHistoryTimes lapTimes, ushort lapNumber, SessionHistoryLapContext context)
     {
         var participantDbId = context.ParticipantRuntimeData.ParticipantDbId;
         var lapDbData = LapRepositoryCache.GetByLapNumberParticipant(lapNumber, participantDbId);
@@ -197,27 +199,27 @@ internal class SessionHistoryProcessor : BaseProcessor
         {
             var isInvalidLapTime = context.ParticipantRuntimeData.ValidateLapTimes(lapDbData.LapTime, lapDbData.Sector1Time, lapDbData.Sector2Time, lapDbData.Sector3Time);
 
-            if (lapDbData.LapTime != lapData.LapTime
-                || lapDbData.Sector1Time != lapData.Sector1Time
-                || lapDbData.Sector2Time != lapData.Sector2Time
-                || lapDbData.Sector3Time != lapData.Sector3Time
+            if (lapDbData.LapTime != lapTimes.LapTime
+                || lapDbData.Sector1Time != lapTimes.Sector1Time
+                || lapDbData.Sector2Time != lapTimes.Sector2Time
+                || lapDbData.Sector3Time != lapTimes.Sector3Time
                 || lapDbData.IsInvalidLapTime != isInvalidLapTime)
             {
                 context.DbFactory.Value.GetRepository<LapRepository>()?.Refresh(l => l.Id == lapDbData.Id,
                                                                                 obj =>
                                                                                 {
-                                                                                    obj.LapTime = lapData.LapTime;
-                                                                                    obj.Sector1Time = lapData.Sector1Time;
-                                                                                    obj.Sector2Time = lapData.Sector2Time;
-                                                                                    obj.Sector3Time = lapData.Sector3Time;
+                                                                                    obj.LapTime = lapTimes.LapTime;
+                                                                                    obj.Sector1Time = lapTimes.Sector1Time;
+                                                                                    obj.Sector2Time = lapTimes.Sector2Time;
+                                                                                    obj.Sector3Time = lapTimes.Sector3Time;
                                                                                     obj.IsInvalidLapTime = isInvalidLapTime;
                                                                                 });
 
                 // The cached entity must receive the new values as well, otherwise the comparison above stays true forever
-                lapDbData.LapTime = lapData.LapTime;
-                lapDbData.Sector1Time = lapData.Sector1Time;
-                lapDbData.Sector2Time = lapData.Sector2Time;
-                lapDbData.Sector3Time = lapData.Sector3Time;
+                lapDbData.LapTime = lapTimes.LapTime;
+                lapDbData.Sector1Time = lapTimes.Sector1Time;
+                lapDbData.Sector2Time = lapTimes.Sector2Time;
+                lapDbData.Sector3Time = lapTimes.Sector3Time;
                 lapDbData.IsInvalidLapTime = isInvalidLapTime;
 
                 LapRepositoryCache.AddOrUpdate(lapDbData);
@@ -229,7 +231,7 @@ internal class SessionHistoryProcessor : BaseProcessor
         else
         {
             // Lap is unknown? Insert if valid
-            lapDbData = CreateLap(lapData, lapNumber, context);
+            lapDbData = CreateLap(lapTimes, lapNumber, context);
         }
 
         CheckFastestLapTimes(lapDbData, context.LiveSessionData, context.LiveDriverData);
@@ -238,18 +240,18 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <summary>
     /// Create a lap or update an already stored lap with the same participant and lap number
     /// </summary>
-    /// <param name="lapData">Data of lap</param>
+    /// <param name="lapTimes">Lap and sector times</param>
     /// <param name="lapNumber">Number of lap</param>
     /// <param name="context">Per-packet processing context</param>
     /// <returns>Lap entity</returns>
-    private LapEntity? CreateLap(ILapHistoryDataBase lapData, ushort lapNumber, SessionHistoryLapContext context)
+    private LapEntity? CreateLap(LapHistoryTimes lapTimes, ushort lapNumber, SessionHistoryLapContext context)
     {
         LapEntity? lapDbData = null;
 
-        if (lapData.IsLapTimeCompleteValid)
+        if (lapTimes.IsLapTimeCompleteValid)
         {
             var participantDbId = context.ParticipantRuntimeData.ParticipantDbId;
-            var isInvalidLapTime = context.ParticipantRuntimeData.ValidateLapTimes(lapData.LapTime, lapData.Sector1Time, lapData.Sector2Time, lapData.Sector3Time);
+            var isInvalidLapTime = context.ParticipantRuntimeData.ValidateLapTimes(lapTimes.LapTime, lapTimes.Sector1Time, lapTimes.Sector2Time, lapTimes.Sector3Time);
 
             // The lap can already be stored without being cached, update it instead of inserting a duplicate row
             lapDbData = context.DbFactory.Value.GetRepository<LapRepository>()
@@ -258,11 +260,11 @@ internal class SessionHistoryProcessor : BaseProcessor
 
             if (lapDbData != null)
             {
-                RefreshStoredLap(lapDbData, lapData, isInvalidLapTime, context);
+                RefreshStoredLap(lapDbData, lapTimes, isInvalidLapTime, context);
             }
             else
             {
-                lapDbData = InsertLap(lapData, lapNumber, isInvalidLapTime, context);
+                lapDbData = InsertLap(lapTimes, lapNumber, isInvalidLapTime, context);
             }
         }
 
@@ -273,27 +275,27 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// Refresh an already stored lap with the values of the current history packet
     /// </summary>
     /// <param name="lapDbData">Stored lap entity</param>
-    /// <param name="lapData">Data of lap</param>
+    /// <param name="lapTimes">Lap and sector times</param>
     /// <param name="isInvalidLapTime">Is the lap time invalid?</param>
     /// <param name="context">Per-packet processing context</param>
-    private void RefreshStoredLap(LapEntity lapDbData, ILapHistoryDataBase lapData, bool isInvalidLapTime, SessionHistoryLapContext context)
+    private void RefreshStoredLap(LapEntity lapDbData, LapHistoryTimes lapTimes, bool isInvalidLapTime, SessionHistoryLapContext context)
     {
         var lapDbId = lapDbData.Id;
 
-        lapDbData.LapTime = lapData.LapTime;
-        lapDbData.Sector1Time = lapData.Sector1Time;
-        lapDbData.Sector2Time = lapData.Sector2Time;
-        lapDbData.Sector3Time = lapData.Sector3Time;
+        lapDbData.LapTime = lapTimes.LapTime;
+        lapDbData.Sector1Time = lapTimes.Sector1Time;
+        lapDbData.Sector2Time = lapTimes.Sector2Time;
+        lapDbData.Sector3Time = lapTimes.Sector3Time;
         lapDbData.IsCompleted = true;
         lapDbData.IsInvalidLapTime = isInvalidLapTime;
 
         context.DbFactory.Value.GetRepository<LapRepository>()?.Refresh(l => l.Id == lapDbId,
                                                                         obj =>
                                                                         {
-                                                                            obj.LapTime = lapData.LapTime;
-                                                                            obj.Sector1Time = lapData.Sector1Time;
-                                                                            obj.Sector2Time = lapData.Sector2Time;
-                                                                            obj.Sector3Time = lapData.Sector3Time;
+                                                                            obj.LapTime = lapTimes.LapTime;
+                                                                            obj.Sector1Time = lapTimes.Sector1Time;
+                                                                            obj.Sector2Time = lapTimes.Sector2Time;
+                                                                            obj.Sector3Time = lapTimes.Sector3Time;
                                                                             obj.IsCompleted = true;
                                                                             obj.IsInvalidLapTime = isInvalidLapTime;
                                                                         });
@@ -307,21 +309,21 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <summary>
     /// Insert a new lap for the current history packet
     /// </summary>
-    /// <param name="lapData">Data of lap</param>
+    /// <param name="lapTimes">Lap and sector times</param>
     /// <param name="lapNumber">Number of lap</param>
     /// <param name="isInvalidLapTime">Is the lap time invalid?</param>
     /// <param name="context">Per-packet processing context</param>
     /// <returns>Inserted lap entity, or null when the insert failed</returns>
-    private LapEntity? InsertLap(ILapHistoryDataBase lapData, ushort lapNumber, bool isInvalidLapTime, SessionHistoryLapContext context)
+    private LapEntity? InsertLap(LapHistoryTimes lapTimes, ushort lapNumber, bool isInvalidLapTime, SessionHistoryLapContext context)
     {
         LapEntity? lapDbData = new LapEntity
                                {
                                    IsCompleted = true,
-                                   Sector1Time = lapData.Sector1Time,
-                                   Sector2Time = lapData.Sector2Time,
-                                   Sector3Time = lapData.Sector3Time,
+                                   Sector1Time = lapTimes.Sector1Time,
+                                   Sector2Time = lapTimes.Sector2Time,
+                                   Sector3Time = lapTimes.Sector3Time,
                                    LapNumber = lapNumber,
-                                   LapTime = lapData.LapTime,
+                                   LapTime = lapTimes.LapTime,
                                    IsFinished = true,
                                    DriverStatus = DriverStatus.OnTrack,
                                    PitStatus = PitStatus.None,

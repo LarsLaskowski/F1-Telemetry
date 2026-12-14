@@ -416,8 +416,8 @@ internal class LapDataProcessor : BaseProcessor
         {
             ilapData.CurrentLapTime = lapData2023.CurrentLapTime;
             ilapData.LastLapTime = lapData2023.LastLapTime;
-            ilapData.Sector1Time = lapData2023.Sector1Time;
-            ilapData.Sector2Time = lapData2023.Sector2Time;
+            ilapData.Sector1Time = SectorTimeConverter.ToMilliseconds(lapData2023.Sector1Time, lapData2023.Sector1TimeMinutes);
+            ilapData.Sector2Time = SectorTimeConverter.ToMilliseconds(lapData2023.Sector2Time, lapData2023.Sector2TimeMinutes);
         }
 
         return ilapData;

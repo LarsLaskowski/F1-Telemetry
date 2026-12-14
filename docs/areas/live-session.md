@@ -54,6 +54,8 @@ described here as well.
 - Every entry of `drivers` has `arrayIndex`, `driverName`, `carNumber`, `gridPosition`, `carPosition`, `nationality`,
   `teamName`, `currentDriverStatus`, `currentLapTime`, `fastestSector1`, `fastestSector2`, `fastestSector3`,
   `fastestLapTime`, `lapsDriven` and `currentUsedTyre`.
+- Lap and sector times (`currentLapTime`, `fastestSector1`-`3`, `fastestLap`, `fastestLapTime`) are milliseconds; from
+  F1 2023 on a sector time includes the whole-minute part the game sends separately.
 - `timeTable` lists the `arrayIndex` of the drivers in their current running order.
 - Enumerations (`sessionType`, `weather`, `currentDriverStatus`, `currentUsedTyre`) are sent as numbers.
 

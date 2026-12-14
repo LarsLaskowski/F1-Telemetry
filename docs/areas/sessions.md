@@ -41,9 +41,10 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
   - A human player is added to the driver list when first seen, keyed by game version and the driver id the game sends,
     with the name the game sent. From F1 2021 on the game sends the same driver id for every human player, so all human
     players of such a game version share one driver entry.
-- **Laps:** at most one lap per participant and lap number. A lap holds lap time and the three sector times (ms), lap
-  number, car position, pit status, result status, driver status, the tyre compound, whether the game declared the lap
-  invalid, whether it is completed and whether its lap time is implausible.
+- **Laps:** at most one lap per participant and lap number. A lap holds lap time and the three sector times (ms; from
+  F1 2023 on the whole-minute part the game sends separately is included), lap number, car position, pit status,
+  result status, driver status, the tyre compound, whether the game declared the lap invalid, whether it is completed
+  and whether its lap time is implausible.
   - Which laps are recorded live depends on the session type and the driver status the game reports: in practice,
     qualifying and sprint shootout sessions only flying laps; in races in-laps, out-laps and laps on track.
   - Every lap that the game's lap history reports with lap time and all three sector times flagged valid is stored
