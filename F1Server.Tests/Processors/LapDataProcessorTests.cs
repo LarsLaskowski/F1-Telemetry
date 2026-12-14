@@ -245,13 +245,13 @@ public class LapDataProcessorTests
                                                _ => new LapDataComplete2025()
                                            };
 
-        LapData2023 lap = gameVersion switch
-                          {
-                              2023 => new LapData2023(),
-                              2024 => new LapData2024(),
-                              2026 => new LapData2026(),
-                              _ => new LapData2025()
-                          };
+        var lap = gameVersion switch
+                  {
+                      2023 => new LapData2023(),
+                      2024 => new LapData2024(),
+                      2026 => new LapData2026(),
+                      _ => new LapData2025()
+                  };
 
         lap.CurrentLapNumber = lapNumber;
         lap.CurrentDriverStatus = DriverStatus.FlyingLap;

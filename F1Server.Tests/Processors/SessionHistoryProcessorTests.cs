@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using F1Server.Core.Enumerations;
 using F1Server.Core.PacketData;
 using F1Server.Core.Packets.Data;
@@ -514,7 +516,7 @@ public class SessionHistoryProcessorTests
 
         var insertedLapData = await FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionDbId).ConfigureAwait(false);
 
-        Assert.AreEqual(TimeSpan.FromMilliseconds(HistoryLapTime).ToString(LapTimeLiteral), insertedLapData.FastestLap, "The lap inserted by the session history packet should be reported as fastest lap!");
+        Assert.AreEqual(TimeSpan.FromMilliseconds(HistoryLapTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture), insertedLapData.FastestLap, "The lap inserted by the session history packet should be reported as fastest lap!");
     }
 
     /// <summary>
@@ -550,7 +552,7 @@ public class SessionHistoryProcessorTests
 
         var storedLapData = await FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionDbId).ConfigureAwait(false);
 
-        Assert.AreEqual(TimeSpan.FromMilliseconds(StoredLapTime).ToString(LapTimeLiteral), storedLapData.FastestLap, "The already stored lap should be reported as fastest lap!");
+        Assert.AreEqual(TimeSpan.FromMilliseconds(StoredLapTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture), storedLapData.FastestLap, "The already stored lap should be reported as fastest lap!");
 
         var (sessionRuntimeData, sessionHistoryProcessor, packetHeader) = CreateProcessor(sessionDbId, participantDbId, TestSessionUniqueId5, TestCarIndex5);
 
@@ -560,7 +562,7 @@ public class SessionHistoryProcessorTests
 
         var refreshedLapData = await FastestLapPerSessionCache.GetFastestLapDataForSessionAsync(sessionDbId).ConfigureAwait(false);
 
-        Assert.AreEqual(TimeSpan.FromMilliseconds(HistoryLapTime).ToString(LapTimeLiteral), refreshedLapData.FastestLap, "The lap time refreshed by the session history packet should be reported as fastest lap!");
+        Assert.AreEqual(TimeSpan.FromMilliseconds(HistoryLapTime).ToString(LapTimeLiteral, CultureInfo.InvariantCulture), refreshedLapData.FastestLap, "The lap time refreshed by the session history packet should be reported as fastest lap!");
     }
 
     /// <summary>
@@ -954,13 +956,13 @@ public class SessionHistoryProcessorTests
     /// <returns>Lap history entry</returns>
     private static SessionHistoryLapData2023 CreateMinutesLap(int gameVersion, uint lapTime, ushort[] sectorParts)
     {
-        SessionHistoryLapData2023 lap = gameVersion switch
-                                        {
-                                            2023 => new SessionHistoryLapData2023(),
-                                            2024 => new SessionHistoryLapData2024(),
-                                            2026 => new SessionHistoryLapData2026(),
-                                            _ => new SessionHistoryLapData2025()
-                                        };
+        var lap = gameVersion switch
+                  {
+                      2023 => new SessionHistoryLapData2023(),
+                      2024 => new SessionHistoryLapData2024(),
+                      2026 => new SessionHistoryLapData2026(),
+                      _ => new SessionHistoryLapData2025()
+                  };
 
         lap.LapTime = lapTime;
         lap.Sector1Time = sectorParts[0];

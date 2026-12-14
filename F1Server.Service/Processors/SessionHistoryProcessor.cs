@@ -34,7 +34,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     {
         LapRepositoryCache.Clear();
 
-        Logger?.LogInformation("SessionHistoryProcessor created.");
+        Logger?.SessionHistoryProcessorCreated();
     }
 
     #endregion // Constructors
@@ -50,7 +50,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="liveSessionData">Live session data</param>
     /// <param name="isFinalDataReceived">Final classification received?</param>
     /// <returns>Is processed?</returns>
-    private bool UpdateLaps(ISessionHistoryDataBase? sessionHistoryData, LiveDriverData? liveDriverData, ParticipantRuntimeData participantRuntimeData, LiveSessionData liveSessionData, bool isFinalDataReceived)
+    private static bool UpdateLaps(ISessionHistoryDataBase? sessionHistoryData, LiveDriverData? liveDriverData, ParticipantRuntimeData participantRuntimeData, LiveSessionData liveSessionData, bool isFinalDataReceived)
     {
         var isProcessed = true;
 
@@ -112,7 +112,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="lapData">Data of lap</param>
     /// <param name="lapNumber">Number of lap</param>
     /// <param name="context">Per-packet processing context</param>
-    private void UpdateSingleLap(ILapHistoryDataBase lapData, ushort lapNumber, SessionHistoryLapContext context)
+    private static void UpdateSingleLap(ILapHistoryDataBase lapData, ushort lapNumber, SessionHistoryLapContext context)
     {
         var lapTimes = new LapHistoryTimes(lapData);
 
@@ -168,7 +168,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// </summary>
     /// <param name="lapEntity">Lap entity</param>
     /// <returns>Is completed?</returns>
-    private bool IsLapCompleted(LapEntity lapEntity)
+    private static bool IsLapCompleted(LapEntity lapEntity)
     {
         var isCompleted = false;
 
@@ -190,7 +190,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="lapTimes">Lap and sector times</param>
     /// <param name="lapNumber">Number of lap</param>
     /// <param name="context">Per-packet processing context</param>
-    private void UpdateFinishedLap(LapHistoryTimes lapTimes, ushort lapNumber, SessionHistoryLapContext context)
+    private static void UpdateFinishedLap(LapHistoryTimes lapTimes, ushort lapNumber, SessionHistoryLapContext context)
     {
         var participantDbId = context.ParticipantRuntimeData.ParticipantDbId;
         var lapDbData = LapRepositoryCache.GetByLapNumberParticipant(lapNumber, participantDbId);
@@ -244,7 +244,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="lapNumber">Number of lap</param>
     /// <param name="context">Per-packet processing context</param>
     /// <returns>Lap entity</returns>
-    private LapEntity? CreateLap(LapHistoryTimes lapTimes, ushort lapNumber, SessionHistoryLapContext context)
+    private static LapEntity? CreateLap(LapHistoryTimes lapTimes, ushort lapNumber, SessionHistoryLapContext context)
     {
         LapEntity? lapDbData = null;
 
@@ -278,7 +278,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="lapTimes">Lap and sector times</param>
     /// <param name="isInvalidLapTime">Is the lap time invalid?</param>
     /// <param name="context">Per-packet processing context</param>
-    private void RefreshStoredLap(LapEntity lapDbData, LapHistoryTimes lapTimes, bool isInvalidLapTime, SessionHistoryLapContext context)
+    private static void RefreshStoredLap(LapEntity lapDbData, LapHistoryTimes lapTimes, bool isInvalidLapTime, SessionHistoryLapContext context)
     {
         var lapDbId = lapDbData.Id;
 
@@ -314,7 +314,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="isInvalidLapTime">Is the lap time invalid?</param>
     /// <param name="context">Per-packet processing context</param>
     /// <returns>Inserted lap entity, or null when the insert failed</returns>
-    private LapEntity? InsertLap(LapHistoryTimes lapTimes, ushort lapNumber, bool isInvalidLapTime, SessionHistoryLapContext context)
+    private static LapEntity? InsertLap(LapHistoryTimes lapTimes, ushort lapNumber, bool isInvalidLapTime, SessionHistoryLapContext context)
     {
         LapEntity? lapDbData = new LapEntity
                                {
@@ -365,7 +365,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// </summary>
     /// <param name="liveDriverData">Live driver data</param>
     /// <param name="currentTyres">Current tyre</param>
-    private void UpdateCurrentTyres(LiveDriverData? liveDriverData, ITyreStintHistoryDataBase? currentTyres)
+    private static void UpdateCurrentTyres(LiveDriverData? liveDriverData, ITyreStintHistoryDataBase? currentTyres)
     {
         if (liveDriverData != null && currentTyres != null)
         {
@@ -378,7 +378,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// </summary>
     /// <param name="liveDriverData">Live driver data</param>
     /// <param name="sessionHistoryData">Session history data</param>
-    private void UpdateLapsDriven(LiveDriverData? liveDriverData, ISessionHistoryDataBase? sessionHistoryData)
+    private static void UpdateLapsDriven(LiveDriverData? liveDriverData, ISessionHistoryDataBase? sessionHistoryData)
     {
         // Count only finished laps
         if (liveDriverData != null && sessionHistoryData != null)
@@ -393,7 +393,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="lapData">Lap database object</param>
     /// <param name="liveSession">Live session data</param>
     /// <param name="liveDriverData">Live driver data</param>
-    private void CheckFastestLapTimes(LapEntity? lapData, LiveSessionData liveSession, LiveDriverData? liveDriverData)
+    private static void CheckFastestLapTimes(LapEntity? lapData, LiveSessionData liveSession, LiveDriverData? liveDriverData)
     {
         if (liveDriverData != null && lapData != null)
         {
@@ -425,7 +425,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="lapData">Lap data</param>
     /// <param name="liveSession">Live session data</param>
     /// <param name="liveDriverData">Live driver data</param>
-    private void IsFastestSectorOne(LapEntity lapData, LiveSessionData liveSession, LiveDriverData liveDriverData)
+    private static void IsFastestSectorOne(LapEntity lapData, LiveSessionData liveSession, LiveDriverData liveDriverData)
     {
         // Fastest sector 1 for me?
         if (liveDriverData.FastestSector1 == 0 || lapData.Sector1Time < liveDriverData.FastestSector1)
@@ -447,7 +447,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="lapData">Lap data</param>
     /// <param name="liveSession">Live session data</param>
     /// <param name="liveDriverData">Live driver data</param>
-    private void IsFastestSectorTwo(LapEntity lapData, LiveSessionData liveSession, LiveDriverData liveDriverData)
+    private static void IsFastestSectorTwo(LapEntity lapData, LiveSessionData liveSession, LiveDriverData liveDriverData)
     {
         // Fastest sector 2 for me?
         if (liveDriverData.FastestSector2 == 0 || lapData.Sector2Time < liveDriverData.FastestSector2)
@@ -469,7 +469,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="lapData">Lap data</param>
     /// <param name="liveSession">Live session data</param>
     /// <param name="liveDriverData">Live driver data</param>
-    private void IsFastestSectorThree(LapEntity lapData, LiveSessionData liveSession, LiveDriverData liveDriverData)
+    private static void IsFastestSectorThree(LapEntity lapData, LiveSessionData liveSession, LiveDriverData liveDriverData)
     {
         // Fastest sector 3 for me?
         if (liveDriverData.FastestSector3 == 0 || lapData.Sector3Time < liveDriverData.FastestSector3)
@@ -491,7 +491,7 @@ internal class SessionHistoryProcessor : BaseProcessor
     /// <param name="lapData">Lap data</param>
     /// <param name="liveSession">Live session data</param>
     /// <param name="liveDriverData">Live driver data</param>
-    private void IsFastestLap(LapEntity lapData, LiveSessionData liveSession, LiveDriverData liveDriverData)
+    private static void IsFastestLap(LapEntity lapData, LiveSessionData liveSession, LiveDriverData liveDriverData)
     {
         // Fastest lap time for me?
         if (liveDriverData.FastestLapTime == 0 || lapData.LapTime < liveDriverData.FastestLapTime)
@@ -512,10 +512,11 @@ internal class SessionHistoryProcessor : BaseProcessor
             return;
         }
 
-        liveSession.TimeTable = liveSession.Drivers.Where(d => d.FastestLapTime > 0)
-                                                   .OrderBy(d => d.FastestLapTime)
-                                                   .Select(d => d.ArrayIndex)
-                                                   .ToList();
+        liveSession.TimeTable = [
+                                    .. liveSession.Drivers.Where(d => d.FastestLapTime > 0)
+                                                          .OrderBy(d => d.FastestLapTime)
+                                                          .Select(d => d.ArrayIndex)
+                                ];
     }
 
     #endregion // Methods
@@ -552,14 +553,14 @@ internal class SessionHistoryProcessor : BaseProcessor
             {
                 LastException = ex.ToString();
 
-                Logger?.LogError(ex, "Error processing SessionHistory packet!");
+                Logger?.ErrorProcessingSessionHistoryPacket(ex);
 
                 isProcessed = false;
             }
         }
         else
         {
-            Logger?.LogWarning("Unexpected data object or session not valid (processor: {Processor})!", nameof(SessionHistoryProcessor));
+            Logger?.UnexpectedDataObject(nameof(SessionHistoryProcessor));
         }
 
         RecordSlowProcessingActivity(nameof(SessionHistoryProcessor), Stopwatch.GetElapsedTime(processStartTimestamp), isProcessed);

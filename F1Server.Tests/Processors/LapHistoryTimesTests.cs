@@ -93,13 +93,13 @@ public class LapHistoryTimesTests
     /// <returns>Lap history entry</returns>
     private static SessionHistoryLapData2023 CreateLapWithMinutes(int gameVersion)
     {
-        SessionHistoryLapData2023 lap = gameVersion switch
-                                        {
-                                            2023 => new SessionHistoryLapData2023(),
-                                            2024 => new SessionHistoryLapData2024(),
-                                            2026 => new SessionHistoryLapData2026(),
-                                            _ => new SessionHistoryLapData2025()
-                                        };
+        var lap = gameVersion switch
+                  {
+                      2023 => new SessionHistoryLapData2023(),
+                      2024 => new SessionHistoryLapData2024(),
+                      2026 => new SessionHistoryLapData2026(),
+                      _ => new SessionHistoryLapData2025()
+                  };
 
         lap.LapTime = 157100;
         lap.Sector1Time = 5100;
