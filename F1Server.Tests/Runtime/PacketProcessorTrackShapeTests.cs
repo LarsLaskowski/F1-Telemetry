@@ -385,6 +385,8 @@ public class PacketProcessorTrackShapeTests
 
         var (recorder, gameVersionDbId) = ReplayRecording(appData, packets);
 
+        await DatabaseWriter.FlushAsync().ConfigureAwait(false);
+
         var storedPoints = await new TrackService().GetTrackShapeAsync(track.Id, gameVersionDbId).ConfigureAwait(false);
 
         Assert.IsNotNull(recorder, $"{fileName}: The session must record the track shape!");

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using F1Server.Core.PacketData;
 using F1Server.Core.Packets.Data;
 using F1Server.Data;
-using F1Server.Db.Entity;
 using F1Server.Service.Runtime;
 using F1Server.Service.Tracks;
 
@@ -62,24 +61,24 @@ internal class MotionProcessor : BaseProcessor
     }
 
     /// <summary>
-    /// Stores the learned shape, the recording of the session is finished afterwards even when storing failed,
-    /// so a failing database is not hit with every following motion packet
+    /// Builds the learned shape in memory and hands it to the background database writer, the recording of the
+    /// session is finished afterwards even when the store later fails, so a failing database is not hit with every
+    /// following motion packet
     /// </summary>
     /// <param name="recorder">Recorder with a complete shape</param>
     private void StoreTrackShape(TrackShapeRecorder recorder)
     {
         recorder.IsFinished = true;
 
-        using (var dbFactory = RepositoryFactory.CreateInstance())
+        var shape = TrackShapeStorage.CreateShape(recorder, GameInfo.DbId);
+
+        if (shape is null)
         {
-            if (TrackShapeStorage.StoreShape(dbFactory, recorder, GameInfo.DbId))
-            {
-                Logger?.TrackShapeStored(recorder.TrackDbId, recorder.Builder.SampleCount);
-            }
-            else
-            {
-                Logger?.TrackShapeNotStored(recorder.TrackDbId);
-            }
+            Logger?.TrackShapeNotStored(recorder.TrackDbId);
+        }
+        else
+        {
+            DatabaseWriter.Enqueue(new StoreTrackShapeJob(shape, Logger));
         }
     }
 

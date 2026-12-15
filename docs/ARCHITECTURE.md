@@ -111,8 +111,10 @@ tooling workaround.
    whenever the session changes, because processor instances hold header
    information for the session they were created for and must not leak state
    across sessions.
-6. The processor persists the object through **`RepositoryFactory`** (see below);
-   what is stored per session is described in [Sessions](areas/sessions.md).
+6. The processor persists the object through **`RepositoryFactory`** (see below), except that a lap's car
+   telemetry and a learned track shape are queued to the background database writer
+   (`F1Server.Service/Runtime/DatabaseWriter.cs`) instead; what is stored per session is described in
+   [Sessions](areas/sessions.md).
 
 ## Learned track shapes
 
@@ -120,7 +122,9 @@ EA publishes no track maps, and the telemetry carries no track outline either, s
 the outline of every track is learned from the cars driving on it
 (`F1Server.Service/Tracks`): `SessionProcessor` creates a `TrackShapeRecorder` for a
 recorded session, `MotionProcessor` feeds it the paired Motion and LapData samples,
-`TrackShapeBuilder` turns them into an outline and `TrackShapeRepository` stores it;
+`TrackShapeBuilder` turns them into an outline; `MotionProcessor` builds it on the packet processing thread and
+hands it to the background database writer (`F1Server.Service/Runtime/DatabaseWriter.cs`), whose job stores it
+through `TrackShapeRepository`, so the insert no longer runs while a Motion packet is processed;
 `TrackService` deletes a shape on request, so it is learned again by the next recorded session.
 How a shape is learned, when it is stored and how it is served is described in
 [Track shapes](areas/track-shapes.md).
