@@ -25,6 +25,32 @@ internal static class TrackShapeStorage
                         ?.Any(shape => shape.TrackId == trackDbId && shape.GameVersionId == gameVersionDbId) == true;
     }
 
+    // Skeleton: removed with the implementation
+#pragma warning disable S1172, RH2003
+    /// <summary>
+    /// Builds the shape entity of the recorder without touching the database
+    /// </summary>
+    /// <param name="recorder">Recorder with a complete shape</param>
+    /// <param name="gameVersionDbId">Database id of the game version</param>
+    /// <returns>The shape entity, or <see langword="null"/> if the recorder holds no complete shape</returns>
+    public static TrackShapeEntity? CreateShape(TrackShapeRecorder recorder, long gameVersionDbId)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>
+    /// Stores the shape, if no shape of the track exists for the game version yet
+    /// </summary>
+    /// <param name="dbFactory">Database factory</param>
+    /// <param name="shape">Shape entity to store</param>
+    /// <returns><see langword="true"/> if the shape was stored</returns>
+    public static bool StoreShape(RepositoryFactory dbFactory, TrackShapeEntity shape)
+    {
+        throw new NotImplementedException();
+    }
+#pragma warning restore S1172, RH2003
+    // Skeleton: removed with the implementation
+
     /// <summary>
     /// Stores the learned shape of the recorder, if no shape of the track exists for the game version yet
     /// </summary>
