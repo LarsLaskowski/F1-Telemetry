@@ -81,6 +81,69 @@ public class TrackShapeStorageTests
     }
 
     /// <summary>
+    /// Verifies that the shape entity of a complete recorder carries the meta data and all points without a database
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TrackShapeStorageCreateShapeCompleteRecorderReturnsShapeWithPoints()
+    {
+        const long trackDbId = 910011;
+
+        var recorder = TrackShapeTestData.CreateCompleteRecorder(trackDbId, TrackLength);
+
+        var shape = TrackShapeStorage.CreateShape(recorder, GameVersionDbId);
+
+        Assert.IsNotNull(shape, "A complete recorder must yield a shape!");
+        Assert.AreEqual(trackDbId, shape.TrackId, "The track must be set!");
+        Assert.AreEqual(GameVersionDbId, shape.GameVersionId, "The game version must be set!");
+        Assert.AreEqual(TrackLength, shape.TrackLength, "The track length must be set!");
+        Assert.AreEqual(TrackShapeBuilder.DefaultPointSpacing, shape.PointSpacing, "The point spacing must be set!");
+        Assert.AreEqual(recorder.Builder.SampleCount, shape.SampleCount, "The sample count must be set!");
+        Assert.HasCount(TrackLength / 5, shape.Points, "Every point must be part of the shape!");
+        Assert.AreEqual(300f, shape.Points.First(point => point.PointIndex == 60).PositionX, 0.5f, "The position of the points must be set!");
+    }
+
+    /// <summary>
+    /// Verifies that no shape entity is built from a recorder that does not cover the whole track
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TrackShapeStorageCreateShapeIncompleteRecorderReturnsNull()
+    {
+        var recorder = new TrackShapeRecorder(910012, TrackLength);
+
+        recorder.Builder.AddSample(new TrackShapeSample(10f, 10f, 1f, 0f));
+
+        Assert.IsNull(TrackShapeStorage.CreateShape(recorder, GameVersionDbId), "An incomplete recorder must yield no shape!");
+    }
+
+    /// <summary>
+    /// Verifies that a shape entity is stored once and that a second entity of the same track and game version is refused
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TrackShapeStorageStoreShapeEntityExistingShapeReturnsFalse()
+    {
+        const long trackDbId = 910013;
+
+        var first = TrackShapeStorage.CreateShape(TrackShapeTestData.CreateCompleteRecorder(trackDbId, TrackLength), GameVersionDbId);
+        var second = TrackShapeStorage.CreateShape(TrackShapeTestData.CreateCompleteRecorder(trackDbId, TrackLength), GameVersionDbId);
+
+        Assert.IsNotNull(first, "The first shape entity must be built!");
+        Assert.IsNotNull(second, "The second shape entity must be built!");
+
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            var isFirstStored = TrackShapeStorage.StoreShape(dbFactory, first);
+            var isSecondStored = TrackShapeStorage.StoreShape(dbFactory, second);
+
+            Assert.IsTrue(isFirstStored, "The first shape entity must be stored!");
+            Assert.IsFalse(isSecondStored, "An existing shape must not be stored a second time!");
+            Assert.AreEqual(1, dbFactory.GetRepository<TrackShapeRepository>()?.GetQuery()?.Count(s => s.TrackId == trackDbId), "Only one shape per track and game version must exist!");
+        }
+    }
+
+    /// <summary>
     /// Verifies that an existing shape is not overwritten by a later session
     /// </summary>
     [TestMethod]

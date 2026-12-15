@@ -7,6 +7,7 @@ using F1Server.Service.Processors;
 using F1Server.Service.Runtime;
 using F1Server.Service.Tracks;
 using F1Server.Tests.Data;
+using F1Server.Tests.Runtime;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,6 +37,15 @@ public class MotionProcessorTests
     private const long GameVersionDbId = 930001;
 
     #endregion // Constants
+
+    #region Fields
+
+    /// <summary>
+    /// Gate currently holding the database writer, released by <see cref="ReleaseGate"/> if a test did not finish
+    /// </summary>
+    private GatedJob? _openGate;
+
+    #endregion // Fields
 
     #region Static methods
 
@@ -208,6 +218,16 @@ public class MotionProcessorTests
     #region Methods
 
     /// <summary>
+    /// Releases a gate a timed-out test left behind, so the shared database writer cannot stay blocked
+    /// </summary>
+    [TestCleanup]
+    public void ReleaseGate()
+    {
+        _openGate?.Release();
+        _openGate = null;
+    }
+
+    /// <summary>
     /// Verifies that the motion packets of a valid session are published as live positions about 10 times per second
     /// </summary>
     /// <param name="gameVersion">Game version</param>
@@ -286,6 +306,8 @@ public class MotionProcessorTests
 
         DriveLaps(gameVersion, sessionRuntimeData, 3f, 3);
 
+        await DatabaseWriter.FlushAsync().ConfigureAwait(false);
+
         var points = await new TrackService().GetTrackShapeAsync(trackDbId, GameVersionDbId).ConfigureAwait(false);
 
         Assert.IsTrue(sessionRuntimeData.TrackShapeRecorder?.IsFinished, $"F1 {gameVersion}: The recording must be finished after storing the shape!");
@@ -293,6 +315,59 @@ public class MotionProcessorTests
         Assert.IsNotNull(points, $"F1 {gameVersion}: The driven laps must be stored as track shape!");
         Assert.HasCount(TrackLength / 5, points, $"F1 {gameVersion}: The track shape must contain one point every 5 meters!");
         Assert.AreEqual(TrackLength / (2 * Math.PI), points[0].PositionX, 0.5, $"F1 {gameVersion}: The first point must lie on the start/finish line!");
+    }
+
+    /// <summary>
+    /// Verifies that a ready shape is handed to the database writer without a database call: while the writer is held,
+    /// the recording is finished, takes no further positions and no shape exists, and once the writer ran, exactly that
+    /// shape is stored
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [Timeout(60000)]
+    public async Task MotionProcessorProcessReadyShapeEnqueuesStoreWithoutDatabaseCallAsync()
+    {
+        const int gameVersion = 2025;
+        const long trackDbId = 940200;
+
+        var sessionRuntimeData = CreateSessionRuntimeData(gameVersion, trackDbId);
+        var recorder = sessionRuntimeData.TrackShapeRecorder;
+        var gate = new GatedJob();
+
+        _openGate = gate;
+
+        try
+        {
+            DatabaseWriter.Enqueue(gate);
+
+            DriveLaps(gameVersion, sessionRuntimeData, 3f, 3);
+
+            var sampleCount = recorder?.Builder.SampleCount;
+            var processor = new MotionProcessor(TestData.ServiceProvider, CreatePacketHeader(gameVersion, PacketTypes.Motion, 0), CreateGameInfo(gameVersion));
+
+            Assert.IsTrue(processor.Process(CreateMotionPacket(gameVersion, 1000, 123f), sessionRuntimeData), "Motion packet was not processed!");
+            Assert.IsTrue(new LapDataProcessor(TestData.ServiceProvider, CreatePacketHeader(gameVersion, PacketTypes.LapData, 0), CreateGameInfo(gameVersion)).Process(CreateLapDataPacket(gameVersion, 1000, 123f), sessionRuntimeData), "Lap data packet was not processed!");
+
+            Assert.IsTrue(recorder?.IsFinished, "The recording must be finished when the shape is handed to the writer!");
+            Assert.AreEqual(sampleCount, recorder?.Builder.SampleCount, "A finished recording must take no further positions!");
+
+            using (var dbFactory = RepositoryFactory.CreateInstance())
+            {
+                Assert.IsFalse(TrackShapeStorage.ExistsShape(dbFactory, trackDbId, GameVersionDbId), "The shape must not be stored on the packet thread!");
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+
+        await DatabaseWriter.FlushAsync().ConfigureAwait(false);
+
+        var points = await new TrackService().GetTrackShapeAsync(trackDbId, GameVersionDbId).ConfigureAwait(false);
+
+        Assert.IsNotNull(points, "The shape must be stored once the writer ran!");
+        Assert.HasCount(TrackLength / 5, points, "The track shape must contain one point every 5 meters!");
     }
 
     /// <summary>
@@ -313,6 +388,8 @@ public class MotionProcessorTests
         var sessionRuntimeData = CreateSessionRuntimeData(gameVersion, trackDbId);
 
         DriveLaps(gameVersion, sessionRuntimeData, 3f, 1);
+
+        DatabaseWriter.Flush();
 
         Assert.IsTrue(sessionRuntimeData.TrackShapeRecorder?.Builder.IsComplete, $"F1 {gameVersion}: The driven lap must cover the whole track!");
         Assert.IsFalse(sessionRuntimeData.TrackShapeRecorder?.IsFinished, $"F1 {gameVersion}: The recording must continue after one lap!");
@@ -340,6 +417,8 @@ public class MotionProcessorTests
         sessionRuntimeData.TrackShapeRecorder?.AddLapData(1, CreateLapDataPacket(gameVersion, 1, 100f).PacketData!);
 
         var isProcessed = processor.Process(CreateMotionPacket(gameVersion, 1, 100f), sessionRuntimeData);
+
+        DatabaseWriter.Flush();
 
         Assert.IsTrue(isProcessed, $"F1 {gameVersion}: Motion packet was not processed!");
         Assert.AreEqual(1, sessionRuntimeData.TrackShapeRecorder?.Builder.SampleCount, $"F1 {gameVersion}: The position must be recorded!");
