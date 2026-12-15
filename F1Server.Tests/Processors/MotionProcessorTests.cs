@@ -325,7 +325,7 @@ public class MotionProcessorTests
     /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
     [TestMethod]
     [TestCategory("AC1")]
-    [Timeout(60000)]
+    [Timeout(60000, CooperativeCancellation = true)]
     public async Task MotionProcessorProcessReadyShapeEnqueuesStoreWithoutDatabaseCallAsync()
     {
         const int gameVersion = 2025;

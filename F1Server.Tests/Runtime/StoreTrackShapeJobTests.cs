@@ -120,6 +120,25 @@ public class StoreTrackShapeJobTests
     }
 
     /// <summary>
+    /// Verifies that a job without a logger stores the shape and reports a second run as not stored without an
+    /// exception
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task StoreTrackShapeJobExecuteWithoutLoggerStoresShapeOnceAsync()
+    {
+        const long trackDbId = 950104;
+
+        await new StoreTrackShapeJob(CreateShape(trackDbId, 0f), null).ExecuteAsync().ConfigureAwait(false);
+        await new StoreTrackShapeJob(CreateShape(trackDbId, 100f), null).ExecuteAsync().ConfigureAwait(false);
+
+        Assert.AreEqual(1, CountShapes(trackDbId), "Exactly one shape must be stored without a logger!");
+
+        await new TrackService().DeleteTrackShapeAsync(trackDbId, GameVersionDbId).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Verifies that the job stores nothing and leaves the existing shape unchanged when a shape exists, and logs it
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
@@ -157,7 +176,7 @@ public class StoreTrackShapeJobTests
     /// <returns>A <see cref="Task"/> representing the asynchronous unit test</returns>
     [TestMethod]
     [TestCategory("AC3")]
-    [Timeout(30000)]
+    [Timeout(30000, CooperativeCancellation = true)]
     public async Task StoreTrackShapeJobExecuteTwoJobsSameTrackStoresOneShapeAsync()
     {
         const long trackDbId = 950103;
