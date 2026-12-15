@@ -1,4 +1,7 @@
+using F1Server.Db.Entity;
 using F1Server.Db.Entity.Tables;
+using F1Server.Service.Processors;
+using F1Server.Service.Tracks;
 
 using Microsoft.Extensions.Logging;
 
@@ -11,9 +14,6 @@ internal class StoreTrackShapeJob : IDatabaseWriterJob
 {
     #region Fields
 
-    // Skeleton: removed with the implementation
-#pragma warning disable S4487
-
     /// <summary>
     /// Shape entity to store
     /// </summary>
@@ -23,9 +23,6 @@ internal class StoreTrackShapeJob : IDatabaseWriterJob
     /// Logger used to report the outcome
     /// </summary>
     private readonly ILogger? _logger;
-
-#pragma warning restore S4487
-    // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -46,15 +43,23 @@ internal class StoreTrackShapeJob : IDatabaseWriterJob
 
     #region IDatabaseWriterJob
 
-    // Skeleton: removed with the implementation
-#pragma warning disable S2325, RH2003
     /// <inheritdoc/>
     public Task ExecuteAsync()
     {
-        throw new NotImplementedException();
+        using (var dbFactory = RepositoryFactory.CreateInstance())
+        {
+            if (TrackShapeStorage.StoreShape(dbFactory, _shape))
+            {
+                _logger?.TrackShapeStored(_shape.TrackId, _shape.SampleCount);
+            }
+            else
+            {
+                _logger?.TrackShapeNotStored(_shape.TrackId);
+            }
+        }
+
+        return Task.CompletedTask;
     }
-#pragma warning restore S2325, RH2003
-    // Skeleton: removed with the implementation
 
     #endregion // IDatabaseWriterJob
 }

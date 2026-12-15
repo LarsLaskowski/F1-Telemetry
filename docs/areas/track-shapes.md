@@ -65,6 +65,9 @@ API clients rely on the track and shape endpoints described here (implemented in
   car, so it does not count a lap twice.
 - A recording that ends before two laps were completed stores no shape.
 - A session stores at most one shape attempt: after the attempt, successful or not, the session learns nothing more.
+- The shape is stored in the background after the crossing that completes it, so packet processing does not wait
+  for the database and the shape becomes visible shortly afterwards; a shape still waiting when the service stops is
+  stored before it ends.
 
 ### Storage per track and game version
 
