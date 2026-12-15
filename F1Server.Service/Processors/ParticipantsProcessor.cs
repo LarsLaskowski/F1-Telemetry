@@ -37,12 +37,313 @@ internal class ParticipantsProcessor : BaseProcessor
     public ParticipantsProcessor(IServiceProvider serviceProvider, PacketHeader packetHeader, LiveGameData gameInfo)
         : base(serviceProvider, packetHeader, gameInfo)
     {
-        Logger?.LogInformation("ParticipantsProcessor created.");
+        Logger?.ParticipantsProcessorCreated();
     }
 
     #endregion // Constructors
 
     #region Private methods
+
+    /// <summary>
+    /// Check whether the current session is a network game
+    /// </summary>
+    /// <param name="sessionRuntimeData">Session runtime data</param>
+    /// <param name="dbFactory">Database factory object</param>
+    /// <param name="participant">Current participant</param>
+    /// <returns>Network game or not?</returns>
+    private static bool CheckNetworkSession(SessionRuntimeData sessionRuntimeData, RepositoryFactory dbFactory, IParticipantDataBase? participant)
+    {
+        var isNetworkSession = false;
+
+        if (participant?.TeamId == 41 && sessionRuntimeData.CurrentSession != null)
+        {
+            // change session to network?
+            var sessionData = dbFactory.GetRepository<SessionRepository>()?.GetQuery()?.FirstOrDefault(s => s.Id == sessionRuntimeData.CurrentSession.DbId && s.DbIsNetworkGame == 0);
+
+            if (sessionData != null)
+            {
+                dbFactory.GetRepository<SessionRepository>()?.Refresh(s => s.Id == sessionRuntimeData.CurrentSession.DbId, obj => obj.IsNetworkGame = true);
+
+                sessionRuntimeData.IsRecordable = false;
+
+                sessionRuntimeData.IsInvalidSession = true;
+
+                isNetworkSession = true;
+            }
+        }
+
+        return isNetworkSession;
+    }
+
+    /// <summary>
+    /// Add participant into database
+    /// </summary>
+    /// <param name="sessionRuntimeData">Session runtime data</param>
+    /// <param name="dbFactory">Database factory object</param>
+    /// <param name="playerIndex">Index of participant</param>
+    /// <param name="participantRuntimeData">Participant runtime data</param>
+    /// <param name="dbParticipant">Participant entity</param>
+    /// <returns>Added?</returns>
+    private static bool AddParticipant(SessionRuntimeData sessionRuntimeData, RepositoryFactory dbFactory, ushort playerIndex, ParticipantRuntimeData participantRuntimeData, ParticipantEntity dbParticipant)
+    {
+        bool retValue;
+
+        if (dbFactory.GetRepository<ParticipantRepository>()?.Add(dbParticipant) == true)
+        {
+            participantRuntimeData.ParticipantDbId = dbParticipant.Id;
+
+            // The filled runtime data is added, so driver, team and live data are known from the first participants packet on
+            sessionRuntimeData.Participants.TryAdd(playerIndex, participantRuntimeData);
+
+            participantRuntimeData.IsValidObject = dbParticipant.Id > 0;
+
+            ParticipantsRepositoryCache.AddOrUpdate(dbParticipant);
+
+            retValue = true;
+        }
+        else
+        {
+            retValue = false;
+        }
+
+        return retValue;
+    }
+
+    /// <summary>
+    /// Check whether is myTeam mode
+    /// </summary>
+    /// <param name="participant">Participant</param>
+    /// <param name="dbParticipant">Participant entity</param>
+    private static void SetMyTeamMode(IParticipantDataBase participant, ParticipantEntity dbParticipant)
+    {
+        if (participant is IParticipantData2021 data2021)
+        {
+            dbParticipant.IsMyTeam = data2021.IsMyTeam;
+        }
+
+        if (participant is IParticipantData2022 data2022)
+        {
+            dbParticipant.IsMyTeam = data2022.IsMyTeam;
+        }
+
+        if (participant is IParticipantData2023 data2023)
+        {
+            dbParticipant.IsMyTeam = data2023.IsMyTeam;
+        }
+    }
+
+    /// <summary>
+    /// Update drivers team
+    /// </summary>
+    /// <param name="dbParticipant">Participant entity</param>
+    /// <param name="participantRuntimeData">Participant runtime data</param>
+    /// <param name="teamId">Id of team from game</param>
+    /// <param name="isGameId">Game or database id?</param>
+    private static void UpdateTeam(ParticipantEntity dbParticipant, ParticipantRuntimeData? participantRuntimeData, long teamId, bool isGameId = false)
+    {
+        if (participantRuntimeData?.TeamDbId == 0 && teamId > 0)
+        {
+            var team = isGameId ? TeamRepositoryCache.GetByGameId((int)teamId) : TeamRepositoryCache.GetById(teamId);
+
+            if (team != null)
+            {
+                dbParticipant.TeamId = team.Id;
+
+                participantRuntimeData.TeamDbId = team.Id;
+                participantRuntimeData.TeamName = team.Name;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Update nationality
+    /// </summary>
+    /// <param name="dbParticipant">Participant entity</param>
+    /// <param name="participantRuntimeData">Participant runtime data</param>
+    /// <param name="nationality">Nationality of driver from game</param>
+    /// <param name="isGameId">Game or database id?</param>
+    private static void UpdateNationality(ParticipantEntity dbParticipant, ParticipantRuntimeData? participantRuntimeData, long nationality, bool isGameId = false)
+    {
+        if (participantRuntimeData != null && string.IsNullOrWhiteSpace(participantRuntimeData.Nationality))
+        {
+            var nationalityData = isGameId ? NationalityRepositoryCache.GetByGameId((int)nationality) : NationalityRepositoryCache.GetById(nationality);
+
+            if (nationalityData != null)
+            {
+                dbParticipant.NationalityId = nationalityData.Id;
+
+                participantRuntimeData.Nationality = nationalityData.Name;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Create live data and cache the reference on the participant runtime data
+    /// </summary>
+    /// <param name="sessionRuntimeData">Session runtime data</param>
+    /// <param name="participantRuntimeData">Participant runtime data</param>
+    private static void CreateLiveData(SessionRuntimeData sessionRuntimeData, ParticipantRuntimeData participantRuntimeData)
+    {
+        var participantLiveData = sessionRuntimeData.CurrentSession.Drivers.Find(p => p.DbId == participantRuntimeData.ParticipantDbId);
+
+        if (participantLiveData == null)
+        {
+            participantLiveData = new LiveDriverData
+                                  {
+                                      DbId = participantRuntimeData.ParticipantDbId,
+                                      ArrayIndex = participantRuntimeData.ArrayIndex,
+                                      CarNumber = participantRuntimeData.CarNumber,
+                                      DriverName = participantRuntimeData.DriverName,
+                                      TeamName = participantRuntimeData.TeamName,
+                                      Nationality = participantRuntimeData.Nationality
+                                  };
+
+            sessionRuntimeData.CurrentSession.Drivers.Add(participantLiveData);
+        }
+
+        participantRuntimeData.LiveData = participantLiveData as LiveDriverData;
+    }
+
+    /// <summary>
+    /// Fix driver id starting with F1 2023 and newer
+    /// </summary>
+    /// <param name="gameDriverId">Driver id from game</param>
+    /// <param name="gameVersion">Version of game</param>
+    /// <returns>Recalculated driver id</returns>
+    private static int FixDriverId(int gameDriverId, int gameVersion)
+    {
+        var newGameDriverId = gameDriverId;
+
+        if (gameVersion >= 2023 && gameVersion < 2025 && gameDriverId > 126)
+        {
+            newGameDriverId = gameDriverId + 12;
+        }
+
+        if (gameVersion >= 2025)
+        {
+            var dbDriverId = $"{gameVersion}{gameDriverId}";
+
+            _ = int.TryParse(dbDriverId, out newGameDriverId);
+        }
+
+        return newGameDriverId;
+    }
+
+    /// <summary>
+    /// Update participant
+    /// </summary>
+    /// <param name="sessionRuntimeData">Session runtime data</param>
+    /// <param name="playerIndex">Players index</param>
+    /// <param name="dbParticipant">Participant entity</param>
+    /// <param name="participantRuntimeData">Participant runtime data</param>
+    /// <returns>Created?</returns>
+    private static bool UpdateParticipant(SessionRuntimeData sessionRuntimeData, ushort playerIndex, ParticipantEntity dbParticipant, out ParticipantRuntimeData? participantRuntimeData)
+    {
+        var addParticipant = false;
+
+        if (sessionRuntimeData.Participants.ContainsKey(playerIndex) == false)
+        {
+            participantRuntimeData = new ParticipantRuntimeData(sessionRuntimeData);
+
+            addParticipant = true;
+        }
+        else
+        {
+            sessionRuntimeData.Participants.TryGetValue(playerIndex, out participantRuntimeData);
+        }
+
+        if (participantRuntimeData != null)
+        {
+            UpdateTeam(dbParticipant, participantRuntimeData, dbParticipant.TeamId);
+
+            UpdateNationality(dbParticipant, participantRuntimeData, dbParticipant.NationalityId);
+
+            if (addParticipant)
+            {
+                sessionRuntimeData.Participants.TryAdd(playerIndex, participantRuntimeData);
+            }
+        }
+
+        return addParticipant;
+    }
+
+    /// <summary>
+    /// Check whether the game driver id belongs to a human driver
+    /// </summary>
+    /// <param name="gameDriverId">Driver id from the game</param>
+    /// <param name="gameVersion">Version of the game</param>
+    /// <returns><c>true</c> if the id is the human driver id of the game version</returns>
+    private static bool IsHumanGameDriver(int gameDriverId, int gameVersion)
+    {
+        // Human drivers send id 255 up to F1 2025; since F1 2026 the id is a uint16 and humans send 65535
+        return (gameVersion <= 2020 && gameDriverId >= 100)
+               || (gameVersion < 2026 && gameDriverId == 255)
+               || (gameVersion >= 2026 && gameDriverId == 65535);
+    }
+
+    /// <summary>
+    /// Get the correct driver id
+    /// </summary>
+    /// <param name="dbFactory">Database factory object, reused from the caller instead of opening a new one per vehicle</param>
+    /// <param name="gameDriverId">Driver id from the game</param>
+    /// <param name="gameDriverName">Name of the driver</param>
+    /// <param name="gameVersion">Version of the game</param>
+    /// <param name="driverFullName">Full name of driver</param>
+    /// <param name="isHumanDriver">Human driver?</param>
+    /// <returns>Id of the driver</returns>
+    private static long MatchGameDriverToDbDriverId(RepositoryFactory dbFactory, int gameDriverId, string gameDriverName, int gameVersion, out string driverFullName, out bool isHumanDriver)
+    {
+        long driverId = 0;
+
+        driverFullName = gameDriverName;
+
+        isHumanDriver = IsHumanGameDriver(gameDriverId, gameVersion);
+
+        if (isHumanDriver)
+        {
+            _ = int.TryParse($"{gameVersion}{gameDriverId}", out var dbDriverId);
+
+            var driverData = DriverRepositoryCache.GetByGameId(dbDriverId);
+
+            if (driverData != null)
+            {
+                driverId = driverData.Id;
+
+                driverFullName = driverData.Name;
+            }
+            else
+            {
+                driverData = new DriverEntity
+                             {
+                                 DriverGameId = dbDriverId,
+                                 IsHumanDriver = true,
+                                 Name = gameDriverName
+                             };
+
+                if (dbFactory.GetRepository<DriverRepository>()?.Add(driverData) == true)
+                {
+                    driverId = driverData.Id;
+
+                    DriverRepositoryCache.AddOrUpdate(driverData);
+                }
+            }
+        }
+        else
+        {
+            gameDriverId = FixDriverId(gameDriverId, gameVersion);
+
+            var driverData = DriverRepositoryCache.GetByGameId(gameDriverId);
+
+            if (driverData != null)
+            {
+                driverId = driverData.Id;
+
+                driverFullName = driverData.Name;
+            }
+        }
+
+        return driverId;
+    }
 
     /// <summary>
     /// Process participants data packet
@@ -85,37 +386,6 @@ internal class ParticipantsProcessor : BaseProcessor
     }
 
     /// <summary>
-    /// Check whether the current session is a network game
-    /// </summary>
-    /// <param name="sessionRuntimeData">Session runtime data</param>
-    /// <param name="dbFactory">Database factory object</param>
-    /// <param name="participant">Current participant</param>
-    /// <returns>Network game or not?</returns>
-    private bool CheckNetworkSession(SessionRuntimeData sessionRuntimeData, RepositoryFactory dbFactory, IParticipantDataBase? participant)
-    {
-        bool isNetworkSession = false;
-
-        if (participant?.TeamId == 41 && sessionRuntimeData.CurrentSession != null)
-        {
-            // change session to network?
-            var sessionData = dbFactory.GetRepository<SessionRepository>()?.GetQuery()?.FirstOrDefault(s => s.Id == sessionRuntimeData.CurrentSession.DbId && s.DbIsNetworkGame == 0);
-
-            if (sessionData != null)
-            {
-                dbFactory.GetRepository<SessionRepository>()?.Refresh(s => s.Id == sessionRuntimeData.CurrentSession.DbId, obj => obj.IsNetworkGame = true);
-
-                sessionRuntimeData.IsRecordable = false;
-
-                sessionRuntimeData.IsInvalidSession = true;
-
-                isNetworkSession = true;
-            }
-        }
-
-        return isNetworkSession;
-    }
-
-    /// <summary>
     /// Create or update participant data
     /// </summary>
     /// <param name="sessionRuntimeData">Session runtime data</param>
@@ -125,7 +395,7 @@ internal class ParticipantsProcessor : BaseProcessor
     /// <returns>Successfully?</returns>
     private bool CreateOrUpdateParticipant(SessionRuntimeData sessionRuntimeData, RepositoryFactory dbFactory, ushort playerIndex, IParticipantDataBase participant)
     {
-        bool retValue = false;
+        var retValue = false;
         var driverDbId = MatchGameDriverToDbDriverId(dbFactory, participant.DriverId, participant.DriverName, sessionRuntimeData.GameVersion, out var driverFullName, out var isHumanDriver);
 
         if (driverDbId > 0 && sessionRuntimeData.CurrentSession != null)
@@ -180,44 +450,6 @@ internal class ParticipantsProcessor : BaseProcessor
     }
 
     /// <summary>
-    /// Update participant
-    /// </summary>
-    /// <param name="sessionRuntimeData">Session runtime data</param>
-    /// <param name="playerIndex">Players index</param>
-    /// <param name="dbParticipant">Participant entity</param>
-    /// <param name="participantRuntimeData">Participant runtime data</param>
-    /// <returns>Created?</returns>
-    private bool UpdateParticipant(SessionRuntimeData sessionRuntimeData, ushort playerIndex, ParticipantEntity dbParticipant, out ParticipantRuntimeData? participantRuntimeData)
-    {
-        var addParticipant = false;
-
-        if (sessionRuntimeData.Participants.ContainsKey(playerIndex) == false)
-        {
-            participantRuntimeData = new ParticipantRuntimeData(sessionRuntimeData);
-
-            addParticipant = true;
-        }
-        else
-        {
-            sessionRuntimeData.Participants.TryGetValue(playerIndex, out participantRuntimeData);
-        }
-
-        if (participantRuntimeData != null)
-        {
-            UpdateTeam(dbParticipant, participantRuntimeData, dbParticipant.TeamId);
-
-            UpdateNationality(dbParticipant, participantRuntimeData, dbParticipant.NationalityId);
-
-            if (addParticipant)
-            {
-                sessionRuntimeData.Participants.TryAdd(playerIndex, participantRuntimeData);
-            }
-        }
-
-        return addParticipant;
-    }
-
-    /// <summary>
     /// Create new participant
     /// </summary>
     /// <param name="sessionRuntimeData">Session runtime data</param>
@@ -250,63 +482,6 @@ internal class ParticipantsProcessor : BaseProcessor
     }
 
     /// <summary>
-    /// Add participant into database
-    /// </summary>
-    /// <param name="sessionRuntimeData">Session runtime data</param>
-    /// <param name="dbFactory">Database factory object</param>
-    /// <param name="playerIndex">Index of participant</param>
-    /// <param name="participantRuntimeData">Participant runtime data</param>
-    /// <param name="dbParticipant">Participant entity</param>
-    /// <returns>Added?</returns>
-    private bool AddParticipant(SessionRuntimeData sessionRuntimeData, RepositoryFactory dbFactory, ushort playerIndex, ParticipantRuntimeData participantRuntimeData, ParticipantEntity dbParticipant)
-    {
-        bool retValue;
-
-        if (dbFactory.GetRepository<ParticipantRepository>()?.Add(dbParticipant) == true)
-        {
-            participantRuntimeData.ParticipantDbId = dbParticipant.Id;
-
-            // The filled runtime data is added, so driver, team and live data are known from the first participants packet on
-            sessionRuntimeData.Participants.TryAdd(playerIndex, participantRuntimeData);
-
-            participantRuntimeData.IsValidObject = dbParticipant.Id > 0;
-
-            ParticipantsRepositoryCache.AddOrUpdate(dbParticipant);
-
-            retValue = true;
-        }
-        else
-        {
-            retValue = false;
-        }
-
-        return retValue;
-    }
-
-    /// <summary>
-    /// Check whether is myTeam mode
-    /// </summary>
-    /// <param name="participant">Participant</param>
-    /// <param name="dbParticipant">Participant entity</param>
-    private void SetMyTeamMode(IParticipantDataBase participant, ParticipantEntity dbParticipant)
-    {
-        if (participant is IParticipantData2021 data2021)
-        {
-            dbParticipant.IsMyTeam = data2021.IsMyTeam;
-        }
-
-        if (participant is IParticipantData2022 data2022)
-        {
-            dbParticipant.IsMyTeam = data2022.IsMyTeam;
-        }
-
-        if (participant is IParticipantData2023 data2023)
-        {
-            dbParticipant.IsMyTeam = data2023.IsMyTeam;
-        }
-    }
-
-    /// <summary>
     /// Get drivers team and nationality
     /// </summary>
     /// <param name="participant">Participant</param>
@@ -321,175 +496,6 @@ internal class ParticipantsProcessor : BaseProcessor
         UpdateNationality(dbParticipant, participantRuntimeData, participant.Nationality, true);
     }
 
-    /// <summary>
-    /// Update drivers team
-    /// </summary>
-    /// <param name="dbParticipant">Participant entity</param>
-    /// <param name="participantRuntimeData">Participant runtime data</param>
-    /// <param name="teamId">Id of team from game</param>
-    /// <param name="isGameId">Game or database id?</param>
-    private void UpdateTeam(ParticipantEntity dbParticipant, ParticipantRuntimeData? participantRuntimeData, long teamId, bool isGameId = false)
-    {
-        if (participantRuntimeData?.TeamDbId == 0 && teamId > 0)
-        {
-            var team = isGameId ? TeamRepositoryCache.GetByGameId((int)teamId) : TeamRepositoryCache.GetById(teamId);
-
-            if (team != null)
-            {
-                dbParticipant.TeamId = team.Id;
-
-                participantRuntimeData.TeamDbId = team.Id;
-                participantRuntimeData.TeamName = team.Name;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Update nationality
-    /// </summary>
-    /// <param name="dbParticipant">Participant entity</param>
-    /// <param name="participantRuntimeData">Participant runtime data</param>
-    /// <param name="nationality">Nationality of driver from game</param>
-    /// <param name="isGameId">Game or database id?</param>
-    private void UpdateNationality(ParticipantEntity dbParticipant, ParticipantRuntimeData? participantRuntimeData, long nationality, bool isGameId = false)
-    {
-        if (participantRuntimeData != null && string.IsNullOrWhiteSpace(participantRuntimeData.Nationality))
-        {
-            var nationalityData = isGameId ? NationalityRepositoryCache.GetByGameId((int)nationality) : NationalityRepositoryCache.GetById(nationality);
-
-            if (nationalityData != null)
-            {
-                dbParticipant.NationalityId = nationalityData.Id;
-
-                participantRuntimeData.Nationality = nationalityData.Name;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Create live data and cache the reference on the participant runtime data
-    /// </summary>
-    /// <param name="sessionRuntimeData">Session runtime data</param>
-    /// <param name="participantRuntimeData">Participant runtime data</param>
-    private void CreateLiveData(SessionRuntimeData sessionRuntimeData, ParticipantRuntimeData participantRuntimeData)
-    {
-        var participantLiveData = sessionRuntimeData.CurrentSession.Drivers.Find(p => p.DbId == participantRuntimeData.ParticipantDbId);
-
-        if (participantLiveData == null)
-        {
-            participantLiveData = new LiveDriverData
-                                  {
-                                      DbId = participantRuntimeData.ParticipantDbId,
-                                      ArrayIndex = participantRuntimeData.ArrayIndex,
-                                      CarNumber = participantRuntimeData.CarNumber,
-                                      DriverName = participantRuntimeData.DriverName,
-                                      TeamName = participantRuntimeData.TeamName,
-                                      Nationality = participantRuntimeData.Nationality
-                                  };
-
-            sessionRuntimeData.CurrentSession.Drivers.Add(participantLiveData);
-        }
-
-        participantRuntimeData.LiveData = participantLiveData as LiveDriverData;
-    }
-
-    /// <summary>
-    /// Get the correct driver id
-    /// </summary>
-    /// <param name="dbFactory">Database factory object, reused from the caller instead of opening a new one per vehicle</param>
-    /// <param name="gameDriverId">Driver id from the game</param>
-    /// <param name="gameDriverName">Name of the driver</param>
-    /// <param name="gameVersion">Version of the game</param>
-    /// <param name="driverFullName">Full name of driver</param>
-    /// <param name="isHumanDriver">Human driver?</param>
-    /// <returns>Id of the driver</returns>
-    private long MatchGameDriverToDbDriverId(RepositoryFactory dbFactory, int gameDriverId, string gameDriverName, int gameVersion, out string driverFullName, out bool isHumanDriver)
-    {
-        long driverId = 0;
-
-        driverFullName = gameDriverName;
-
-        isHumanDriver = false;
-
-        // Human drivers send id 255 up to F1 2025; since F1 2026 the id is a uint16 and humans send 65535
-        if ((gameVersion <= 2020 && gameDriverId >= 100)
-            || (gameVersion < 2026 && gameDriverId == 255)
-            || (gameVersion >= 2026 && gameDriverId == 65535))
-        {
-            isHumanDriver = true;
-        }
-
-        if (isHumanDriver)
-        {
-            _ = int.TryParse($"{gameVersion}{gameDriverId}", out var dbDriverId);
-
-            var driverData = DriverRepositoryCache.GetByGameId(dbDriverId);
-
-            if (driverData != null)
-            {
-                driverId = driverData.Id;
-
-                driverFullName = driverData.Name;
-            }
-            else
-            {
-                driverData = new DriverEntity
-                             {
-                                 DriverGameId = dbDriverId,
-                                 IsHumanDriver = true,
-                                 Name = gameDriverName
-                             };
-
-                if (dbFactory.GetRepository<DriverRepository>()?.Add(driverData) == true)
-                {
-                    driverId = driverData.Id;
-
-                    DriverRepositoryCache.AddOrUpdate(driverData);
-                }
-            }
-        }
-        else
-        {
-            gameDriverId = FixDriverId(gameDriverId, gameVersion);
-
-            var driverData = DriverRepositoryCache.GetByGameId(gameDriverId);
-
-            if (driverData != null)
-            {
-                driverId = driverData.Id;
-
-                driverFullName = driverData.Name;
-            }
-        }
-
-        return driverId;
-    }
-
-    /// <summary>
-    /// Fix driver id starting with F1 2023 and newer
-    /// </summary>
-    /// <param name="gameDriverId">Driver id from game</param>
-    /// <param name="gameVersion">Version of game</param>
-    /// <returns>Recalculated driver id</returns>
-    private int FixDriverId(int gameDriverId, int gameVersion)
-    {
-        var newGameDriverId = gameDriverId;
-
-        if (gameVersion >= 2023 && gameVersion < 2025 && gameDriverId > 126)
-        {
-            newGameDriverId = gameDriverId + 12;
-        }
-
-        if (gameVersion >= 2025)
-        {
-            var dbDriverId = $"{gameVersion}{gameDriverId}";
-
-            _ = int.TryParse(dbDriverId, out newGameDriverId);
-        }
-
-        return newGameDriverId;
-    }
-
     #endregion // Private methods
 
     #region BaseProcessor
@@ -499,7 +505,7 @@ internal class ParticipantsProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         using var currentActivity = AppActivity.SrvSource.StartActivity("ParticipantsProcessor");
 
@@ -519,9 +525,9 @@ internal class ParticipantsProcessor : BaseProcessor
                 currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                 currentActivity?.AddException(ex);
 
-                LastException = ex.ToString();
+                SetLastException(ex);
 
-                Logger?.LogError(ex, "Error processing Participants packet!");
+                Logger?.ErrorProcessingParticipantsPacket(ex);
 
                 isProcessed = false;
             }
@@ -530,7 +536,7 @@ internal class ParticipantsProcessor : BaseProcessor
         {
             currentActivity?.SetStatus(ActivityStatusCode.Error, "No participants data or session not valid!");
 
-            Logger?.LogWarning("Unexpected data object or session not valid (processor: {Processor})!", nameof(ParticipantsProcessor));
+            Logger?.UnexpectedParticipantsDataOrInvalidSession(nameof(ParticipantsProcessor));
         }
 
         return isProcessed;

@@ -30,6 +30,11 @@ internal sealed class RecordingTelemetryWriter : ITelemetryWriter
     /// </summary>
     public int CarStatusCount { get; private set; }
 
+    /// <summary>
+    /// Throw an exception when car status data is written?
+    /// </summary>
+    public bool ThrowOnWriteCarStatus { get; init; }
+
     #endregion // Properties
 
     #region ITelemetryWriter
@@ -61,6 +66,11 @@ internal sealed class RecordingTelemetryWriter : ITelemetryWriter
     /// <inheritdoc/>
     public void WriteCarStatus(ICarStatusDataBase carStatusData, ISessionRuntimeData sessionRuntimeData, int currentLapNumber)
     {
+        if (ThrowOnWriteCarStatus)
+        {
+            throw new InvalidOperationException("Car status could not be written!");
+        }
+
         CarStatusCount++;
     }
 

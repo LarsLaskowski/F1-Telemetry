@@ -232,6 +232,25 @@ internal class PacketProcessor : IDisposable
         return _processorFactory.GetProcessor(packetHeader, CurrentGameInfo);
     }
 
+    /// <summary>
+    /// Takes over the last exception of a failed processor as last error and counts it in the processing error counter, tagged with the bounded packet type and exception type name
+    /// </summary>
+    /// <param name="packetType">Packet type</param>
+    /// <param name="processor">Failed processor</param>
+    internal void RecordProcessorError(PacketTypes packetType, BaseProcessor processor)
+    {
+        if (string.IsNullOrWhiteSpace(processor.LastException))
+        {
+            return;
+        }
+
+        LastError = processor.LastException;
+
+        _appData?.AppMetrics?.ProcessingErrors.Add(1,
+                                                   new KeyValuePair<string, object?>("PacketType", packetType),
+                                                   new KeyValuePair<string, object?>("ErrorType", processor.LastExceptionType));
+    }
+
     #endregion // Methods
 
     #region Private methods
@@ -572,11 +591,9 @@ internal class PacketProcessor : IDisposable
             {
                 isProcessed = processor.Process(packetContent, Session);
 
-                if (isProcessed == false && string.IsNullOrWhiteSpace(processor.LastException) == false)
+                if (isProcessed == false)
                 {
-                    LastError = processor.LastException;
-
-                    _appData?.AppMetrics?.ProcessingErrors.Add(1, new KeyValuePair<string, object?>("LastError", processor.LastException));
+                    RecordProcessorError(packetHeader.PacketType, processor);
                 }
 
                 if (Session?.IsInvalidSession == true)

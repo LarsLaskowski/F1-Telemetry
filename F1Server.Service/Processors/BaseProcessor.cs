@@ -77,7 +77,12 @@ public abstract class BaseProcessor
     /// <summary>
     /// Last exception
     /// </summary>
-    public string LastException { get; set; }
+    public string LastException { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Type name of the last exception
+    /// </summary>
+    public string LastExceptionType { get; private set; } = string.Empty;
 
     #endregion // Properties
 
@@ -118,6 +123,25 @@ public abstract class BaseProcessor
         {
             currentActivity?.SetStatus(ActivityStatusCode.Error, LastException);
         }
+    }
+
+    /// <summary>
+    /// Records the last exception of this processor
+    /// </summary>
+    /// <param name="exception">Exception</param>
+    protected void SetLastException(Exception exception)
+    {
+        LastException = exception.ToString();
+        LastExceptionType = exception.GetType().Name;
+    }
+
+    /// <summary>
+    /// Clears the last exception of this processor
+    /// </summary>
+    protected void ClearLastException()
+    {
+        LastException = string.Empty;
+        LastExceptionType = string.Empty;
     }
 
     #endregion // Methods

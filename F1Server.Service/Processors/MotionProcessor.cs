@@ -41,7 +41,7 @@ internal class MotionProcessor : BaseProcessor
     {
         _appData = serviceProvider.GetRequiredService<F1ServerApplicationData>();
 
-        Logger?.LogInformation("MotionProcessor created.");
+        Logger?.MotionProcessorCreated();
     }
 
     #endregion // Constructors
@@ -92,7 +92,7 @@ internal class MotionProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         var processStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -122,7 +122,7 @@ internal class MotionProcessor : BaseProcessor
             }
             catch (Exception ex)
             {
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 Logger?.ErrorProcessingMotionPacket(ex);
 

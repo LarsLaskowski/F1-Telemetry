@@ -43,12 +43,26 @@ internal class CarStatusProcessor : BaseProcessor
 
         _telemetryWriter = applicationData.TelemetryWriter;
 
-        Logger?.LogInformation("CarStatusProcessor created.");
+        Logger?.CarStatusProcessorCreated();
     }
 
     #endregion // Constructors
 
     #region Private methods
+
+    /// <summary>
+    /// Get current tyres
+    /// </summary>
+    /// <param name="carStatusData">Car status data</param>
+    /// <param name="participantData">Participant data</param>
+    private static void SetCurrentTyres(ICarStatusDataBase carStatusData, ParticipantRuntimeData participantData)
+    {
+        var currentLap = participantData.GetCurrentLap();
+
+        currentLap?.TyreCompound = carStatusData?.VisualTyreCompound ?? VisualTyreCompound.Unknown;
+
+        participantData.LiveData?.CurrentUsedTyre = carStatusData?.VisualTyreCompound ?? VisualTyreCompound.Unknown;
+    }
 
     /// <summary>
     /// Process car status data for a specific car
@@ -67,20 +81,6 @@ internal class CarStatusProcessor : BaseProcessor
                 PublishTelemteryMetrics(carStatusData, sessionRuntimeData, participantData.CurrentLapNumber);
             }
         }
-    }
-
-    /// <summary>
-    /// Get current tyres
-    /// </summary>
-    /// <param name="carStatusData">Car status data</param>
-    /// <param name="participantData">Participant data</param>
-    private void SetCurrentTyres(ICarStatusDataBase carStatusData, ParticipantRuntimeData participantData)
-    {
-        var currentLap = participantData.GetCurrentLap();
-
-        currentLap?.TyreCompound = carStatusData?.VisualTyreCompound ?? VisualTyreCompound.Unknown;
-
-        participantData.LiveData?.CurrentUsedTyre = carStatusData?.VisualTyreCompound ?? VisualTyreCompound.Unknown;
     }
 
     /// <summary>
@@ -108,7 +108,7 @@ internal class CarStatusProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         var processStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -128,16 +128,16 @@ internal class CarStatusProcessor : BaseProcessor
             }
             catch (Exception ex)
             {
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 isProcessed = false;
 
-                Logger?.LogError(ex, "Error processing CarStatus packet!");
+                Logger?.ErrorProcessingCarStatusPacket(ex);
             }
         }
         else
         {
-            Logger?.LogWarning("Unexpected data object or session not valid (processor: {Processor})!", nameof(CarStatusProcessor));
+            Logger?.UnexpectedCarStatusDataOrInvalidSession(nameof(CarStatusProcessor));
         }
 
         RecordSlowProcessingActivity(nameof(CarStatusProcessor), Stopwatch.GetElapsedTime(processStartTimestamp), isProcessed);

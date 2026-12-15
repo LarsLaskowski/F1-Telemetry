@@ -760,7 +760,7 @@ internal class LapDataProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         var processStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -784,7 +784,7 @@ internal class LapDataProcessor : BaseProcessor
             }
             catch (Exception ex)
             {
-                LastException = ex.ToString();
+                SetLastException(ex);
 
                 Logger?.ErrorProcessingPacket(ex);
 

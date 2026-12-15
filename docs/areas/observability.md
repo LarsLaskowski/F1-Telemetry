@@ -78,7 +78,7 @@ Tempo, Loki or InfluxDB) rely on it.
   | `f1telemetry.packets_processed` | counter | packets | packets processed, tagged `PacketType` |
   | `f1telemetry.packets_in_queue` | gauge | packets | packets waiting to be processed |
   | `f1telemetry.packet_processing_time` | histogram | ms | processing time per packet, tagged `PacketType` |
-  | `f1telemetry.processing_errors` | counter | errors | rejected or failed packets, tagged `LastError` or `PacketType` |
+  | `f1telemetry.processing_errors` | counter | errors | rejected or failed packets; a rejected header is tagged `LastError` (its rejection code), an unconverted packet `PacketType`, a failed processor `PacketType` and `ErrorType` (the exception's type name) |
   | `f1telemetry.db_errors` | counter | errors | database errors |
   | `f1telemetry.packets_logged` | counter | packets | packets written to the raw packet log |
   | `f1telemetry.packet_logging_time` | histogram | ms | time to write a packet to the raw packet log |

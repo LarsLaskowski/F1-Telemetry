@@ -464,6 +464,62 @@ public class LapDataProcessorTests
     }
 
     /// <summary>
+    /// An error while processing a lap records the type name of the exception
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void LapDataProcessorMissingLapEntryRecordsExceptionType()
+    {
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Practice1);
+
+        AddParticipant(sessionRuntimeData, 450101);
+
+        var lapDataComplete = new LapDataComplete2025();
+
+        lapDataComplete.LapData[0] = null!;
+
+        var lapData = CreateLapData(2025, lapDataComplete);
+        var lapDataProcessor = CreateProcessor(lapData);
+
+        lapDataProcessor.Process(lapData, sessionRuntimeData);
+
+        Assert.AreEqual("NullReferenceException", lapDataProcessor.LastExceptionType, "The exception type of the failed lap must be recorded!");
+    }
+
+    /// <summary>
+    /// A successful processing after a failure clears the recorded exception type
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void LapDataProcessorSuccessAfterFailureClearsExceptionType()
+    {
+        var failingSessionData = CreateSessionRuntimeData(2025, SessionType.Practice1);
+
+        AddParticipant(failingSessionData, 450101);
+
+        var lapDataComplete = new LapDataComplete2025();
+
+        lapDataComplete.LapData[0] = null!;
+
+        var failingLapData = CreateLapData(2025, lapDataComplete);
+        var lapDataProcessor = CreateProcessor(failingLapData);
+
+        lapDataProcessor.Process(failingLapData, failingSessionData);
+
+        Assert.AreEqual("NullReferenceException", lapDataProcessor.LastExceptionType, "The failure must be recorded first!");
+
+        var sessionRuntimeData = CreateSessionRuntimeData(2025, SessionType.Practice1);
+
+        sessionRuntimeData.HasParticipants = false;
+
+        var isProcessed = lapDataProcessor.Process(CreateLapData2025(1, DriverStatus.FlyingLap, 100, 0), sessionRuntimeData);
+
+        Assert.IsTrue(isProcessed, "The lap data without participants must be processed!");
+        Assert.AreEqual(string.Empty, lapDataProcessor.LastExceptionType, "The exception type must be cleared by the next successful processing!");
+        Assert.AreEqual(string.Empty, lapDataProcessor.LastException, "The exception text must be cleared by the next successful processing!");
+    }
+
+    /// <summary>
     /// The lap times of every supported game version are converted into the game independent live data
     /// </summary>
     /// <param name="gameVersion">Game version</param>

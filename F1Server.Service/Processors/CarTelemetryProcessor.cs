@@ -43,7 +43,7 @@ internal class CarTelemetryProcessor : BaseProcessor
 
         _telemetryWriter = applicationData.TelemetryWriter;
 
-        Logger?.LogInformation("CarTelemetryProcessor created.");
+        Logger?.CarTelemetryProcessorCreated();
     }
 
     #endregion // Constructors
@@ -127,7 +127,7 @@ internal class CarTelemetryProcessor : BaseProcessor
         }
         catch (Exception ex)
         {
-            Logger?.LogError(ex, "Error while analyzing telemetry data for car number {CarNumber}.", participantRuntimeData.CarNumber);
+            Logger?.ErrorAnalyzingCarTelemetryData(ex, participantRuntimeData.CarNumber);
         }
     }
 
@@ -157,7 +157,7 @@ internal class CarTelemetryProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         var processStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -179,16 +179,16 @@ internal class CarTelemetryProcessor : BaseProcessor
             }
             catch (Exception ex)
             {
-                LastException = ex.ToString();
+                SetLastException(ex);
 
-                Logger?.LogError(ex, "Error processing CarTelemetry packet!");
+                Logger?.ErrorProcessingCarTelemetryPacket(ex);
 
                 isProcessed = false;
             }
         }
         else
         {
-            Logger?.LogWarning("Unexpected data object or session not valid (processor: {Processor})!", nameof(CarTelemetryProcessor));
+            Logger?.UnexpectedCarTelemetryDataOrInvalidSession(nameof(CarTelemetryProcessor));
         }
 
         RecordSlowProcessingActivity(nameof(CarTelemetryProcessor), Stopwatch.GetElapsedTime(processStartTimestamp), isProcessed);

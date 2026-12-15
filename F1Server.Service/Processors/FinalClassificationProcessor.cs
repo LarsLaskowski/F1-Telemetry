@@ -31,12 +31,50 @@ internal class FinalClassificationProcessor : BaseProcessor
     public FinalClassificationProcessor(IServiceProvider serviceProvider, PacketHeader packetHeader, LiveGameData gameInfo)
         : base(serviceProvider, packetHeader, gameInfo)
     {
-        Logger?.LogInformation("FinalClassificationProcessor created.");
+        Logger?.FinalClassificationProcessorCreated();
     }
 
     #endregion // Constructors
 
     #region Private methods
+
+    /// <summary>
+    /// Add or refresh final classification database entity
+    /// </summary>
+    /// <param name="sessionDbId">Database id of session</param>
+    /// <param name="participantId">Database id of participant</param>
+    /// <param name="finalCarData">Packet data</param>
+    /// <param name="dbFactory">Database object</param>
+    /// <returns>Status</returns>
+    private static bool AddOrRefreshFinalClassification(long sessionDbId, long participantId, IFinalClassificationCarBase finalCarData, RepositoryFactory dbFactory)
+    {
+        var isProcessed = false;
+
+        var finalClassification = dbFactory.GetRepository<FinalClassificationRepository>()
+                                           ?.GetQuery()
+                                           ?.FirstOrDefault(s => s.SessionId == sessionDbId && s.ParticipantId == participantId);
+
+        finalClassification ??= new FinalClassificationEntity();
+
+        isProcessed = dbFactory.GetRepository<FinalClassificationRepository>()
+                               ?.AddOrRefresh(f => f.Id == finalClassification.Id,
+                                              obj =>
+                                              {
+                                                  obj.ParticipantId = participantId;
+                                                  obj.SessionId = sessionDbId;
+                                                  obj.FinishPosition = finalCarData.Position;
+                                                  obj.GridPosition = finalCarData.GridPosition;
+                                                  obj.FastestLapTime = finalCarData.BestLapTimeInMs;
+                                                  obj.LapsDriven = finalCarData.LapsCompleted;
+                                                  obj.NumberOfPenalties = finalCarData.NumPenalties;
+                                                  obj.PenaltiesTime = finalCarData.PenaltiesTime;
+                                                  obj.PitStops = finalCarData.PitStops;
+                                                  obj.ResultStatus = finalCarData.ResultStatus;
+                                                  obj.TotalRaceTime = finalCarData.TotalRaceTime;
+                                              }) == true;
+
+        return isProcessed;
+    }
 
     /// <summary>
     /// Process final classification packet
@@ -70,7 +108,7 @@ internal class FinalClassificationProcessor : BaseProcessor
                 }
                 catch (Exception ex)
                 {
-                    Logger?.LogError(ex, "Error processing final classification data for car index {CarIndex}.", carIndex);
+                    Logger?.ErrorProcessingFinalClassificationData(ex, carIndex);
                 }
             }
 
@@ -86,44 +124,6 @@ internal class FinalClassificationProcessor : BaseProcessor
         return isProcessed;
     }
 
-    /// <summary>
-    /// Add or refresh final classification database entity
-    /// </summary>
-    /// <param name="sessionDbId">Database id of session</param>
-    /// <param name="participantId">Database id of participant</param>
-    /// <param name="finalCarData">Packet data</param>
-    /// <param name="dbFactory">Database object</param>
-    /// <returns>Status</returns>
-    private bool AddOrRefreshFinalClassification(long sessionDbId, long participantId, IFinalClassificationCarBase finalCarData, RepositoryFactory dbFactory)
-    {
-        var isProcessed = false;
-
-        var finalClassification = dbFactory.GetRepository<FinalClassificationRepository>()
-                                           ?.GetQuery()
-                                           ?.FirstOrDefault(s => s.SessionId == sessionDbId && s.ParticipantId == participantId);
-
-        finalClassification ??= new FinalClassificationEntity();
-
-        isProcessed = dbFactory.GetRepository<FinalClassificationRepository>()
-                               ?.AddOrRefresh(f => f.Id == finalClassification.Id,
-                                              obj =>
-                                              {
-                                                  obj.ParticipantId = participantId;
-                                                  obj.SessionId = sessionDbId;
-                                                  obj.FinishPosition = finalCarData.Position;
-                                                  obj.GridPosition = finalCarData.GridPosition;
-                                                  obj.FastestLapTime = finalCarData.BestLapTimeInMs;
-                                                  obj.LapsDriven = finalCarData.LapsCompleted;
-                                                  obj.NumberOfPenalties = finalCarData.NumPenalties;
-                                                  obj.PenaltiesTime = finalCarData.PenaltiesTime;
-                                                  obj.PitStops = finalCarData.PitStops;
-                                                  obj.ResultStatus = finalCarData.ResultStatus;
-                                                  obj.TotalRaceTime = finalCarData.TotalRaceTime;
-                                              }) == true;
-
-        return isProcessed;
-    }
-
     #endregion // Private methods
 
     #region BaseProcessor
@@ -133,7 +133,7 @@ internal class FinalClassificationProcessor : BaseProcessor
     {
         var isProcessed = true;
 
-        LastException = string.Empty;
+        ClearLastException();
 
         using var currentActivity = AppActivity.SrvSource.StartActivity("FinalClassificationProcessor");
 
@@ -153,9 +153,9 @@ internal class FinalClassificationProcessor : BaseProcessor
                 currentActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
                 currentActivity?.AddException(ex);
 
-                LastException = ex.ToString();
+                SetLastException(ex);
 
-                Logger?.LogError(ex, "Error processing final classification packet!");
+                Logger?.ErrorProcessingFinalClassificationPacket(ex);
 
                 isProcessed = false;
             }
@@ -164,7 +164,7 @@ internal class FinalClassificationProcessor : BaseProcessor
         {
             currentActivity?.SetStatus(ActivityStatusCode.Error, "Unexpected data object or session not finished!");
 
-            Logger?.LogWarning("Unexpected data object or session not valid (processor: {Processor})!", nameof(FinalClassificationProcessor));
+            Logger?.UnexpectedFinalClassificationDataOrInvalidSession(nameof(FinalClassificationProcessor));
         }
 
         return isProcessed;

@@ -34,5 +34,12 @@ internal static partial class MotionProcessorLog
     [LoggerMessage(EventId = 3, Level = LogLevel.Error, Message = "Error processing Motion packet!")]
     public static partial void ErrorProcessingMotionPacket(this ILogger logger, Exception exception);
 
+    /// <summary>
+    /// Logs that the processor was created
+    /// </summary>
+    /// <param name="logger">Logger instance</param>
+    [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "MotionProcessor created.")]
+    public static partial void MotionProcessorCreated(this ILogger logger);
+
     #endregion // Methods
 }

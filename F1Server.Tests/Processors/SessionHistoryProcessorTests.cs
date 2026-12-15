@@ -710,6 +710,47 @@ public class SessionHistoryProcessorTests
         Assert.AreEqual(30000u, fixture.SessionRuntimeData.CurrentSession.FastestSector1, $"The faster sector 1 of F1 {gameVersion} must be the fastest one of the session!");
     }
 
+    /// <summary>
+    /// A participant entry without data makes the processing fail and records the exception type
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public void SessionHistoryProcessorMissingParticipantDataRecordsExceptionType()
+    {
+        var sessionRuntimeData = new SessionRuntimeData(2025, TestSessionUniqueId, SessionType.Race)
+                                 {
+                                     HasParticipants = true,
+                                     CurrentSession = new LiveSessionData
+                                                      {
+                                                          SessionGameId = TestSessionUniqueId,
+                                                          SessionType = SessionType.Race
+                                                      }
+                                 };
+
+        Assert.IsTrue(sessionRuntimeData.Participants.TryAdd(TestCarIndex, null!), "The participant entry could not be registered!");
+
+        var packetHeader = new PacketHeader
+                           {
+                               GameVersion = 2025,
+                               PacketType = PacketTypes.SessionHistory,
+                               UniqueSessionId = TestSessionUniqueId,
+                               PlayerCarIndex = TestCarIndex
+                           };
+
+        var sessionHistoryProcessor = new SessionHistoryProcessor(TestData.ServiceProvider,
+                                                                  packetHeader,
+                                                                  new LiveGameData
+                                                                  {
+                                                                      GameVersion = 2025
+                                                                  });
+
+        var isProcessed = sessionHistoryProcessor.Process(CreateSessionHistoryData(packetHeader, TestCarIndex, 90000), sessionRuntimeData);
+
+        Assert.IsFalse(isProcessed, "A failing session history processing must not be reported as processed!");
+        Assert.AreEqual("NullReferenceException", sessionHistoryProcessor.LastExceptionType, "The exception type of the failure must be recorded!");
+        Assert.IsNotEmpty(sessionHistoryProcessor.LastException, "The exception text of the failure must be recorded!");
+    }
+
     #endregion // Test methods
 
     #region Methods
