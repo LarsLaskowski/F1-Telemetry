@@ -124,7 +124,7 @@ the outline of every track is learned from the cars driving on it
 recorded session, `MotionProcessor` feeds it the paired Motion and LapData samples,
 `TrackShapeBuilder` turns them into an outline; `MotionProcessor` builds it on the packet processing thread and
 hands it to the background database writer (`F1Server.Service/Runtime/DatabaseWriter.cs`), whose job stores it
-through `TrackShapeRepository`, so the insert never holds up packet processing;
+through `TrackShapeRepository`, so the insert no longer runs while a Motion packet is processed;
 `TrackService` deletes a shape on request, so it is learned again by the next recorded session.
 How a shape is learned, when it is stored and how it is served is described in
 [Track shapes](areas/track-shapes.md).
