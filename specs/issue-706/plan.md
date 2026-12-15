@@ -188,7 +188,7 @@ Files no unit test can cover: none.
 
 The packet pipeline (`docs/ARCHITECTURE.md`, packet ingestion) keeps its order: the shape is built from the same
 packets on the same thread; only the insert moves. Multi-database support: no schema change, the insert goes through
-`TrackShapeRepository` as before. Observability: the same log events are written, now from the writer's thread.
+`TrackShapeRepository` as before. Observability: `TrackShapeStored` / `TrackShapeNotStored` are written as before, now from the writer's thread; an exception from the exists query or the insert is no longer logged as `ErrorProcessingMotionPacket` and no longer fails the Motion packet, but is logged by the writer as `Error executing database writer job {JobType}!`.
 Residual wait (fact 14): a packet-thread flush right after a shape became ready (a session reset, a final
 classification) waits for the shape insert, as it already waits for telemetry batches — once per track and game
 version, accepted. No guarantee of `.squad/project.md` is touched.
@@ -209,3 +209,36 @@ version, accepted. No guarantee of `.squad/project.md` is touched.
   per session start like the other session-start queries; not a store.
 - A session that starts while the previous session's shape is still queued learns the shape again and its own job is
   refused by the exists check (logged `TrackShapeNotStored`); no shape is lost or duplicated.
+
+## Challenge notes
+
+I checked the plan against the code and it holds up. I raise no major objections and three minor ones.
+
+**Claims I confirmed in the code:**
+- **Root cause:** `MotionProcessor.cs:69-84` and `:117-120` store the shape synchronously, inside the processor lock (`PacketProcessor.cs:158`).
+- **The writer is suitable:** `DatabaseWriter.cs` has one consumer reading jobs in order (`SingleReader = true`), and its catch logs a failed job and carries on. `InsertTelemetryBatchJob` creates its own `RepositoryFactory` and is not tied to a session, so issue item 5 (keep the synchronous insert) does not apply.
+- **`IsComplete` cannot become false again:** `TrackShapeBuilder.AddSample` only re-evaluates `IsComplete` when a segment gets its first position, so the `null` branch in `MotionProcessor` is unreachable, as fact 6 says.
+- **A finished recorder ignores LapData too:** `AddMotion` and `AddLapData` both return early when `IsFinished` is set (`TrackShapeRecorder.cs`), so AC1's "a further frame adds no position" holds.
+- **The AC1 test reaches no flush while the writer is gated:** `MotionProcessorTests.CreateSessionRuntimeData` creates no participants, and `LapDataProcessor.cs:775` adds lap data before its `HasParticipants` check. `DriveLaps` therefore never reaches `DatabaseWriter.Flush`.
+- **Test list is complete:** the tests that read a stored shape right after processing are exactly the four the plan lists (`MotionProcessorTests.cs:283/311/333`, `PacketProcessorTrackShapeTests.cs:377`). The test at :418 and `ProcessorErrorHandlingTests.cs:443` are not affected.
+
+**Minor objections** (for the plan's *Challenge notes*):
+
+1. **minor: a timed-out AC1 test can leave the shared writer blocked.** The `finally` only runs if the test method itself finishes. If the test hangs and MSTest's `[Timeout]` abandons it, the gate is never released, and every later test that flushes the shared static writer hangs too (`[assembly: DoNotParallelize]`, `TestInitializer.cs:7`).
+   - Instruction to the Tester: also release any open `GatedJob` in a `[TestCleanup]` of the class. Alternatively, make `GatedJob.ExecuteAsync` finish on its own after a bounded wait.
+
+2. **minor: the *Architecture check* claim "the same log events are written" is not quite right.** Today an exception from the "exists" query or the insert is caught in `MotionProcessor.Process` (`MotionProcessor.cs:123-130`). It is logged as `ErrorProcessingMotionPacket`, the Motion packet is reported as failed (`isProcessed = false`, `LastExceptionType`) and `RecordSlowProcessingActivity` records it as failed. After the change the same exception is logged only by the writer, as the generic `Error executing database writer job {JobType}!` (`DatabaseWriter.cs:149-162`).
+   - Instruction to the Dev: correct that sentence in the plan.
+   - The area document's "When storing a shape fails, the server logs it and does not retry" (`docs/areas/track-shapes.md:109`) still holds and needs no change.
+   - No test may expect `ErrorProcessingMotionPacket` or a failed Motion packet when the store fails.
+
+3. **minor: the area bullet can promise the store at shutdown, but not its log line.** `TelemetryClient.Dispose` disposes `_applicationData.LoggerFactory` (`TelemetryClient.cs:1273`) before it calls `DatabaseWriter.Shutdown()` (`:1297`). A shape job drained at shutdown is stored, but its `TrackShapeStored` line may be lost. The same is already true for the telemetry batches.
+   - Instruction to the Dev: keep the new bullet in `docs/areas/track-shapes.md` to "stored before the service ends" and do not mention logging there. Do not change the dispose order in this change.
+
+Relevant files:
+- /home/user/F1-Telemetry/specs/issue-706/plan.md
+- /home/user/F1-Telemetry/F1Server.Service/Processors/MotionProcessor.cs
+- /home/user/F1-Telemetry/F1Server.Service/Runtime/DatabaseWriter.cs
+- /home/user/F1-Telemetry/F1Server.Service/TelemetryClient.cs
+- /home/user/F1-Telemetry/F1Server.Tests/Processors/MotionProcessorTests.cs
+- /home/user/F1-Telemetry/docs/areas/track-shapes.md
