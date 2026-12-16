@@ -197,6 +197,26 @@ The retry adds one connection attempt every 15 s per open page while the backend
 
 - No retry after automatic reconnect gives up on a once-established connection (`onclose`): the issue covers only
   the initial start.
-- Focus of a legend entry when the legend re-sorts: Angular's `@for` may move the focused `li`, which can drop its
-  focus (browser-dependent whether `blur` fires). Unverified, not reachable in jsdom; a follow-up issue if the
-  Product Manager sees it in use.
+- A highlight that can stay after an overtake moves the focused entry: the legend re-sorts and Angular's `@for`
+  moves the focused `li`, the browser drops its focus and Chromium fires no `blur`. Follow-up issue, linked in the PR.
+
+## Challenge notes
+
+Devil's Advocate, mode plan, issue 707 (`/home/user/F1-Telemetry/specs/issue-707/plan.md`)
+
+The plan holds up against the code. I checked its root-cause claims myself:
+- `trackmap.component.ts`: line 128 sets `'loading'` unconditionally, and lines 109–112 gate the retry.
+- `trackmap.component.html` line 22: the legend entries react to the mouse only.
+- `signalr.service.ts` lines 44–75: `startConnection` builds a new connection on every call, and a failed `start()` is only caught and logged.
+- `@microsoft/signalr` 11.0.0, fetched from the registry: in `dist/esm/HubConnection.js` lines 104–128, a failed start returns to `Disconnected` and fires no `onclose`. Lines 197–245 show `stop()` waits for a pending start and makes it reject.
+- `demo-hub-connection.ts` lines 71–86: the demo's `start()` resolves at once.
+- `ci.yml` lines 229–237 run `npm run build`, `npm run build:demo` and `npm test -- --watch=false`.
+- The documentation anchors exist: `ARCHITECTURE.md` line 340, `README.md` line 13, and `live-session.md` lines 97, 114 and 127.
+
+Restarting the same connection object is the right choice, because components register their listeners on it after the start (`signalr.service.ts` lines 109–126).
+
+Objections:
+
+1. minor: moving a focused legend entry can leave a highlight that never ends, and the plan only defers this as "unverified". `TrackMap.createLegend` re-sorts on every snapshot (`utils/trackmap.ts` line 129), and `@for ... track entry.arrayIndex` (`trackmap.component.html` line 21) moves the existing `li` when the order changes. A browser drops focus from a moved element, and Chromium does not fire `blur` when it does. `hoveredLegendCar` (`trackmap.component.ts` line 44) then stays set, and the car stays highlighted after focus is gone. This does not change what gets built, but the out-of-scope note has to be accurate. Instruction: in *Out of scope*, describe the risk as "a highlight that can stay after an overtake moves the focused entry". The orchestrator should open the follow-up issue now and link it in the PR, not wait for the Product Manager to notice it. Under AGENTS.md, a known defect is not left for later without a linked issue.
+
+2. minor: a side effect of the AC1 change is missing from the plan. Today the `'loading'` state blocks `isRetryDue` while a request is pending (line 109). With the change, the state stays `notLearned`/`failed`, so a request still pending after `retryDelay` (30 s) is cancelled and sent again by the next snapshot (lines 110 and 130). This is harmless and arguably better, since `HttpClient` has no timeout, but it is new behavior. Instruction for the Tester: in the AC1 tests, check the unchanged text and the single pending request before 30 s pass, then flush the request. Do not advance the mocked `Date.now` past `retryDelay` while the request is still pending, or the test will meet a second request it did not expect.
