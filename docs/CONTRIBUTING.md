@@ -159,9 +159,11 @@ A release is a `vX.Y.Z` tag on `main`, created manually by the maintainer; mergi
 itself never publishes a release. The tag is the single source of truth for the version:
 nothing is bumped in the repository (`Directory.Build.props` and `F1ServerApp/package.json`
 keep the placeholder `0.0.0`). Pushing the tag runs `.github/workflows/release.yml`, which
-rebuilds and retests the backend, publishes the server image `networlddev/f1-telemetry` and
-the web app image `networlddev/f1-telemetry-app` (tagged with the version and `latest`) and
-creates the GitHub Release with generated notes; `.github/workflows/demo.yml` deploys the demo
+fails when the tagged commit is not on `main` (no image is pushed), otherwise rebuilds and
+retests the backend, publishes the server image `networlddev/f1-telemetry` and the web app
+image `networlddev/f1-telemetry-app` (tagged with the version and `latest`, with provenance and
+SBOM attestations) from the `release` environment, and then creates the GitHub Release with
+generated notes; `.github/workflows/demo.yml` deploys the demo
 web app to GitHub Pages. Details in [`ARCHITECTURE.md`](ARCHITECTURE.md#cicd--releases).
 <!-- project:end releases -->
 

@@ -6,10 +6,13 @@ on:
       - main
   pull_request:
 
+permissions: {}
+
 jobs:
   build-test:
     name: Build & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     permissions:
       contents: read
@@ -18,6 +21,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install .NET 11 SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -68,19 +73,32 @@ jobs:
   sonar-analyze:
     name: SonarQube Analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     permissions:
       contents: read
 
-    env:
+    steps:
       # Secrets are not exposed to Dependabot or fork-triggered runs, so the
-      # token is empty there. The SonarQube steps below are skipped in that
+      # token is empty there. All SonarQube steps below are skipped in that
       # case — this job is a duplicate build/test cycle instrumented for
       # SonarQube, kept in its own job precisely so a scanner-side failure
       # never fails the build-test job that gates merging and, downstream,
-      # releases.
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-    steps:
+      # releases. The token is in the environment of this step and of the
+      # begin and end steps only, never of the restore, build and test steps;
+      # the secrets context is not allowed in a step condition, so the other
+      # steps read the output of this one.
+      - name: Check SonarQube token
+        id: sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [[ -n "$SONAR_TOKEN" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -90,6 +108,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0  # Shallow clones should be disabled for a better relevancy of analysis
 
       - name: Install .NET 11 SDK
@@ -104,29 +123,19 @@ jobs:
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
-      - name: Cache SonarQube Cloud scanner
-        id: cache-sonar-scanner
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/scanner
-          key: ${{ runner.os }}-sonar-scanner
-          restore-keys: ${{ runner.os }}-sonar-scanner
-
-      - name: Install SonarQube Cloud scanner
-        if: ${{ env.SONAR_TOKEN != '' && steps.cache-sonar-scanner.outputs.cache-hit != 'true' }}
-        run: |
-          mkdir -p ${{ runner.temp }}/scanner
-          dotnet tool update dotnet-sonarscanner --tool-path ${{ runner.temp }}/scanner
+      - name: Restore the SonarQube Cloud scanner
+        if: ${{ steps.sonar.outputs.enabled == 'true' }}
+        run: dotnet tool restore
 
       # Same restricted restore/build scope as the build-test job (see its
       # Restore step comment). The build is repeated here, rather than shared
       # via the build-test job, because the SonarQube scanner instruments the
       # MSBuild compilation itself: analysis output only exists for a build
       # that runs between `begin` and `end` in this same job. Restore/Build/
-      # Test are skipped along with the scanner steps when SONAR_TOKEN is
-      # empty, so this job does no wasted work for Dependabot/fork runs.
+      # Test are skipped along with the scanner steps when the check step
+      # found no token, so this job does no wasted work for Dependabot/fork runs.
       - name: Restore
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ steps.sonar.outputs.enabled == 'true' }}
         run: |
           dotnet restore F1Server/F1Server.csproj
           dotnet restore F1Server.Tests/F1Server.Tests.csproj
@@ -142,9 +151,11 @@ jobs:
       # one entity initializer per row) from duplication detection only; the
       # files are still analyzed for issues.
       - name: Begin SonarQube analysis
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ steps.sonar.outputs.enabled == 'true' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          ${{ runner.temp }}/scanner/dotnet-sonarscanner begin \
+          dotnet tool run dotnet-sonarscanner begin \
             /k:"networlddev_f1-telemetry" \
             /o:"networlddev" \
             /d:sonar.token="$SONAR_TOKEN" \
@@ -156,13 +167,13 @@ jobs:
             /d:sonar.cs.opencover.reportsPaths="${{ runner.temp }}/TestResults/**/coverage.opencover.xml"
 
       - name: Build
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ steps.sonar.outputs.enabled == 'true' }}
         run: |
           dotnet build F1Server/F1Server.csproj -c Release --no-restore
           dotnet build F1Server.Tests/F1Server.Tests.csproj -c Release --no-restore
 
       - name: Test
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ steps.sonar.outputs.enabled == 'true' }}
         run: >
           dotnet test F1Server.Tests/F1Server.Tests.csproj
           -c Release --no-build
@@ -172,13 +183,16 @@ jobs:
           DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
 
       - name: End SonarQube analysis
-        if: ${{ !cancelled() && env.SONAR_TOKEN != '' }}
+        if: ${{ !cancelled() && steps.sonar.outputs.enabled == 'true' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
-          ${{ runner.temp }}/scanner/dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+          dotnet tool run dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
   decision-records:
     name: Decision records
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -195,6 +209,7 @@ jobs:
   build-frontend:
     name: Build Angular app (Node.js ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     strategy:
@@ -206,6 +221,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -217,13 +234,13 @@ jobs:
       # npm ci installs strictly from package-lock.json instead of resolving
       # ranges from package.json, so builds only ever use the verified,
       # locked dependency versions (Sonar S8543).
-      # CI and the demo workflow use --force to tolerate the Angular 22 peer
-      # dependency ranges. The frontend Docker image build uses plain npm ci.
+      # The demo workflow uses the same flags; the frontend Docker image build
+      # uses plain npm ci.
       # --ignore-scripts is intentionally used to prevent arbitrary npm script
       # execution. The Angular 22 dependency tree is well-known and audited,
       # and all pinned versions are locked in package-lock.json.
       - name: Install dependencies
-        run: npm ci --force --ignore-scripts
+        run: npm ci --ignore-scripts
 
       - name: Build
         run: npm run build

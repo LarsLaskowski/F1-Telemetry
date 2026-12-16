@@ -1,0 +1,18 @@
+# Changes to CI, repository configuration and the build need the maintainer's review.
+/.github/ @LarsLaskowski
+/.config/ @LarsLaskowski
+/Dockerfile @LarsLaskowski
+/.dockerignore @LarsLaskowski
+/F1ServerApp/Dockerfile @LarsLaskowski
+/F1ServerApp/.dockerignore @LarsLaskowski
+/Directory.Build.props @LarsLaskowski
+/Directory.Packages.props @LarsLaskowski
+/global.json @LarsLaskowski
+/F1ServerApp/package.json @LarsLaskowski
+/F1ServerApp/package-lock.json @LarsLaskowski
+/F1ServerApp/nuget.config @LarsLaskowski
+/nuget.config @LarsLaskowski
+/F1ServerApp/conf/ @LarsLaskowski
+/F1ServerApp/docker_entrypoint.sh @LarsLaskowski
+/F1ServerApp/Directory.Build.props @LarsLaskowski
+/F1ServerApp/Directory.Packages.props @LarsLaskowski

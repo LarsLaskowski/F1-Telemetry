@@ -397,11 +397,17 @@ the rates, the subscriptions and the client behavior are described in
     a separate job from `build-test` specifically so a SonarQube-side failure (an
     outage, an expired token, a quota limit) never fails the check that gates
     merging into `main` or, downstream, cutting a release — only `build-test`'s
-    result does. Every SonarQube step, and the restore/build/test steps that feed
-    it, are skipped whenever `SONAR_TOKEN` is empty — which is always true for
+    result does. A first step checks whether `SONAR_TOKEN` is set and publishes the
+    result as a step output; every other SonarQube step, and the restore/build/test
+    steps that feed it, are skipped when it is empty — which is always true for
     Dependabot-triggered and fork-PR runs, since GitHub does not expose repository
     secrets to them; `build-test` still runs and still gates the PR in that case.
-  - `build-frontend` builds `F1ServerApp` with `npm ci --force --ignore-scripts`
+    The token is in the environment of that check step and of the scanner's `begin`
+    and `end` steps only, no longer of the restore, build and test steps (this narrows
+    the exposure, it does not isolate the token from code those steps run). The scanner
+    is the version pinned in `.config/dotnet-tools.json`, installed with
+    `dotnet tool restore`.
+  - `build-frontend` builds `F1ServerApp` with `npm ci --ignore-scripts`
     across a Node.js version matrix (`24`, `26`) and runs the frontend tests with
     `npm test -- --watch=false` (Vitest in jsdom); it also runs `npm run build:demo`, so
     a change that breaks only the demo configuration fails the pull request. The demo workflow uses the same
@@ -409,23 +415,34 @@ the rates, the subscriptions and the client behavior are described in
   - `decision-records` runs `.squad/tools/decision-check.py --require-history
     --tags-fetched` on the full history, so a decision record that a release tag
     contains can only change its status.
+- **Every workflow** sets its token permissions explicitly (`permissions: {}` at workflow
+  level where its jobs differ, each job only what it needs), every checkout drops its
+  credentials (`persist-credentials: false`), every job has a `timeout-minutes`, and every
+  action is pinned to a full commit SHA with a version comment.
 - **CodeQL (`.github/workflows/codeql.yml`)** runs a C#-only security analysis on
   push to `main`, on every pull request, and on a weekly schedule (Mondays,
   04:00 UTC), building the same restricted `F1Server/F1Server.csproj` project set as
   CI.
 - **Release (`.github/workflows/release.yml`)** triggers only on pushing a tag
-  matching `v*.*.*`. It rebuilds and retests the backend — intentionally without any
-  SonarQube step, so a release can never fail or be blocked by SonarQube status;
-  that only runs in CI's `sonar-analyze` job, on `main` pushes and pull requests —
-  then builds and pushes the two [Deployment](#deployment) Docker images independently — server
-  (`networlddev/f1-telemetry`) and web app (`networlddev/f1-telemetry-app`) — each
-  tagged with both the version derived from the tag (`v1.2.3` → `1.2.3`) and
-  `latest`. The workflow pins each image's base layer by resolving
-  `mcr.microsoft.com/dotnet/aspnet:11.0-alpine` and `nginx:1-alpine` to their current
-  digest and passing it in as a `BASE_*_DIGEST` build arg, so a release records the
-  exact base image it was built against rather than floating on a mutable tag. The
-  job finishes by creating a GitHub Release for the tag with auto-generated release
-  notes plus a short list of the two published image references.
+  matching `v*.*.*` and runs three jobs in order, each with only the permissions it needs
+  ([decision record 0026](decisions/0026-releases-publish-from-least-privilege-jobs.md)):
+  - `test` (read-only token) checks that the tagged commit is contained in `main` — if it
+    is not, the workflow fails and no image is pushed (the GitHub Release the maintainer
+    published stays) — and then rebuilds and retests the backend, intentionally without
+    any SonarQube step, so a release can never fail or be blocked by SonarQube status;
+    that only runs in CI's `sonar-analyze` job, on `main` pushes and pull requests.
+  - `images` (read-only token, environment `release`, which holds the Docker Hub secrets)
+    builds and pushes the two [Deployment](#deployment) Docker images independently —
+    server (`networlddev/f1-telemetry`) and web app (`networlddev/f1-telemetry-app`) —
+    each tagged with both the version derived from the tag (`v1.2.3` → `1.2.3`) and
+    `latest`, with provenance (`mode=max`) and SBOM attestations. The job pins each
+    image's base layer by resolving `mcr.microsoft.com/dotnet/aspnet:11.0-alpine` and
+    `nginx:1-alpine` to their current digest and passing it in as a `BASE_*_DIGEST`
+    build arg, so a release records the exact base image it was built against rather
+    than floating on a mutable tag.
+  - `github-release` (the only job with `contents: write`, no checkout) creates or
+    updates the GitHub Release for the tag with auto-generated release notes plus a short
+    list of the two published image references.
 - **Demo (`.github/workflows/demo.yml`)** also triggers on `v*.*.*` tags (and
   manually). It builds the web app with `npm run build:demo` - with the tag's
   version, like the web app image - and deploys it to GitHub Pages. Without demo
