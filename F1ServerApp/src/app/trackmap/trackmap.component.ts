@@ -121,11 +121,13 @@ export class TrackMapComponent implements OnInit, OnDestroy
     if (shapeKey !== this.shapeKey)
     {
       this.geometry.set(null);
+
+      // A retry of the same key keeps its text until the answer arrives
+      this.state.set('loading');
     }
 
     this.shapeKey = shapeKey;
     this.lastShapeRequest = Date.now();
-    this.state.set('loading');
 
     this.shapeSubscription?.unsubscribe();
     this.shapeSubscription = this.http.get<TrackShapePointApiData[]>(this.serviceUrl + 'api/tracks/track/' + trackDbId + '/shape/' + gameVersionDbId).subscribe(

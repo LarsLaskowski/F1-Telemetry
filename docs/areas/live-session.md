@@ -95,7 +95,9 @@ described here as well.
 ### Live view in the web app
 
 - When the web app starts, it connects to the hub at `live` below its base URL with automatic reconnect, listens for
-  `IsLiveSession` and sends `GET api/LiveSession` once, so the polling runs as soon as any browser opened the app.
+  `IsLiveSession` and sends `GET api/LiveSession` once, so the polling runs as soon as any browser opened the app. A
+  failed first connection attempt is repeated on the same connection after 5 seconds and then every 15 seconds until
+  it succeeds; automatic reconnect covers only a connection lost after it was established.
 - The navigation shows a live indicator: it is active and links to the live view (`/livesession`) only while the hub
   connection is established and `isLiveSession` is `true`. While the connection is down, it shows that the live status
   is unavailable.
@@ -114,7 +116,8 @@ described here as well.
 - An outline answered with `404 Not Found`, or one with fewer than 3 points, counts as not learned yet: the map says
   that the outline is learned during the first laps of the session. Any other error shows that the map could not be
   loaded. In both cases the outline is requested again with the first snapshot that arrives at least **30 seconds**
-  after the previous request; there is no timer, so while no snapshot arrives the outline is not requested again.
+  after the previous request; there is no timer, so while no snapshot arrives the outline is not requested again. The
+  shown text stays unchanged while that repeated request is pending.
 - A `null` message removes all cars, the legend and the outline from the map and shows the waiting text; an outline
   request still pending is dropped, so its late answer changes nothing. The next snapshot requests the outline again,
   also for the same track and game version.
@@ -125,7 +128,8 @@ described here as well.
 - Cars with the driver status in garage are not drawn on the map; the legend still lists them, marked as in the
   garage. The legend orders the cars by `carPosition`; cars without a position follow, ordered by `arrayIndex`.
 - Hovering a row of the time table or an entry of the legend highlights that car on the map: it is drawn larger and
-  ringed, and the other cars are dimmed. A hovered legend entry takes precedence over a hovered row.
+  ringed, and the other cars are dimmed. A hovered legend entry takes precedence over a hovered row. A legend entry is also highlighted while it has keyboard
+  focus; the entries are reachable with Tab.
 
 ## Limits and errors
 
