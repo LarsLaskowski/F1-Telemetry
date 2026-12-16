@@ -173,6 +173,61 @@ describe('TrackMapComponent', () =>
     expect((fixture.nativeElement as HTMLElement).querySelector('path.track-outline')).not.toBeNull();
   });
 
+  // Requests the outline again after the retry delay and returns the pending request
+  function requestOutlineAgain(now: ReturnType<typeof vi.spyOn>): ReturnType<HttpTestingController['expectOne']>
+  {
+    // Time stays below a second retry delay while the request is pending (a further snapshot would cancel it)
+    now.mockReturnValue(1000 + TrackMapComponent.retryDelay);
+    signalrService.livePositions.next(createSnapshot(7, 35));
+    fixture.detectChanges();
+
+    return httpTesting.expectOne('http://server/api/tracks/track/7/shape/3');
+  }
+
+  // Acceptance criterion AC1
+  it('keeps the not learned text while the outline is requested again', async () =>
+  {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+
+    signalrService.livePositions.next(createSnapshot(7, 25));
+    httpTesting.expectOne('http://server/api/tracks/track/7/shape/3').flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const request = requestOutlineAgain(now);
+
+    expect(getInfo()).toBe('The track map is learned during the first laps of this session.');
+
+    request.flush(points);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('path.track-outline')).not.toBeNull();
+  });
+
+  // Acceptance criterion AC1
+  it('keeps the failure text while the outline is requested again', async () =>
+  {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+
+    signalrService.livePositions.next(createSnapshot(7, 25));
+    httpTesting.expectOne('http://server/api/tracks/track/7/shape/3').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const request = requestOutlineAgain(now);
+
+    expect(getInfo()).toBe('The track map could not be loaded.');
+
+    request.flush(points);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('path.track-outline')).not.toBeNull();
+  });
+
   it('reports a failed request', async () =>
   {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -291,6 +346,38 @@ describe('TrackMapComponent', () =>
 
     expect(element.querySelector('g.track-car-active')).toBeNull();
     expect(element.querySelector('g.track-car-highlight')).toBeNull();
+  });
+
+  // Acceptance criterion AC3
+  it('makes every legend entry focusable', async () =>
+  {
+    const element = await showMap();
+    const entries = Array.from(element.querySelectorAll<HTMLLIElement>('li.track-legend-entry'));
+
+    expect(entries.length).toBe(3);
+    expect(entries.map(entry => entry.getAttribute('tabindex'))).toEqual(['0', '0', '0']);
+  });
+
+  // Acceptance criterion AC3
+  it('highlights the car of a focused legend entry on the map', async () =>
+  {
+    const element = await showMap();
+    const playerEntry = element.querySelectorAll<HTMLLIElement>('li.track-legend-entry')[2];
+
+    playerEntry.dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('g.track-car-active text')?.textContent).toBe('7');
+    expect(element.querySelector('svg')?.classList).toContain('track-map-highlighting');
+    expect(element.querySelector('g.track-car-highlight')).not.toBeNull();
+    expect(playerEntry.classList).toContain('track-legend-active');
+
+    playerEntry.dispatchEvent(new FocusEvent('blur'));
+    fixture.detectChanges();
+
+    expect(element.querySelector('g.track-car-active')).toBeNull();
+    expect(element.querySelector('g.track-car-highlight')).toBeNull();
+    expect(playerEntry.classList).not.toContain('track-legend-active');
   });
 
   it('highlights the car selected from outside, a hovered legend entry takes precedence', async () =>
