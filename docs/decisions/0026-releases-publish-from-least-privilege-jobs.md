@@ -1,6 +1,6 @@
 # 0026: Releases publish from least-privilege jobs behind the `release` environment
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **Area:** —
 - **Source:** Issue #801

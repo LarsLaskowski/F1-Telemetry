@@ -92,5 +92,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0023](0023-a-subscribing-client-receives-the-current-snapshot.md) | A subscribing client receives the current live positions snapshot from the hub | Accepted | 2026-12-11 |
 | [0024](0024-live-positions-are-sent-per-connection.md) | Live positions are sent per connection, with at most one pending send each | Accepted | 2026-12-11 |
 | [0025](0025-the-demo-data-script-fails-closed.md) | The demo data script fails instead of writing unchecked or incomplete data | Accepted | 2026-12-12 |
-| [0026](0026-releases-publish-from-least-privilege-jobs.md) | Releases publish from least-privilege jobs behind the `release` environment | Proposed | 2026-12-16 |
+| [0026](0026-releases-publish-from-least-privilege-jobs.md) | Releases publish from least-privilege jobs behind the `release` environment | Accepted | 2026-12-16 |
 <!-- project:end index -->
