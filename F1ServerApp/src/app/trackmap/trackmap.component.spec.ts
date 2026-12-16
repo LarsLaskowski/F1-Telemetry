@@ -228,6 +228,45 @@ describe('TrackMapComponent', () =>
     expect((fixture.nativeElement as HTMLElement).querySelector('path.track-outline')).not.toBeNull();
   });
 
+  // Acceptance criterion AC2
+  it('shows the loading text when the track changes after an outline that is not learned', async () =>
+  {
+    signalrService.livePositions.next(createSnapshot(7, 25));
+    httpTesting.expectOne('http://server/api/tracks/track/7/shape/3').flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(getInfo()).toBe('The track map is learned during the first laps of this session.');
+
+    signalrService.livePositions.next(createSnapshot(8, 25));
+    fixture.detectChanges();
+
+    expect(getInfo()).toBe('Loading the track map...');
+
+    httpTesting.expectOne('http://server/api/tracks/track/8/shape/3').flush(points);
+  });
+
+  // Acceptance criterion AC2
+  it('shows the loading text for the first snapshot after a cleared one following an outline that is not learned', async () =>
+  {
+    signalrService.livePositions.next(createSnapshot(7, 25));
+    httpTesting.expectOne('http://server/api/tracks/track/7/shape/3').flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    signalrService.livePositions.next(null);
+    fixture.detectChanges();
+
+    expect(getInfo()).toBe('Waiting for live positions...');
+
+    signalrService.livePositions.next(createSnapshot(7, 25));
+    fixture.detectChanges();
+
+    expect(getInfo()).toBe('Loading the track map...');
+
+    httpTesting.expectOne('http://server/api/tracks/track/7/shape/3').flush(points);
+  });
+
   it('reports a failed request', async () =>
   {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

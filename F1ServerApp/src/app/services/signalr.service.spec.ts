@@ -304,6 +304,19 @@ describe('SignalrService initial start', () =>
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  // Acceptance criterion AC7
+  it('schedules no retry after a successful first start', async () =>
+  {
+    service.startConnection('http://localhost/');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(vi.getTimerCount()).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(firstRetryDelay + retryDelay);
+
+    expect(service.connection.startCalls).toBe(1);
+  });
+
   // Acceptance criterion AC6
   it('clears the pending retry when the connection is stopped', async () =>
   {
