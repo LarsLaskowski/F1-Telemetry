@@ -1,7 +1,7 @@
 # Plan: Harden GitHub Actions workflows (permissions, secrets, pinning, release protection)
 
 Source: Issue #801
-Tier: security — the change narrows CI token permissions, moves secrets out of reach of build steps and changes the trust of the release (environment, `main` check, provenance), all security controls of the build and release.
+Tier: security — the change narrows CI token permissions, removes `SONAR_TOKEN` from the environment of the build and test steps and changes the trust of the release (environment, `main` check, provenance), all security controls of the build and release.
 Security areas touched: CI workflows (`.github/workflows/*.yml`: token permissions, `SONAR_TOKEN` and Docker Hub secrets, action pins, release trust and provenance); repository review configuration (new `.github/CODEOWNERS`); the CI dependency install (`npm ci` flags) and the CI SonarScanner tool (`.config/dotnet-tools.json`)
 
 ## Problem / root cause
@@ -85,7 +85,8 @@ not applicable. All files pass the *Analyzer gate* (actionlint, shellcheck on th
   release` on `images`. The Dev runs the check command in a scratch clone against a commit on `origin/main` (exit 0)
   and one only on a branch (exit 1) and reports both. after merge: the maintainer confirms on the next release that
   the three jobs ran in order (verification issue, step 10).
-- AC3: check: `grep -n SONAR_TOKEN .github/workflows/ci.yml` shows it only under the `env:` of the three steps; CI:
+- AC3: check: `secrets.SONAR_TOKEN` appears exactly three times in `ci.yml`, each under a step-level `env:` (the check
+  step, *Begin*, *End*), and no job-level `env:` holds it (Dev, Reviewer); CI:
   the draft PR's `sonar-analyze` runs all steps and reports to SonarQube Cloud (orchestrator, `sonar-check.py pr <n>`);
   a Dependabot or fork run skips them (read by the Reviewer).
 - AC4: check: `grep -n "uses:" .github/workflows/*.yml | grep -Ev "@[0-9a-f]{40} # v"` prints nothing (Dev, Reviewer).
@@ -125,7 +126,7 @@ three jobs:
 
 1. `test` (name `Test`, `contents: read`, `timeout-minutes: 30`): checkout with `persist-credentials: false` and
    `fetch-depth: 0`; then, before setup-dotnet, a step *Check that the tag is on main*:
-   `if ! git merge-base --is-ancestor HEAD origin/main; then echo "::error::The tagged commit is not contained in main; nothing is published."; exit 1; fi`
+   `if ! git merge-base --is-ancestor HEAD origin/main; then echo "::error::The tagged commit is not contained in main; no image is pushed."; exit 1; fi`
    (`HEAD` is the checked-out tagged commit; a missing `origin/main` makes `git` exit 128, which also fails the step);
    then setup-dotnet, restore, build, test as today.
 2. `images` (name `Build & push images`, `needs: test`, `environment: release`, `contents: read`,
@@ -136,7 +137,7 @@ three jobs:
    checkout, only `softprops/action-gh-release` with the body taking `${{ needs.images.outputs.version }}`.
 
 Runtime details no one can verify before a release (each fails closed): `origin/main` present after `fetch-depth: 0`
-(fact 12 from the source — absent → exit 128, nothing published); `softprops/action-gh-release` without a checkout (fails after the
+(fact 12 from the source — absent → exit 128, no image is pushed); `softprops/action-gh-release` without a checkout (fails after the
 images are pushed — the maintainer re-runs the job, record 0026); the environment created on first use (fact 19).
 
 **`ci.yml` (AC1, AC3, AC5, AC7, AC8, AC10, AC13)** — workflow `permissions: {}`; job ids and names unchanged.
@@ -169,7 +170,9 @@ images are pushed — the maintainer re-runs the job, record 0026); the environm
 maintainer's review.") and one line per pattern, owner `` `@LarsLaskowski` `` (written without backticks in the file):
 `/.github/`, `/.config/`, `/Dockerfile`, `/.dockerignore`, `/F1ServerApp/Dockerfile`, `/F1ServerApp/.dockerignore`,
 `/Directory.Build.props`, `/Directory.Packages.props`, `/global.json`, `/F1ServerApp/package.json`,
-`/F1ServerApp/package-lock.json`, `/F1ServerApp/nuget.config`. The Dev drops a listed path that does not exist.
+`/F1ServerApp/package-lock.json`, `/F1ServerApp/nuget.config`, `/nuget.config` (the server image restores with it),
+`/F1ServerApp/conf/` and `/F1ServerApp/docker_entrypoint.sh` (nginx configuration and entry point of the web app
+image), `/F1ServerApp/Directory.Build.props`, `/F1ServerApp/Directory.Packages.props`. Every path exists on `6d94c4c`.
 
 Layout free for the Dev; no user-visible output.
 
@@ -215,22 +218,28 @@ none — the release process is no area (`docs/areas/README.md`); `docs/areas/de
 
 Written by the Dev once the workflows are final, against them.
 
-- `docs/ARCHITECTURE.md`, *CI/CD & releases*: the `sonar-analyze` bullet — token only in the begin/end steps, skip
-  decided by a check step, scanner from the tool manifest; the `build-frontend` bullet — the npm flags as built
+- `docs/ARCHITECTURE.md`, *CI/CD & releases*: the `sonar-analyze` bullet — the token is no longer in the environment
+  of the restore, build and test steps, only of the begin/end steps (never worded as "build or test code cannot reach
+  it"), skip decided by a check step, scanner from the tool manifest; the `build-frontend` bullet — the npm flags as built
   (AC10 outcome; the "demo workflow uses the same flags" and Docker `npm ci` sentence kept true); a new bullet after
   the workflow list: every workflow sets its permissions explicitly, every checkout drops its credentials, every job
   has a timeout, every action is pinned to a commit SHA; the *Release* bullet — jobs `test` → `images` →
   `github-release`, the `main` check before anything is built, the `release` environment holding the Docker Hub
   secrets, provenance (`mode=max`) and SBOM attestations on both images, `contents: write` only for the release job,
-  link to record 0026; "The job finishes by creating a GitHub Release" → the last job creates or updates it.
-- `docs/CONTRIBUTING.md`, project block `releases`: the tag must be on `main` (the workflow fails otherwise), images
+  link to record 0026; "The job finishes by creating a GitHub Release" → the last job creates or updates it; a tag
+  not on `main` fails the workflow and no image is pushed (the GitHub Release the maintainer published stays).
+- `docs/CONTRIBUTING.md`, project block `releases`: the tag must be on `main` (otherwise the workflow fails and no
+  image is pushed), images
   are published from the `release` environment with provenance and SBOM attestations, then the GitHub Release.
 - `.squad/stack.md` (+0 words), *Frontend* table, *Frontend restore*: the command as built (without `--force` when AC10
   dropped it, and without its parenthesis); the Dev reports the exact text, the orchestrator writes it.
 - PR description (orchestrator, step 10): the manual steps — create environment `release`, move `DOCKERHUB_USERNAME`
   and `DOCKERHUB_TOKEN` into it and delete the repository secrets, limit its deployments to tags `v*.*.*` (optionally
   required reviewers), keep the Docker Hub token a repository-scoped access token; the tag ruleset exists already
-  (fact 7); the related settings findings of *Verified facts*. Label `security`.
+  (fact 7); the related settings findings of *Verified facts*; and verbatim:
+  `- With `.github/CODEOWNERS` naming only the maintainer, a pull request the maintainer opens that touches a
+  code-owned path merges only through the ruleset bypass (GitHub does not count an author's own approval); keep the
+  administrator bypass of `main-Protection` when removing the write role's.` Label `security`.
 
 ## Architecture check
 
@@ -248,17 +257,52 @@ guarantee is touched. `docs/ARCHITECTURE.md` changes as listed above and links r
 - `provenance: mode=max` publishes every build argument; today's are base digests and the version, never a secret.
 - The `images` job still holds the Docker Hub credentials while the Dockerfiles run `dotnet restore`/`npm ci`; those
   run inside BuildKit containers, which do not see the runner's Docker config.
+- The *Build* and *Test* steps of `sonar-analyze` no longer have `SONAR_TOKEN` in their environment, but code they
+  run can still alter the scanner, its engine cache or the JDK that the *End* step runs with the token; the change
+  reduces the token's exposure, it does not isolate it.
+- `sbom: true` makes BuildKit pull its SBOM generator image by a mutable tag on every release; it can falsify only the
+  SBOM, not the image. Pinning it by digest is a follow-up issue (*Security review*).
 
 ## Decision records
 
 - `docs/decisions/0026-releases-publish-from-least-privilege-jobs.md` (Proposed)
+
+## Challenge
+
+Devil's Advocate: no major objection; the four minor ones, all accepted:
+
+1. CODEOWNERS makes every maintainer-authored PR on an owned path merge only through the admin bypass — accepted: the
+   PR description says so in Security's wording (finding 3 below), including that the administrator bypass stays when
+   the write role's is removed.
+2. Step-level `SONAR_TOKEN` narrows, does not isolate — accepted: the `ARCHITECTURE.md` bullet says the token is no
+   longer in the environment of the restore, build and test steps, never that their code cannot reach it; a *Security
+   considerations* bullet states the limit.
+3. AC3's grep fails on the `run:` lines — accepted: the check counts `secrets.SONAR_TOKEN` (three, each under a
+   step-level `env:`, none in a job `env:`).
+4. "nothing is published" is false (the GitHub Release exists, `notify-website` has run) — accepted: the error text is
+   `::error::The tagged commit is not contained in main; no image is pushed.`, the documents use the same wording.
+
+## Security review
+
+1. BLOCKING, CODEOWNERS misses Docker/build configuration — resolved: `/nuget.config`, `/F1ServerApp/conf/`,
+   `/F1ServerApp/docker_entrypoint.sh`, `/F1ServerApp/Directory.Build.props` and `/F1ServerApp/Directory.Packages.props`
+   added (*Approach*); all exist.
+2. Tier line and token-exposure bullet — fixed now: the tier line names the removal of `SONAR_TOKEN` from the build and
+   test steps' environment; the bullet is in *Security considerations* verbatim.
+3. Code-owner bypass in the PR description — fixed now: verbatim under *Documentation updates* (PR description).
+4. Unpinned SBOM generator — follow-up issue (*Out of scope*): it can falsify only the SBOM, AC9 stays as the issue
+   states it, and a digest pin needs its own update path, which Dependabot does not provide; deciding that is its own
+   change. Noted in *Security considerations* and record 0026.
 
 ## Out of scope / follow-ups
 
 - Follow-up issue (orchestrator, step 10): "Sign the release images with cosign" — keyless signing of both images by
   digest (`sigstore/cosign-installer` pinned, `id-token: write` only on the signing job) and an operator section on
   verifying signatures; references #801 and record 0026.
+- Follow-up issue (orchestrator, step 10): "Pin the SBOM generator of the release image builds" — replace `sbom: true`
+  by `attests: type=sbom,generator=docker/buildkit-syft-scanner@sha256:<digest>` on both `build-push-action` steps and
+  decide how the digest stays current (Dependabot does not read it); references #801.
 - Repository settings outside the PR (PR description): the manual steps above, `Build & Test` as a required check,
-  the write role's bypass of the `main` ruleset.
+  the write role's bypass of the `main` ruleset (keeping the administrator bypass).
 - Unchanged by the Product Manager's decision: the `pull_request_target` setup of `fork-scope.yml`, `demo.yml`'s
   `workflow_dispatch`, the Dependabot condition in `ci.yml`.

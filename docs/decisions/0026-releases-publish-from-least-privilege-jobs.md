@@ -45,4 +45,7 @@ mode=max` and `sbom: true` from the `release` environment, and creates the GitHu
   then GitHub creates the environment on first use and the repository secrets keep the release working.
 - A failure in `github-release` leaves pushed images without an updated release text; re-running that job fixes it.
 - The provenance attestation (`mode=max`) records every build argument, so a secret must never be passed as one.
-- Image signing stays open in a follow-up issue.
+- Image signing stays open in a follow-up issue, and so does pinning the SBOM generator that `sbom: true` pulls by a
+  mutable tag (it can falsify only the SBOM).
+- The `main` check runs after the maintainer has published the GitHub Release; a tag not on `main` fails the workflow
+  before any image is pushed, but that release stays.
