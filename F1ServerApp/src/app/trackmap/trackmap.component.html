@@ -19,7 +19,7 @@
     @if (legend().length > 0) {
       <ul class="track-legend" aria-label="Drivers">
         @for (entry of legend(); track entry.arrayIndex) {
-          <li class="track-legend-entry" [class.track-legend-active]="entry.arrayIndex === activeCar()" [class.track-legend-garage]="entry.isInGarage" (mouseenter)="hoverLegendEntry(entry.arrayIndex)" (mouseleave)="hoverLegendEntry(null)">
+          <li class="track-legend-entry" [class.track-legend-active]="entry.arrayIndex === activeCar()" [class.track-legend-garage]="entry.isInGarage" tabindex="0" (mouseenter)="hoverLegendEntry(entry.arrayIndex)" (mouseleave)="hoverLegendEntry(null)" (focus)="hoverLegendEntry(entry.arrayIndex)" (blur)="hoverLegendEntry(null)">
             <span class="track-legend-position">{{ entry.position }}</span>
             <span class="track-legend-dot" [class.track-legend-player]="entry.isPlayer" [style.background-color]="entry.color">{{ entry.label }}</span>
             <span class="track-legend-name">{{ entry.driverName }}</span>

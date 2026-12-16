@@ -88,6 +88,11 @@
   font-weight: bold;
 }
 
+.track-legend-entry:focus-visible {
+  outline: 2px solid #ffd700;
+  outline-offset: -2px;
+}
+
 .track-legend-garage {
   opacity: 0.5;
 }

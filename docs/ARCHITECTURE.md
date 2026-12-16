@@ -337,7 +337,7 @@ the rates, the subscriptions and the client behavior are described in
   the template reads schedules change detection by itself.
 - **Backend communication** is REST via `HttpClient` for request/response data
   plus a dedicated `SignalrService` wrapping `@microsoft/signalr`'s
-  `HubConnectionBuilder` (with automatic reconnect) for the live `/live` hub
+  `HubConnectionBuilder` (with automatic reconnect and a retried initial start) for the live `/live` hub
   feed. Reuse `SignalrService` for any new live-update feature instead of
   opening a second hub connection. The pages are described in
   [Web app](areas/web-app.md).

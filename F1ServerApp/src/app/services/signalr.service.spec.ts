@@ -194,12 +194,6 @@ describe('SignalrService live positions', () =>
   });
 });
 
-// Stops the service; goes through a cast until the service has stopConnection (Dev skeleton), then call it directly
-function stopService(service: SignalrService): Promise<void>
-{
-  return (service as unknown as { stopConnection(): Promise<void> }).stopConnection();
-}
-
 describe('SignalrService initial start', () =>
 {
   const firstRetryDelay = 5000;
@@ -319,7 +313,7 @@ describe('SignalrService initial start', () =>
 
     expect(vi.getTimerCount()).toBe(1);
 
-    await stopService(service);
+    await service.stopConnection();
 
     expect(vi.getTimerCount()).toBe(0);
     expect(service.connection.stopCalls).toBe(1);
@@ -336,7 +330,7 @@ describe('SignalrService initial start', () =>
     service.startConnection('http://localhost/');
     await vi.advanceTimersByTimeAsync(0);
 
-    await stopService(service);
+    await service.stopConnection();
     await vi.advanceTimersByTimeAsync(0);
 
     expect(vi.getTimerCount()).toBe(0);

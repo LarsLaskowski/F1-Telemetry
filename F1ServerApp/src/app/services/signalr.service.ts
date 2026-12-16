@@ -22,7 +22,17 @@ export class SignalrService
   // Latest snapshot of the live positions, only received while at least one component subscribed to them
   public readonly livePositions$: Observable<LivePositionsApiData | null> = this.livePositionsSubject.asObservable();
 
+  // Delay before the second start attempt, and before every further one
+  public static readonly firstStartRetryDelay = 5000;
+  public static readonly startRetryDelay = 15000;
+
   private hubConnection?: signalR.HubConnection;
+
+  // Pending retry of a failed start, at most one at any time
+  private startRetryTimer?: ReturnType<typeof setTimeout>;
+
+  // Set once the connection was stopped; no further start is scheduled
+  private isStopped = false;
 
   // Number of components that subscribed to the live positions
   private livePositionsSubscribers = 0;
@@ -43,6 +53,11 @@ export class SignalrService
 
   public startConnection(baseUrl: string): void
   {
+    if (this.hubConnection !== undefined)
+    {
+      return;
+    }
+
     this.hubConnection = this.createConnection(baseUrl);
 
     this.hubConnection.on('livepositionsupdated', (livePositions: LivePositionsApiData | null) =>
@@ -63,15 +78,18 @@ export class SignalrService
     });
     this.hubConnection.onclose(() => this.hubConnectedSubject.next(false));
 
-    this.hubConnection.start().then(() =>
-    {
-      this.logger.log('Connection started');
+    this.startHub(SignalrService.firstStartRetryDelay);
+  }
 
-      this.hubConnectedSubject.next(true);
+  // Stops the connection and ends the retry of a failed start
+  public stopConnection(): Promise<void>
+  {
+    this.isStopped = true;
 
-      this.joinLivePositions();
-    })
-    .catch(err => console.error('Error while start connection: ' + err))
+    clearTimeout(this.startRetryTimer);
+    this.startRetryTimer = undefined;
+
+    return this.hubConnection?.stop() ?? Promise.resolve();
   }
 
   // Starts receiving the live positions, every call needs a matching call of unsubscribeLivePositions
@@ -134,6 +152,35 @@ export class SignalrService
   protected createConnection(baseUrl: string): signalR.HubConnection
   {
     return new signalR.HubConnectionBuilder().withUrl(baseUrl + 'live', { withCredentials: false }).withAutomaticReconnect().build();
+  }
+
+  // Starts the existing connection; a failed start is repeated after the delay on the same connection, so the registered handlers are kept
+  private startHub(retryDelay: number): void
+  {
+    this.hubConnection?.start().then(() =>
+    {
+      this.logger.log('Connection started');
+
+      this.hubConnectedSubject.next(true);
+
+      this.joinLivePositions();
+    },
+    err =>
+    {
+      console.error('Error while start connection: ' + err);
+
+      if (this.isStopped)
+      {
+        return;
+      }
+
+      this.startRetryTimer = setTimeout(() =>
+      {
+        this.startRetryTimer = undefined;
+
+        this.startHub(SignalrService.startRetryDelay);
+      }, retryDelay);
+    });
   }
 
   // Subscribes the connection to the live positions if a component subscribed and the connection is established
