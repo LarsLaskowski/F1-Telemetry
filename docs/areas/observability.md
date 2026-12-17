@@ -36,7 +36,7 @@ Tempo, Loki or InfluxDB) rely on it.
 - `F1SERVER_OTLP_TARGET` selects where traces go: `3` sends them over OTLP to the traces endpoint, `1` writes them to
   the console instead. Metrics and logs are always sent over OTLP to their endpoint, whatever the target. The service
   Docker image sets `F1SERVER_OTLP_TARGET` to `3`, so there an endpoint variable is all that is needed.
-- At startup the service prints the target and the three endpoints.
+- At startup the service prints the target and the three endpoints, each without user name, password, query or fragment.
 - Settings are read once at startup; changing them needs a restart.
 
 ### Export

@@ -257,18 +257,35 @@ public static class Program
         serviceProvider.GetRequiredService<F1ServerApplicationData>().LoggerFactory?.Dispose();
     }
 
-    // Skeleton: removed with the implementation
-#pragma warning disable RH2003
     /// <summary>
-    /// Writes the start-up lines of the enabled observability configuration
+    /// Writes the start-up lines of the enabled observability configuration; the endpoints are written without user
+    /// info, query and fragment
     /// </summary>
     /// <param name="settings">The <see cref="ObservabilitySettings"/> to describe</param>
     /// <param name="output">The <see cref="TextWriter"/> the lines are written to</param>
     internal static void WriteObservabilitySettings(ObservabilitySettings settings, TextWriter output)
     {
-        throw new NotImplementedException();
+        output.WriteLine("Observability enabled:");
+        output.WriteLine("   Target          : " + settings.Target);
+        output.WriteLine("   Traces endpoint : " + FormatEndpoint(settings.TracesEndpoint));
+        output.WriteLine("   Metrics endpoint: " + FormatEndpoint(settings.MetricsEndpoint));
+        output.WriteLine("   Logging endpoint: " + FormatEndpoint(settings.LoggingEndpoint));
     }
-#pragma warning restore RH2003
+
+    /// <summary>
+    /// Formats an endpoint for output as scheme, host, non-default port and path, without user info, query and fragment
+    /// </summary>
+    /// <param name="endpoint">The endpoint to format, or <c>null</c> when it is not set</param>
+    /// <returns>The formatted endpoint, or an empty string when it is not set</returns>
+    private static string FormatEndpoint(Uri? endpoint)
+    {
+        if (endpoint is null)
+        {
+            return string.Empty;
+        }
+
+        return endpoint.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
+    }
 
     /// <summary>
     /// Initializes and configures a new <see cref="ServiceProvider"/> instance with the required services
@@ -307,11 +324,7 @@ public static class Program
         if (settings.IsEnabled
             && applicationData != null)
         {
-            Console.WriteLine("Observability enabled:");
-            Console.WriteLine("   Target          : " + settings.Target);
-            Console.WriteLine("   Traces endpoint : " + settings.TracesEndpoint);
-            Console.WriteLine("   Metrics endpoint: " + settings.MetricsEndpoint);
-            Console.WriteLine("   Logging endpoint: " + settings.LoggingEndpoint);
+            WriteObservabilitySettings(settings, Console.Out);
 
             observabilityConfig.ConfigureObservability(settings);
 
