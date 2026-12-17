@@ -257,6 +257,19 @@ public static class Program
         serviceProvider.GetRequiredService<F1ServerApplicationData>().LoggerFactory?.Dispose();
     }
 
+    // Skeleton: removed with the implementation
+#pragma warning disable RH2003
+    /// <summary>
+    /// Writes the start-up lines of the enabled observability configuration
+    /// </summary>
+    /// <param name="settings">The <see cref="ObservabilitySettings"/> to describe</param>
+    /// <param name="output">The <see cref="TextWriter"/> the lines are written to</param>
+    internal static void WriteObservabilitySettings(ObservabilitySettings settings, TextWriter output)
+    {
+        throw new NotImplementedException();
+    }
+#pragma warning restore RH2003
+
     /// <summary>
     /// Initializes and configures a new <see cref="ServiceProvider"/> instance with the required services
     /// </summary>
