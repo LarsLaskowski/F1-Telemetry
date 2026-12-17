@@ -154,3 +154,29 @@ untouched.
 ## Out of scope / follow-ups
 
 - The track map's own clearing (decision 0005) and any change of the hub contract.
+
+## Challenge notes
+
+Devil's Advocate, plan mode, issue #743 (`/home/user/F1-Telemetry/specs/issue-743/plan.md`)
+
+The plan holds up. The fix is right: reset on `liveSessionId` `0` when the shown `sessionDbId` is greater than 0, plus the guard on the session-details answer. I checked these claims in the code and they hold:
+- Facts 1, 3, 4 and 6: `F1ServerApplicationData.cs:114-119`, `PacketProcessor.cs:615-618, 653-659, 773-808, 816-857`, `LiveSessionController.cs:58-73`, `signalr.service.ts:14,129-138`.
+- The only caller of `addLiveSessionListener` is `app.component.ts:30`.
+- A new `LiveSessionViewData` sends no requests: the `SessionViewData` constructor only stores the client and URL (`sessionviewdata.ts:57-61`).
+- Decision 0027 already exists.
+
+There are two minor objections.
+
+**1. minor: at a session start the view almost never sees id `0`.** Fact 2 says id `0` is visible "apart from one tick", which overstates it. The tests and the area text should not rely on it. Why minor: the fix still covers the case that stays stale indefinitely; only the stated reasoning and one test are missing.
+- The clear and the new id are set while one Session packet is processed:
+  - `PacketProcessor.cs:547` `CheckNewSession` calls `ClearLiveSession`.
+  - `:551` and `:592` then run `SessionProcessor.Process` on the same packet.
+  - That stores the row (`SessionProcessor.cs:335`) and creates `CurrentSession` with its `DbId` (`:236-238`, called at `:596`).
+  - `PacketProcessor.cs:615-618` then sets `LiveSessionId` and `LiveSessionData` to the new session.
+- So id `0` lasts only as long as one database insert. The 1-second polling (`TimerManager.cs:13,18`) normally reports old id X and then new id Y directly.
+- What actually stays stale is the removal of an invalid session: on success `Session` becomes null (`PacketProcessor.cs:794`), so nothing sets the id again.
+- Instruction for Tester and Dev: keep AC1–AC5. Also add a test for the guard's second purpose that the plan names ("and of any earlier session"): show session X, leave X's `GET api/sessions/session/{X}` pending, push data of Y through the data listener with no `0` emission, then answer X's request. Assert that the headline does not show X's details and that Y's details request is applied.
+- Instruction for the Dev: in `docs/areas/live-session.md` and decision 0027, describe the reset as triggered by id `0`. Do not present it as what a new session start normally causes.
+
+**2. minor: AC1 is ambiguous.** It says "empty game version, track, formula and session type of the session details", which can be read as "the values from the session details". Why minor: the Tester can follow the intent without a plan change.
+- Instruction for the Tester: assert the defaults of a new object. In `livesessionviewdata.ts:9-30`: `sessionDbId` `0`, `weatherCondition`, `fastestLap`, `fastestLapDriver` and `sessionTimeLeft` all `""`. In `sessionviewdata.ts:35-39`: `gameVersion`, `track`, `formulaType` and `sessionType` all `""`. Also `timeTable` has length 0 and `highlightedCar` is `null`.
