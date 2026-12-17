@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, Inject, OnDestroy, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { SignalrService } from '../services/signalr.service';
 import { SessionViewApiData } from '../data/sessiondata_api';
 import { SessionLiveViewApiData } from '../data/livesessiondata_api';
@@ -27,6 +28,7 @@ export class LiveSessionComponent implements OnInit, OnDestroy
   public highlightedCar: number | null = null;
   private readonly http!: HttpClient;
   private readonly serviceUrl!: string;
+  private liveSessionIdSubscription: Subscription | null = null;
   private readonly onLiveSessionDataUpdated = (liveSessionApiData: SessionLiveViewApiData) => { this.handleLiveSessionDataUpdated(liveSessionApiData); };
 
   // Constructor
@@ -41,6 +43,7 @@ export class LiveSessionComponent implements OnInit, OnDestroy
   ngOnInit()
   {
     this.liveSessionService.addLiveSessionDataListener(this.onLiveSessionDataUpdated);
+    this.liveSessionIdSubscription = this.liveSessionService.liveSessionId$.subscribe((liveSessionId) => { this.handleLiveSessionIdChanged(liveSessionId); });
 
     this.http.get<SessionLiveViewApiData>(this.serviceUrl + 'api/livesessiondata/').subscribe(
     {
@@ -57,6 +60,8 @@ export class LiveSessionComponent implements OnInit, OnDestroy
   ngOnDestroy()
   {
     this.liveSessionService.removeLiveSessionDataListener(this.onLiveSessionDataUpdated);
+    this.liveSessionIdSubscription?.unsubscribe();
+    this.liveSessionIdSubscription = null;
   }
 
   // Highlight a driver on the track map, null ends the highlight
@@ -102,6 +107,24 @@ export class LiveSessionComponent implements OnInit, OnDestroy
     this.timeTable = timeTable;
   }
 
+  // The server reports live session id 0 once it cleared the live session data, so a view that shows a stored session resets
+  private handleLiveSessionIdChanged(liveSessionId: number): void
+  {
+    if (liveSessionId === 0 && this.liveSession.sessionDbId > 0)
+    {
+      this.resetView();
+    }
+  }
+
+  // Show the view as it is before the first live session data arrives
+  private resetView(): void
+  {
+    this.liveSession = new LiveSessionViewData(this.http, this.serviceUrl);
+    this.timeTable = [];
+    this.highlightedCar = null;
+    this.changeDetector.markForCheck();
+  }
+
   // Handle a live session data update pushed by the SignalR hub
   private handleLiveSessionDataUpdated(liveSessionApiData: SessionLiveViewApiData)
   {
@@ -133,7 +156,7 @@ export class LiveSessionComponent implements OnInit, OnDestroy
     {
       next: (sessionApiData) =>
       {
-        if (sessionApiData)
+        if (sessionApiData && this.liveSession.sessionDbId === sessionDbId)
         {
           this.liveSession.setSessionApiData(sessionApiData, () => this.changeDetector.markForCheck());
           this.changeDetector.markForCheck();
