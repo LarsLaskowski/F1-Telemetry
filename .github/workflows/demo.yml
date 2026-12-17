@@ -18,6 +18,7 @@ jobs:
   build:
     name: Build demo
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       has-demo-data: ${{ steps.demo-data.outputs.available }}
     defaults:
@@ -26,6 +27,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The demo needs the data exported with demo/export-demo-data.mjs, without it nothing is published
       - name: Check demo data
@@ -48,7 +51,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.demo-data.outputs.available == 'true'
-        run: npm ci --force --ignore-scripts
+        run: npm ci --ignore-scripts
 
       # Same as the release images, the footer shows the version of the tag
       - name: Set version from tag
@@ -70,6 +73,7 @@ jobs:
     needs: build
     if: needs.build.outputs.has-demo-data == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write

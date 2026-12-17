@@ -5,8 +5,7 @@ on:
     tags:
       - 'v*.*.*'
 
-permissions:
-  contents: write
+permissions: {}
 
 env:
   SERVER_REPOSITORY: networlddev/f1-telemetry
@@ -16,16 +15,26 @@ env:
   APP_CONTEXT: F1ServerApp
 
 jobs:
-  release:
-    name: Build, Push & Release
+  test:
+    name: Test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # all branches, so origin/main exists for the check below
 
-      - name: Derive version from tag
-        id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      # A tag on a commit that is not in main is a mistake; fail before anything is built or pushed.
+      - name: Check that the tag is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tagged commit is not contained in main; no image is pushed."
+            exit 1
+          fi
 
       - name: Install .NET 11 SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -35,7 +44,7 @@ jobs:
       # Restore/build the backend entry points explicitly; a solution-wide build
       # would pull in the Windows-only WPF client and the Angular .esproj, which
       # fail on the Linux runner. The images themselves are built from the
-      # Dockerfiles in the steps below.
+      # Dockerfiles in the images job.
       - name: Restore
         run: |
           dotnet restore F1Server/F1Server.csproj
@@ -52,6 +61,27 @@ jobs:
           -c Release --no-build
           --logger trx
           --results-directory ${{ runner.temp }}/TestResults
+
+  images:
+    name: Build & push images
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Holds the Docker Hub secrets (docs/decisions/0026-releases-publish-from-least-privilege-jobs.md)
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Derive version from tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to Docker Hub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -78,6 +108,8 @@ jobs:
           context: .
           file: ${{ env.SERVER_DOCKERFILE }}
           push: true
+          provenance: mode=max
+          sbom: true
           build-args: |
             BASE_RUNTIME_DIGEST=${{ steps.basedigest.outputs.runtime }}
             VERSION=${{ steps.version.outputs.version }}
@@ -91,6 +123,8 @@ jobs:
           context: ${{ env.APP_CONTEXT }}
           file: ${{ env.APP_DOCKERFILE }}
           push: true
+          provenance: mode=max
+          sbom: true
           build-args: |
             BASE_NGINX_DIGEST=${{ steps.basedigest.outputs.nginx }}
             VERSION=${{ steps.version.outputs.version }}
@@ -98,6 +132,14 @@ jobs:
             ${{ env.APP_REPOSITORY }}:${{ steps.version.outputs.version }}
             ${{ env.APP_REPOSITORY }}:latest
 
+  github-release:
+    name: Create GitHub Release
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
@@ -106,5 +148,5 @@ jobs:
           body: |
             Docker images:
 
-            - Server: `${{ env.SERVER_REPOSITORY }}:${{ steps.version.outputs.version }}`
-            - Web app: `${{ env.APP_REPOSITORY }}:${{ steps.version.outputs.version }}`
+            - Server: `${{ env.SERVER_REPOSITORY }}:${{ needs.images.outputs.version }}`
+            - Web app: `${{ env.APP_REPOSITORY }}:${{ needs.images.outputs.version }}`

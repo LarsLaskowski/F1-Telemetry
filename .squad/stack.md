@@ -72,7 +72,7 @@ them in the *Build Angular app* job (`.github/workflows/ci.yml`):
 
 | Name | Command |
 | ---- | ------- |
-| *Frontend restore* | `npm ci --force --ignore-scripts` (`--force` tolerates the Angular 22 peer ranges) |
+| *Frontend restore* | `npm ci --ignore-scripts` |
 | *Frontend build* | `npm run build` |
 | *Frontend demo build* | `npm run build:demo` (the `demo` configuration compiles the demo files that `npm run build` and the tests never reach; CI runs it after *Frontend build*) |
 | *Frontend test* | `npm test -- --watch=false` (Vitest in jsdom, no browser) |
