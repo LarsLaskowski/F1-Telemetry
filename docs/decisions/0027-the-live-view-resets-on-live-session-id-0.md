@@ -1,6 +1,6 @@
 # 0027: The live view resets when the live session id is 0
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-17
 - **Area:** Live session
 - **Source:** Issue #743
