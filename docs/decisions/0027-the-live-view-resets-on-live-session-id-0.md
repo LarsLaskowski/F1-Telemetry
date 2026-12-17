@@ -9,7 +9,8 @@
 ## Context
 
 Since #725 the server clears the live session data together with the live session id when a new session starts or an
-invalid session is removed, and then sends no `LiveSessionDataUpdated` until the next session's data exists. The web
+invalid session is removed (a new session sets its own id within the same packet, so the id `0` stays visible mainly
+after the removal of an invalid session), and then sends no `LiveSessionDataUpdated` until the next session's data exists. The web
 app's live view took its data only from that message and from its first `GET api/LiveSessionData`, so an open view kept
 the previous session on screen. The server sets the id and the data only together and clears them together, and it
 repeats `IsLiveSession` with the current id every second. The live positions had the same gap, closed by

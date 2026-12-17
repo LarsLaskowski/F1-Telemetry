@@ -106,6 +106,11 @@ described here as well.
   time, and a time table in the order of `timeTable`, numbered from 1. It loads the session details
   (`GET api/Sessions/Session/{id}`) once when `dbId` changes to another session and once when the session becomes
   finished.
+- When `IsLiveSession` reports `liveSessionId` `0` while the live view shows a stored session (the server clears
+  the id and the data together, for example when it removes an invalid session), the view clears everything it
+  shows, as when it opens: headline, weather, temperatures, fastest lap, remaining time, time table and highlight. A
+  session-details answer still pending is dropped, and the next session shows once its data arrives. See
+  [decision 0027](../decisions/0027-the-live-view-resets-on-live-session-id-0.md).
 - The track map on the live view receives the live positions only while it is shown: the app subscribes
   when the first component needs the positions and the connection is established, unsubscribes when the
   last one is gone, and subscribes again after every automatic reconnect. Positions that arrive while no component
@@ -147,6 +152,7 @@ described here as well.
 - [0005: A cleared live positions snapshot is sent as null](../decisions/0005-cleared-live-positions-are-sent-as-null.md)
 - [0024: Live positions are sent per connection](../decisions/0024-live-positions-are-sent-per-connection.md)
 - [0023: A subscribing client receives the current snapshot](../decisions/0023-a-subscribing-client-receives-the-current-snapshot.md)
+- [0027: The live view resets when the live session id is 0](../decisions/0027-the-live-view-resets-on-live-session-id-0.md)
 
 ## Not here
 
