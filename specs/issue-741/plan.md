@@ -144,3 +144,24 @@ printed.
   container logs, contrary to 'Passwords and tokens are never printed'. The value is not parsed as a `Uri` today;
   print it redacted like the OTLP endpoints (#741) when it parses as an absolute URL, and only its host otherwise.
   Security area: Logging of external data." Labels: robustness, security.
+
+## Challenge notes
+
+Devil's Advocate, plan mode, specs/issue-741/plan.md
+
+I checked the plan's claims against the code and they hold:
+- **Print sites:** the endpoints are printed by string concatenation of `Uri?` values, at /home/user/F1-Telemetry/F1Server/Program.cs:299-301.
+- **Validation:** `ReadEndpoint` (/home/user/F1-Telemetry/F1Server.Observability/ObservabilitySettings.cs:132-136) checks only that the URL is absolute and http or https. So a URL with user info passes. Its error line names only the variable, never the value, so that path does not leak.
+- **No other leak of these values:** apart from the start-up lines, the endpoints only reach the exporter options (ObservabilityConfiguration.cs:66-68, 97, 140, 183; WebHosting.cs:98-132). No sibling path prints them.
+- **Target value:** with target 3, `TracingTarget` prints as `OpenTelemetry` (TracingTarget.cs:21), so AC2's expected line is right.
+- **Test access:** `InternalsVisibleTo` is at Program.cs:14.
+- **The plan's own choices are reasonable:**
+  - Moving the printing into a testable writer and using one formatting helper is the least invasive option.
+  - Leaving the export path unchanged is right.
+  - Making the InfluxDB host leak (Program.cs:351) a follow-up keeps the scope as the issue sets it.
+  - The security tier is right.
+- **Not run here:** dotnet is not installed in this environment, so I could not check the exact `GetComponents` output (fact 5). The plan already marks it unverified and makes the AC1 and AC2 tests the check, which is enough.
+
+Objections:
+
+1. minor: In the AC1 row `http://us%65r:s%40cret@otel:4317`, the check that the output does not contain `secret`, `user`, `pw` or `token` proves nothing. The input does not literally contain `secret` or `user`, so that check passes even when the user info is printed. Instruction for the Tester: in that row, assert that the output contains neither `us%65r` nor `s%40cret`, nor their decoded forms `user` and `s@cret`, in addition to the exact endpoint line `http://otel:4317/`.
