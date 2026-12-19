@@ -52,7 +52,7 @@ profile and owned by this repository: keep it true when the build changes.
 
 | Name | Command |
 | ---- | ------- |
-| *Restore* | `dotnet restore F1Server.slnx` |
+| *Restore* | `dotnet restore F1Server.slnx && dotnet tool restore` |
 | *Format* (in the squad: by the member that changed the files, `.squad/team.md`) | `dotnet tool run reihitsu-format --force ./` |
 | *Format check* | `dotnet tool run reihitsu-format --check ./` |
 | *Build* | `dotnet build F1Server.slnx -c Release --no-restore` |
