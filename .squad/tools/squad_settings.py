@@ -61,7 +61,7 @@ COVERAGE_PATHSPECS = ["F1Server/*.cs", "F1Server.Core/*.cs", "F1Server.Data/*.cs
 # the EF Core migrations (sonar.exclusions) and the startup wiring (sonar.coverage.exclusions)
 COVERAGE_EXCLUDES = ["**/Migrations/*.cs", "F1Server/Program.cs", "F1Server.WebApi/WebHosting.cs",
                      "F1Server.Observability/ObservabilityConfiguration.cs"]
-COVERAGE_TEST_PATHSPECS = ["F1Server.Tests/*"]  # a diff touching these is gated on overall coverage too
+COVERAGE_TEST_PATHSPECS = ["F1Server.Tests/*", "F1ServerApp/*.spec.ts"]  # a diff touching these is gated on overall coverage too
 
 # Size warnings (config-check.py, plan-check.py, decision-check.py): a file or a change past its limit is reported with
 # what it needs.
