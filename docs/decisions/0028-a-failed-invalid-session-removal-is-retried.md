@@ -1,6 +1,6 @@
 # 0028: A failed invalid-session removal is retried with the Participants packets
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Area:** Telemetry ingestion
 - **Source:** Issue #744
