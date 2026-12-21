@@ -69,6 +69,11 @@ public class PacketProcessorFailedRemovalTests
     /// </summary>
     private const ulong FinalClassificationSessionId = 7440000000000009;
 
+    /// <summary>
+    /// Unique session identifier of the test sending a session packet after a failed removal
+    /// </summary>
+    private const ulong SessionPacketSessionId = 7440000000000010;
+
     #endregion // Constants
 
     #region Static methods
@@ -207,6 +212,28 @@ public class PacketProcessorFailedRemovalTests
             Assert.IsNull(packetProcessor.Session, "Session runtime data was not cleared after the successful retry!");
             Assert.AreEqual(0, CountSessions(sessionDbId), "The successful retry must remove the session from the database!");
             Assert.AreEqual(versionBeforeRetry + 1, appData.SessionListVersion, "The successful retry must increment the session list version once!");
+        }
+    }
+
+    /// <summary>
+    /// A packet other than a participants packet must not try a failed removal again
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void PacketProcessorProcessPacketSessionPacketAfterFailedRemovalStartsNoAttempt()
+    {
+        var appData = new F1ServerApplicationData();
+
+        using (var packetProcessor = new FailingRemovalPacketProcessor(appData, 1))
+        {
+            var sessionDbId = PacketProcessorTestPackets.StartSession(packetProcessor, SessionPacketSessionId);
+
+            ProcessNetworkGameParticipants(packetProcessor, SessionPacketSessionId);
+
+            packetProcessor.ProcessPacket(PacketProcessorTestPackets.GetPacketData("F1-2025-MelbourneRace-Session.packet", SessionPacketSessionId));
+
+            Assert.AreEqual(1, packetProcessor.RemovalAttemptCount, "A session packet must start no removal attempt!");
+            Assert.AreEqual(1, CountSessions(sessionDbId), "The session whose removal failed must still be stored!");
         }
     }
 
