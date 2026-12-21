@@ -94,4 +94,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0025](0025-the-demo-data-script-fails-closed.md) | The demo data script fails instead of writing unchecked or incomplete data | Accepted | 2026-12-12 |
 | [0026](0026-releases-publish-from-least-privilege-jobs.md) | Releases publish from least-privilege jobs behind the `release` environment | Accepted | 2026-12-16 |
 | [0027](0027-the-live-view-resets-on-live-session-id-0.md) | The live view resets when the live session id is 0 | Accepted | 2026-12-17 |
+| [0028](0028-a-failed-invalid-session-removal-is-retried.md) | A failed invalid-session removal is retried with the Participants packets | Proposed | 2026-12-21 |
 <!-- project:end index -->
