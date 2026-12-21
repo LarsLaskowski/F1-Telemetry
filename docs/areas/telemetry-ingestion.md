@@ -95,7 +95,11 @@ specification `docs/F1 20XX Telemetry.md`):
   the session code and the track number, and nothing of the session is evaluated until the session id changes.
 - A recorded session in which a Participants packet names a car of the multiplayer team (team id `41`) is a network
   game too: recording of it stops with that packet, and the session is removed with its car telemetry, laps, final
-  classifications, participants and session attributes.
+  classifications, participants and session attributes. When that removal fails, it stays due: it is tried again with
+  each Participants packet of that session and once more when the next session starts
+  ([decision 0028](../decisions/0028-a-failed-invalid-session-removal-is-retried.md)). A failed attempt can leave the
+  session partly removed; a later attempt completes it. If the last one fails, the server does not try again and what
+  is left stays stored.
 - From F1 2021 on, the packets that follow the end of a recorded session are held back when a packet other than the
   Final Classification packet ended it. Holding back ends with the Final Classification packet, which is evaluated
   first, or with the first packet of another session, which is evaluated after the held packets; the held packets
@@ -166,6 +170,7 @@ specification `docs/F1 20XX Telemetry.md`):
 - [0008: Time trial sessions stay unrecorded and the time trial processor is removed](../decisions/0008-time-trial-processor-removed.md)
 - [0009: Sessions on unknown tracks are not recorded](../decisions/0009-sessions-on-unknown-tracks-are-not-recorded.md)
 - [0010: Packets held back after a session end are released by the next session](../decisions/0010-held-back-packets-are-released-by-the-next-session.md)
+- [0028: A failed invalid-session removal is retried with the Participants packets](../decisions/0028-a-failed-invalid-session-removal-is-retried.md)
 
 ## Not here
 

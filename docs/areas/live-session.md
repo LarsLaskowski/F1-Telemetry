@@ -35,13 +35,14 @@ described here as well.
   `IsLiveSession` to every connected client, so a client that connects later receives the current state within a
   second. When live session data exists, the same tick also sends `LiveSessionDataUpdated` with the current data.
 - `isLiveSession` is `true` from the first Session packet of a new session that the server records until that
-  session ends or is removed as invalid, and `false` otherwise (see [Sessions](sessions.md) for which sessions are
-  recorded, when a session ends and when it is invalid).
+  session ends or is recognized as invalid, and `false` otherwise (see [Sessions](sessions.md) for which sessions are
+  recorded and when a session ends, and [Telemetry ingestion](telemetry-ingestion.md#session-change-detection) for
+  when it is invalid).
 - `liveSessionId` is the database id of the live session once it is stored, and `0` from the start of a new session
   until then. It keeps its value after the session ended, until the next session starts.
-- The live session data is cleared together with `liveSessionId` when a new session starts and when an invalid
-  session is removed: `GET api/LiveSessionData` then answers default values and no `LiveSessionDataUpdated` is sent
-  until the data of the next session exists. After a session ended its data stays until the next session starts.
+- The live session data is cleared together with `liveSessionId` when a new session starts and when a session is
+  recognized as invalid, also while its removal still fails: `GET api/LiveSessionData` then answers default values and
+  no `LiveSessionDataUpdated` is sent until the data of the next session exists. After a session ended its data stays until the next session starts.
 - A failure to send a message is logged and does not stop the polling.
 
 ### Live session data
@@ -73,7 +74,7 @@ described here as well.
   that does not read) skips the snapshots until that send completes and then receives the latest one; it delays no
   other connection ([decision 0024](../decisions/0024-live-positions-are-sent-per-connection.md)). A failure to send is
   logged once; the next snapshot is sent as usual.
-- When the snapshot is cleared (a session ended or started, or an invalid session was removed), the server sends
+- When the snapshot is cleared (a session ended or started, or was recognized as invalid), the server sends
   `LivePositionsUpdated` once with `null` instead of a snapshot; it sends nothing while it never had a snapshot.
 - When a client subscribes, the server sends it the current snapshot at once, so a client joining while the session time
   stands still, for example during a pause, draws the cars without waiting. Nothing is sent when there is no snapshot.
@@ -89,8 +90,8 @@ described here as well.
   player of the sending game), and `positionX` and `positionZ`, the world coordinates of the game in meters on the
   ground plane.
 - `driverStatus` is a number: `0` unknown, `1` in garage, `2` flying lap, `3` in lap, `4` out lap, `5` on track.
-- The current snapshot is cleared when a new session starts, when a session ends and when an invalid session is
-  removed. The next snapshot is sent once the next recorded session produces one.
+- The current snapshot is cleared when a new session starts, when a session ends and when a session is recognized as
+  invalid, also while its removal still fails. The next snapshot is sent once the next recorded session produces one.
 
 ### Live view in the web app
 
@@ -107,7 +108,7 @@ described here as well.
   (`GET api/Sessions/Session/{id}`) once when `dbId` changes to another session and once when the session becomes
   finished.
 - When `IsLiveSession` reports `liveSessionId` `0` while the live view shows a stored session (the server clears
-  the id and the data together, for example when it removes an invalid session), the view clears everything it
+  the id and the data together, for example when it recognizes a session as invalid), the view clears everything it
   shows, as when it opens: headline, weather, temperatures, fastest lap, remaining time, time table and highlight. A
   session-details answer still pending is dropped, and the next session shows once its data arrives. See
   [decision 0027](../decisions/0027-the-live-view-resets-on-live-session-id-0.md).
