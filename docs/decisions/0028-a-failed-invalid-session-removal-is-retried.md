@@ -16,8 +16,9 @@ attempt against a database that does not answer delays the packets behind it.
 ## Options considered
 
 1. **Retry with each Participants packet of the session and once when the next session starts** — the game sends that
-   packet every 5 seconds, which bounds the attempts without a timer and stays deterministic in replays; no attempt
-   follows once the next session has started or the service has stopped.
+   packet only every 5 seconds, which keeps the attempts few without a timer (packets that queued up or are replayed
+   faster are tried back to back) and stays deterministic in replays; no attempt follows once the next session has
+   started or the service has stopped.
 2. **No retry, only keep the live data cleared** — simplest, but one short failure keeps the session stored for good.
 3. **Retry with every packet** — removes the session soonest, but floods a failing database and the log and stalls
    packet processing.
@@ -36,5 +37,7 @@ live nor finished. The rules are in [Telemetry ingestion](../areas/telemetry-ing
 
 - A database failure shorter than the session no longer leaves an invalid session behind.
 - A failed attempt can leave the session partly removed; the next one completes it.
-- If the last attempt fails, the session stays stored as unfinished: it is not in the session list, but the endpoints
-  that return unfinished sessions show it until it is deleted. A background retry (option 4) would close that gap.
+- If the last attempt fails, the session stays stored as unfinished and is not tried again: it is not in the session
+  list, but the endpoints that return unfinished sessions show it until it is deleted. If its session id returns while
+  the service is still running, it is recorded again and can be finished. A background retry (option 4) would close that
+  gap.
