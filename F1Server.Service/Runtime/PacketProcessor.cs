@@ -251,6 +251,22 @@ internal class PacketProcessor : IDisposable
                                                    new KeyValuePair<string, object?>("ErrorType", processor.LastExceptionType));
     }
 
+    /// <summary>
+    /// Removes a session with everything that references it, stopping at the first failure
+    /// </summary>
+    /// <param name="dbFactory">Repository factory</param>
+    /// <param name="sessionDbId">Database id of the session</param>
+    /// <returns>Is the session removed?</returns>
+    internal virtual bool RemoveSessionWithDependants(RepositoryFactory dbFactory, long sessionDbId)
+    {
+        return dbFactory.GetRepository<CarTelemetryRepository>()!.RemoveBySessionId(sessionDbId)
+               && dbFactory.GetRepository<LapRepository>()!.RemoveWhere(l => l.SessionId == sessionDbId) >= 0
+               && dbFactory.GetRepository<FinalClassificationRepository>()!.RemoveWhere(f => f.SessionId == sessionDbId) >= 0
+               && dbFactory.GetRepository<ParticipantRepository>()!.RemoveWhere(p => p.SessionId == sessionDbId) >= 0
+               && dbFactory.GetRepository<SessionAttributesRepository>()!.RemoveWhere(a => a.SessionId == sessionDbId) >= 0
+               && dbFactory.GetRepository<SessionRepository>()!.Remove(s => s.Id == sessionDbId);
+    }
+
     #endregion // Methods
 
     #region Private methods
@@ -307,22 +323,6 @@ internal class PacketProcessor : IDisposable
                                                                              obj.MinorVersion = minorVersion > game.MinorVersion ? minorVersion : game.MinorVersion;
                                                                              obj.LastUsed = DateTime.UtcNow;
                                                                          }) == true;
-    }
-
-    /// <summary>
-    /// Removes a session with everything that references it, stopping at the first failure
-    /// </summary>
-    /// <param name="dbFactory">Repository factory</param>
-    /// <param name="sessionDbId">Database id of the session</param>
-    /// <returns>Is the session removed?</returns>
-    private static bool RemoveSessionWithDependants(RepositoryFactory dbFactory, long sessionDbId)
-    {
-        return dbFactory.GetRepository<CarTelemetryRepository>()!.RemoveBySessionId(sessionDbId)
-               && dbFactory.GetRepository<LapRepository>()!.RemoveWhere(l => l.SessionId == sessionDbId) >= 0
-               && dbFactory.GetRepository<FinalClassificationRepository>()!.RemoveWhere(f => f.SessionId == sessionDbId) >= 0
-               && dbFactory.GetRepository<ParticipantRepository>()!.RemoveWhere(p => p.SessionId == sessionDbId) >= 0
-               && dbFactory.GetRepository<SessionAttributesRepository>()!.RemoveWhere(a => a.SessionId == sessionDbId) >= 0
-               && dbFactory.GetRepository<SessionRepository>()!.Remove(s => s.Id == sessionDbId);
     }
 
     /// <summary>
