@@ -35,12 +35,22 @@ internal static class PacketProcessorTestPackets
     /// <returns>Packet processor instance</returns>
     public static PacketProcessor CreatePacketProcessor(F1ServerApplicationData appData)
     {
+        return new PacketProcessor(CreateServiceProvider(appData), true);
+    }
+
+    /// <summary>
+    /// Creates the isolated service provider of a packet processor
+    /// </summary>
+    /// <param name="appData">Application data shared with the packet processor</param>
+    /// <returns>Service provider</returns>
+    public static IServiceProvider CreateServiceProvider(F1ServerApplicationData appData)
+    {
         var services = new ServiceCollection();
 
         services.AddSingleton(appData);
         services.AddSingleton(new PacketAnalyzer());
 
-        return new PacketProcessor(services.BuildServiceProvider(), true);
+        return services.BuildServiceProvider();
     }
 
     /// <summary>
