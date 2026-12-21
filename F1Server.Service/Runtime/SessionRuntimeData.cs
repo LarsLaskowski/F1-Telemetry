@@ -37,7 +37,7 @@ public class SessionRuntimeData : ISessionRuntimeData
     /// <summary>
     /// Session information
     /// </summary>
-    public LiveSessionData CurrentSession { get; set; }
+    public LiveSessionData CurrentSession { get; set; } = null!;
 
     /// <summary>
     /// Recorder learning the track shape, <see langword="null"/> if the shape of the track is already known or the track is not known yet
@@ -83,7 +83,7 @@ public class SessionRuntimeData : ISessionRuntimeData
     public bool IsRecordable { get; set; }
 
     /// <summary>
-    /// Flag to remove session from database
+    /// Flag to remove session from database, set until the session was removed
     /// </summary>
     public bool IsInvalidSession { get; set; }
 

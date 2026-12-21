@@ -70,6 +70,8 @@ where it lives and what it stands in for; how it behaves is read in its code.
   (`LoadCount`) and failing the first given number of them.
 - `FailingTrackService` — `F1Server.Tests/WebApi/Controllers/`; a `TrackService` whose track shape deletion fails
   (`DeleteTrackShapeAsync` returns −1) without deleting anything.
+- `FailingRemovalPacketProcessor` — `F1Server.Tests/Runtime/`; a `PacketProcessor` counting its invalid-session
+  removals (`RemovalAttemptCount`) and failing the first given number of them, reported or by exception.
 - `RecordingTelemetryWriter` — `F1Server.Tests/Processors/`; an `ITelemetryWriter` counting the written data.
 - `ThrowingJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` that fails.
 - `GatedJob` — `F1Server.Tests/Runtime/`; an `IDatabaseWriterJob` holding the consumer until `Release()`, to check state while later jobs are pending.

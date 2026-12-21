@@ -70,6 +70,9 @@ processors under `F1Server.Service/Processors` and the controllers `Sessions`, `
 
 - A recorded session is **finished** when the session end event (`SEND`) or a Final Classification packet arrives while
   it is being recorded. The finished flag is stored with the session.
+- A session whose removal as a network game is still due
+  ([Telemetry ingestion](telemetry-ingestion.md#session-change-detection)) is not marked finished by either of them,
+  so its end does not add it to the session list.
 - After a session is finished, no participants, live lap data or car telemetry are recorded for it any more; the lap
   history and the final classification are still processed.
 - A session that never receives either of them stays stored as unfinished. Unfinished sessions are left out of the
