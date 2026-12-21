@@ -546,6 +546,8 @@ internal class PacketProcessor : IDisposable
             // Waiting for a new session?
             CheckNewSession(packetData.PacketHeader.PacketType, packetContent as SessionData);
 
+            RetryRemovalOfInvalidSession(packetData.PacketHeader.PacketType);
+
             if (Session != null && (Session.IsRecordable == true || Session.CurrentSession == null))
             {
                 isProcessed = ProcessPacket(packetData.PacketHeader, packetContent);
@@ -561,11 +563,16 @@ internal class PacketProcessor : IDisposable
     }
 
     /// <summary>
-    /// Finishes the current session and announces the change to the session list when it is listed as finished
+    /// Finishes the current session and announces the change to the session list when it is listed as finished, a session whose removal is due is not finished
     /// </summary>
     private void FinishSession()
     {
-        Session!.FinishSession();
+        if (Session!.IsInvalidSession)
+        {
+            return;
+        }
+
+        Session.FinishSession();
 
         if (Session.IsFinished)
         {
@@ -596,13 +603,7 @@ internal class PacketProcessor : IDisposable
                     RecordProcessorError(packetHeader.PacketType, processor);
                 }
 
-                if (Session?.IsInvalidSession == true)
-                {
-                    // Reset the flag before the removal, because a successful removal sets the session to null
-                    Session.IsInvalidSession = false;
-
-                    RemoveInvalidSessionFromDatabase();
-                }
+                RemoveInvalidSessionFromDatabase();
             }
         }
         catch (Exception ex)
@@ -612,7 +613,7 @@ internal class PacketProcessor : IDisposable
             LastError = ex.ToString();
         }
 
-        if (Session != null && _appData?.LiveSessionId == 0 && Session.CurrentSession != null && Session.CurrentSession.DbId != 0)
+        if (Session != null && Session.IsInvalidSession == false && _appData?.LiveSessionId == 0 && Session.CurrentSession != null && Session.CurrentSession.DbId != 0)
         {
             _appData.LiveSessionId = Session.CurrentSession.DbId;
             _appData.LiveSessionData = Session.CurrentSession;
@@ -640,6 +641,9 @@ internal class PacketProcessor : IDisposable
             && _waitingForFirstSessionPacket == false)
         {
             _waitingForFirstSessionPacket = true;
+
+            // Last attempt for a previous session whose removal is still due
+            RemoveInvalidSessionFromDatabase();
 
             // A new session resets the last session, because some packets arrive after session is finished
             Session = null;
@@ -768,11 +772,23 @@ internal class PacketProcessor : IDisposable
     }
 
     /// <summary>
-    /// Remove invalid session from database
+    /// Tries a failed removal of an invalid session again with a participants packet
+    /// </summary>
+    /// <param name="packetType">Type of received packet</param>
+    private void RetryRemovalOfInvalidSession(PacketTypes packetType)
+    {
+        if (packetType == PacketTypes.Participants)
+        {
+            RemoveInvalidSessionFromDatabase();
+        }
+    }
+
+    /// <summary>
+    /// Removes the session from the database if it is invalid
     /// </summary>
     private void RemoveInvalidSessionFromDatabase()
     {
-        if (UseDatabase && Session != null)
+        if (UseDatabase && Session is { IsInvalidSession: true })
         {
             try
             {
