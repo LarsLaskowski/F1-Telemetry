@@ -65,7 +65,6 @@ All in `PacketProcessor`:
 - **Finish.** `FinishSession` returns at once for an invalid session; this covers both call sites.
 - **Test seam.** `RemoveSessionWithDependants` changes from private static to internal virtual and moves to the
   *Methods* region, body unchanged. The test double overrides it, as `FailingTrackService` does for its service.
-- **Analyzer.** Line 131 becomes `var packetTimestamp = 0u;` (fact 8).
 
 No new log line: the repository logs each failed delete, and an exception is logged with the session id.
 
@@ -156,3 +155,35 @@ Decision 0027 relies on the server clearing the live id and data together; this 
 - #745: `_appData` is declared nullable. Existing issue; no guard is removed here.
 - A session whose last attempt fails, or whose removal is due when the service stops, stays stored as unfinished and
   can be deleted through the API.
+
+## Challenge notes
+
+The plan's root cause and design hold up. I checked the retry, guard and finish logic against `/home/user/F1-Telemetry/F1Server.Service/Runtime/PacketProcessor.cs`, the Participants and Session processors, and the repositories. Facts 1, 2, 4, 5 and 6 are confirmed. Fact 8 is refuted. No objection changes the approach.
+
+**Minor 1: do not change line 131 of `PacketProcessor.cs`; fact 8 is wrong.**
+- `uint packetTimestamp = 0;` raises no IDE0007, because the literal is an `int`, so `var` would change the type.
+- I measured this in a scratch worktree (since removed). I built `F1Server.Service` with IDE0007 raised to warning and added a control line, `uint controlProbe = 0u;`, directly below line 131.
+- The build reported the control line and 29 other places. It did not report line 131 or any other line of `PacketProcessor.cs`.
+- Instruction (Dev): leave out the *Analyzer* bullet of the *Approach*. Editing that line is an unrequested change with no diagnostic behind it.
+- Why minor: the edit is harmless and leaving it out needs no redesign.
+
+**Minor 2: the live positions part of AC1 passes on a wrong build unless the test sets positions first.**
+- The planned AC1 test starts a session, fails the removal and sends one Session packet. `LivePositions` is only written from a Motion packet (`MotionProcessor.cs` line 59), so it would be `null` throughout.
+- Instruction (Tester): make `appData.LivePositions` non-null before the failing Participants packet and assert that it is. Either process a Motion packet of the session or assign a snapshot. `F1-2025-Motion.packet` is in `/home/user/F1-Telemetry/F1Server.Tests/SampleData`; I did not check whether it produces a snapshot in this setup.
+- Why minor: this is test setup only.
+
+**Minor 3: the leftover described under *Out of scope* is incomplete.** The plan says a session whose last attempt fails "stays stored as unfinished". That is not true if the same session id returns within the same service run:
+- `CheckNetworkSession` stores `IsNetworkGame = true` before the removal. It only flags a session whose stored `DbIsNetworkGame` is `0` (`ParticipantsProcessor.cs`, `CheckNetworkSession`).
+- `UpdateSession` resets that stored flag only when the cached entity has it set (`SessionProcessor.cs`, `UpdateSession`). The entity in `SessionRepositoryCache` still says `false`, because the Participants processor never updates the cache.
+- So the returning session is recorded and live again, is never recognized as invalid, and can be finished.
+- This comes from reading the code; I did not run it. It needs both the last removal attempt to fail and the old id to return after another session. The gap exists today.
+- Instruction (Dev): do not write in the area documents that such a session can never become live or finished. Limit the statement to the time its removal is due.
+- Instruction (orchestrator): add this case to the follow-ups, next to #753 (same cache).
+- Why minor: it is rare, already present, and outside the reported defect.
+
+**Minor 4: "at most one attempt per 5 seconds" is session time, not clock time.**
+- Packets wait in an unbounded channel (`TelemetryClient.cs` lines 94–99), and all three providers use `EnableRetryOnFailure()` (`F1ServerDbContext.cs` lines 457, 510, 567).
+- If an attempt blocks for longer than 5 seconds during an outage, the Participants packets that queued up meanwhile are tried back to back. Fast replays also shorten the interval.
+- Instruction (Dev): in `telemetry-ingestion.md`, write "with each Participants packet of that session" and promise no time interval.
+- Decision record 0028, option 1 ("which bounds the attempts without a timer") should get the same precision if the Lead edits it anyway.
+- Why minor: the behavior is acceptable, since no packets are lost and the next attempt after recovery succeeds. Only the wording overstates it.
