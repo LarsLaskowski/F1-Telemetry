@@ -57,10 +57,11 @@ public class WebHosting : IWebHosting
     #region Static methods
 
     /// <summary>
-    /// Registers the CORS policy
+    /// Registers the cross-origin rules
     /// </summary>
     /// <param name="services">Service collection</param>
-    internal static void AddCorsPolicy(IServiceCollection services)
+    /// <param name="allowedOrigins">Origins that may call the service from another origin</param>
+    internal static void AddCrossOriginRules(IServiceCollection services, IReadOnlyList<string> allowedOrigins)
     {
         services.AddCors(options => options.AddPolicy(CorsPolicyName,
                                                       build => build.AllowAnyMethod()
@@ -321,7 +322,7 @@ public class WebHosting : IWebHosting
                                                                               };
                                             });
 
-            AddCorsPolicy(builder.Services);
+            AddCrossOriginRules(builder.Services, []);
 
             builder.Services.AddControllersWithViews().AddApplicationPart(typeof(WebHosting).Assembly);
             builder.Services.AddEndpointsApiExplorer();

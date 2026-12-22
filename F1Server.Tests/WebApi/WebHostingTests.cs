@@ -93,7 +93,7 @@ public class WebHostingTests
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
 
-        WebHosting.AddCorsPolicy(builder.Services);
+        WebHosting.AddCrossOriginRules(builder.Services, []);
 
         builder.Services.AddScoped<TrackService>();
         builder.Services.AddControllers().AddApplicationPart(typeof(WebHosting).Assembly);
