@@ -37,13 +37,13 @@ public static class SprintRaceDetector
     /// </summary>
     /// <param name="race">Race to decide on</param>
     /// <param name="group">Finished sessions of the same track and game version</param>
-    /// <returns><c>true</c> when a sprint shootout precedes the race, or a race 2 follows it with no other race between them</returns>
+    /// <returns><c>true</c> when the finished session directly before the race is a sprint shootout, or a race 2 follows it with no other race between them</returns>
     private static bool IsSprintRace(SessionViewData race, List<SessionViewData> group)
     {
-        var hasSprintShootout = group.Any(s => s.SessionDbId < race.SessionDbId
-                                               && s.SessionType is >= SessionType.SprintShootout1 and <= SessionType.OneShotSprintShootout);
+        var previousSession = group.Where(s => s.SessionDbId < race.SessionDbId)
+                                   .MaxBy(s => s.SessionDbId);
 
-        if (hasSprintShootout)
+        if (previousSession?.SessionType is >= SessionType.SprintShootout1 and <= SessionType.OneShotSprintShootout)
         {
             return true;
         }

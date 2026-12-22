@@ -899,6 +899,12 @@ public class ChampionshipService
             case SessionType.Sprint:
                 {
                     championshipTrack.SprintSessionId = session.SessionId;
+
+                    // The same session must not score as race and as sprint
+                    if (championshipTrack.RaceSessionId == session.SessionId)
+                    {
+                        championshipTrack.RaceSessionId = null;
+                    }
                 }
                 break;
 
@@ -906,6 +912,12 @@ public class ChampionshipService
             case SessionType.Race2:
                 {
                     championshipTrack.RaceSessionId = session.SessionId;
+
+                    // The same session must not score as race and as sprint
+                    if (championshipTrack.SprintSessionId == session.SessionId)
+                    {
+                        championshipTrack.SprintSessionId = null;
+                    }
                 }
                 break;
 

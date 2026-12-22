@@ -95,4 +95,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0026](0026-releases-publish-from-least-privilege-jobs.md) | Releases publish from least-privilege jobs behind the `release` environment | Accepted | 2026-12-16 |
 | [0027](0027-the-live-view-resets-on-live-session-id-0.md) | The live view resets when the live session id is 0 | Accepted | 2026-12-17 |
 | [0028](0028-a-failed-invalid-session-removal-is-retried.md) | A failed invalid-session removal is retried with the Participants packets | Accepted | 2026-12-21 |
+| [0029](0029-a-sprint-shootout-marks-only-the-race-directly-after-it.md) | A sprint shootout marks only the race directly after it | Accepted | 2026-12-22 |
 <!-- project:end index -->

@@ -52,6 +52,9 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
   among the finished sessions, labels a sprint race, that race moves to the sprint slot and the race 2 takes the race
   slot, in the same write.
 - Assigning a session to a slot replaces the session the slot held before.
+- A session assigned to the race or the sprint slot is removed from the other of these two slots in the same write,
+  when that slot holds it. A race stored in the wrong one of them is therefore corrected by assigning it again, but
+  only in the championship that currently receives sessions (record 0015); older championships keep their slots.
 - When a session is deleted, every slot that held it is emptied (see [Sessions](sessions.md)); the other slots keep
   their sessions.
 - `POST api/Championship/AddToChampionship/{sessionId}` assigns the session with that database id; it has no body.

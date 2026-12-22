@@ -110,10 +110,11 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
   the next request on after a session finished, was removed as invalid or was deleted (also after a delete that
   failed); a failed read is not kept either, so the next request reads again (see *Limits and errors*).
 - Session type `100` (sprint) never comes from the game: the server reports a race (`10`) as sprint when, among the
-  finished sessions of the same track and game version, a sprint shootout (`14`–`18`) has a lower database id, or a
-  race 2 (`11`) has a higher database id with no other race between them by database id. No other session type is
-  relabelled, and the decision uses the stored types only. The list, `Session/{id}`, `SessionsOfTrack/{trackId}` and the
-  championship assignment apply this one rule. No session endpoint returns the session code.
+  finished sessions of the same track and game version, the one directly before it by database id is a sprint shootout
+  (`14`–`18`), or a race 2 (`11`) has a higher database id with no other race between them by database id. The shootout
+  of an earlier weekend therefore marks no later race that has another finished session in between. No other session
+  type is relabelled, and the decision uses the stored types only. The list, `Session/{id}`, `SessionsOfTrack/{trackId}`
+  and the championship assignment apply this one rule. No session endpoint returns the session code.
 - `GET api/Sessions/Session/{id}` returns one session, finished or not, with the fields of a list item.
 - `GET api/Sessions/SessionsOfTrack/{trackId}` returns all sessions of the track, finished or not, newest first, with the fields of a list item.
 - `GET api/Sessions/SessionsCount` returns the number of finished sessions as a plain number.
@@ -201,6 +202,7 @@ here: `0` F1 (modern), `2` F2, `7` F2 2021, `13` F1 2026.
 - [0012: Deleting a session empties its championship slots in one transaction](../decisions/0012-deleting-a-session-empties-its-championship-slots.md)
 - [0013: One sprint race rule over the finished sessions for every session endpoint](../decisions/0013-one-sprint-race-rule-for-every-session-endpoint.md)
 - [0014: The session time table drops the fields it never filled](../decisions/0014-time-table-drops-the-fields-it-never-filled.md)
+- [0029: A sprint shootout marks only the race directly after it](../decisions/0029-a-sprint-shootout-marks-only-the-race-directly-after-it.md)
 
 ## Not here
 
