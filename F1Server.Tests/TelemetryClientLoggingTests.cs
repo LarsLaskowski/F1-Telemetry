@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 
@@ -52,6 +53,11 @@ public class TelemetryClientLoggingTests
     /// Session id written into the crafted packet headers
     /// </summary>
     private const ulong SessionId = 722722;
+
+    /// <summary>
+    /// Number of packets that keeps the logging worker behind the session changes of the summary tests
+    /// </summary>
+    private const int BacklogPacketCount = 200;
 
     #endregion // Constants
 
@@ -232,6 +238,93 @@ public class TelemetryClientLoggingTests
         {
             Directory.Delete(path, true);
         }
+    }
+
+    /// <summary>
+    /// Creates a client that logs packets and protocols below a directory
+    /// </summary>
+    /// <param name="serviceProvider">Services of the client</param>
+    /// <param name="rootPath">Directory receiving the packet files and one protocol file per session</param>
+    /// <returns>Telemetry client</returns>
+    private static TelemetryClient CreateLoggingClient(IServiceProvider serviceProvider, string rootPath)
+    {
+        return new TelemetryClient(serviceProvider, false, false)
+               {
+                   UsePacketLogging = true,
+                   PacketLoggingPath = Path.Combine(rootPath, "packets", "#session"),
+                   PacketLoggingProtocolName = Path.Combine(rootPath, "protocol-#session.log")
+               };
+    }
+
+    /// <summary>
+    /// Gets the protocol file a client of <see cref="CreateLoggingClient"/> writes for a session
+    /// </summary>
+    /// <param name="rootPath">Logging directory of the client</param>
+    /// <param name="sessionId">Session id</param>
+    /// <returns>Path of the protocol file</returns>
+    private static string GetProtocolPath(string rootPath, ulong sessionId)
+    {
+        return Path.Combine(rootPath, $"protocol-{sessionId}.log");
+    }
+
+    /// <summary>
+    /// Enqueues lap data packets of one session
+    /// </summary>
+    /// <param name="telemetryClient">Client receiving the packets</param>
+    /// <param name="sessionId">Session id of the packets</param>
+    /// <param name="packetCount">Number of packets</param>
+    private static void EnqueuePackets(TelemetryClient telemetryClient, ulong sessionId, int packetCount)
+    {
+        for (var packetIndex = 0; packetIndex < packetCount; packetIndex++)
+        {
+            var packet = CreatePacket(PacketTypes.LapData, sessionId);
+
+            telemetryClient.EnqueueReplayPacket(packet, packet.Length);
+        }
+    }
+
+    /// <summary>
+    /// Records processed packets in the metrics of the current session
+    /// </summary>
+    /// <param name="statistics">Statistics of the client</param>
+    /// <param name="packetCount">Number of packets</param>
+    private static void RecordProcessedPackets(TelemetryStatistics statistics, int packetCount)
+    {
+        for (var packetIndex = 0; packetIndex < packetCount; packetIndex++)
+        {
+            statistics.CurrentSessionMetrics.UpdatePacketStatistics(PacketTypes.LapData, 0);
+        }
+    }
+
+    /// <summary>
+    /// Changes through a chain of sessions without waiting, beginning with <see cref="SessionId"/>. The first session
+    /// records one packet, every following one a packet more than its predecessor, and each of them is finished
+    /// </summary>
+    /// <param name="statistics">Statistics of the client</param>
+    /// <param name="finishedSessionCount">Number of sessions that are finished</param>
+    private static void ChangeThroughSessions(TelemetryStatistics statistics, int finishedSessionCount)
+    {
+        statistics.CheckChangeSession(SessionId, GameVersion);
+
+        for (var sessionIndex = 0; sessionIndex < finishedSessionCount; sessionIndex++)
+        {
+            RecordProcessedPackets(statistics, sessionIndex + 1);
+
+            statistics.CheckChangeSession(SessionId + (ulong)sessionIndex + 1, GameVersion);
+        }
+    }
+
+    /// <summary>
+    /// Reads the total packet number of the session summary in a protocol file
+    /// </summary>
+    /// <param name="path">Path of the protocol file</param>
+    /// <returns>Total as written, or an empty text without summary</returns>
+    private static string ReadSummaryTotal(string path)
+    {
+        return ReadText(path).Split('\n')
+                             .Where(line => line.StartsWith("Total packets received", StringComparison.Ordinal))
+                             .Select(line => line[(line.IndexOf(':') + 1)..].Trim())
+                             .FirstOrDefault() ?? string.Empty;
     }
 
     #endregion // Static methods
@@ -900,6 +993,142 @@ public class TelemetryClientLoggingTests
         {
             File.Delete(protocolFile);
             DeleteDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that the summary of a session follows the protocol lines of all its packets, also when the
+    /// session changes while those packets are still waiting to be logged
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task TelemetryClientSessionSummaryWithLoggingBacklogFollowsAllPacketLines()
+    {
+        var applicationData = new F1ServerApplicationData();
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var protocolPath = GetProtocolPath(rootPath, SessionId);
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = CreateLoggingClient(serviceProvider, rootPath))
+                {
+                    EnqueuePackets(telemetryClient, SessionId, BacklogPacketCount);
+
+                    applicationData.Statistics.CheckChangeSession(SessionId, GameVersion);
+                    applicationData.Statistics.CheckChangeSession(SessionId + 1, GameVersion);
+
+                    await WaitForAsync(() => CountPacketLines(protocolPath) >= BacklogPacketCount && ReadText(protocolPath).Contains("Session finished", StringComparison.Ordinal), TestContext.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            var lines = ReadText(protocolPath).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            var lastPacketIndex = Array.FindLastIndex(lines, line => line.Contains("# Number:", StringComparison.Ordinal));
+            var separatorIndex = Array.FindIndex(lines, line => line.StartsWith("-----", StringComparison.Ordinal));
+            var totalIndex = Array.FindIndex(lines, line => line.StartsWith("Total packets received", StringComparison.Ordinal));
+            var finishedIndex = Array.FindIndex(lines, line => line.Contains("# Session finished", StringComparison.Ordinal));
+
+            Assert.AreEqual(BacklogPacketCount, CountPacketLines(protocolPath), "The protocol must hold one line per enqueued packet!");
+            Assert.IsGreaterThan(lastPacketIndex, separatorIndex, "The summary separator must follow the last packet line!");
+            Assert.IsGreaterThan(lastPacketIndex, totalIndex, "The session summary must follow the last packet line!");
+            Assert.IsGreaterThan(lastPacketIndex, finishedIndex, "The session finished line must follow the last packet line!");
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that each summary shows the metrics of its own session, also when further sessions start before
+    /// it is written
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task TelemetryClientSessionSummaryQuickSessionChangesKeepsOwnMetrics()
+    {
+        const int finishedSessionCount = 30;
+
+        var applicationData = new F1ServerApplicationData();
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var protocolPaths = Enumerable.Range(0, finishedSessionCount)
+                                      .Select(sessionIndex => GetProtocolPath(rootPath, SessionId + (ulong)sessionIndex))
+                                      .ToArray();
+        var expectedTotals = Enumerable.Range(1, finishedSessionCount)
+                                       .Select(total => total.ToString(CultureInfo.InvariantCulture))
+                                       .ToArray();
+
+        try
+        {
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = CreateLoggingClient(serviceProvider, rootPath))
+                {
+                    EnqueuePackets(telemetryClient, SessionId, BacklogPacketCount);
+
+                    ChangeThroughSessions(applicationData.Statistics, finishedSessionCount);
+
+                    await WaitForAsync(() => Array.TrueForAll(protocolPaths, path => ReadText(path).Contains("Session finished", StringComparison.Ordinal)), TestContext.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            var totals = protocolPaths.Select(ReadSummaryTotal).ToArray();
+
+            Assert.AreSequenceEqual(expectedTotals, totals, $"Each summary must show the packets of its own session, found: {string.Join(", ", totals)}");
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
+        }
+    }
+
+    /// <summary>
+    /// Test to verify that a session summary that cannot be written is logged and neither stops the logging of
+    /// further packets nor counts as a logged packet
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task TelemetryClientSessionSummaryNotWritableKeepsLoggingPackets()
+    {
+        const ulong nextSessionId = SessionId + 1;
+
+        var applicationData = CreateApplicationData(true, out var logger);
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var sessionPath = Path.Combine(rootPath, "packets", $"{nextSessionId}");
+        var protocolPath = GetProtocolPath(rootPath, nextSessionId);
+
+        try
+        {
+            // A directory at the path of the protocol file makes the summary fail. No packet of this session is
+            // enqueued, so nothing else can log the error
+            Directory.CreateDirectory(GetProtocolPath(rootPath, SessionId));
+
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = CreateLoggingClient(serviceProvider, rootPath))
+                {
+                    applicationData.Statistics.CheckChangeSession(SessionId, GameVersion);
+                    applicationData.Statistics.CheckChangeSession(nextSessionId, GameVersion);
+
+                    EnqueuePackets(telemetryClient, nextSessionId, 1);
+
+                    await WaitForAsync(() => CountPacketLines(protocolPath) >= 1, TestContext.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            Assert.IsNotNull(logger, "The application data must have a logger!");
+            Assert.Contains(nameof(TelemetryClientLog.ErrorWritingPacketToFile), logger.EventNames, "The failed summary write must be logged!");
+            Assert.AreEqual(1, CountFiles(sessionPath), "The packet logged after the failed summary must get its file!");
+            Assert.AreEqual(1, CountPacketLines(protocolPath), "The packet logged after the failed summary must get its protocol line!");
+            Assert.AreEqual(1, applicationData.Statistics.TotalPacketsLogged, "A summary must not count as a logged packet!");
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
         }
     }
 
