@@ -23,15 +23,6 @@ using System.Diagnostics.CodeAnalysis;
 // the duplication the hierarchy removes. Everywhere else the rule stays active.
 [assembly: SuppressMessage("Major Code Smell", "S110:Inheritance tree of classes should not be too deep", Justification = "Each game year derives from the previous year and only adds the fields of its new packet layout, so the depth grows by one per supported game year; cutting the chain would reintroduce the duplicated properties of the previous year", Scope = "namespaceanddescendants", Target = "~N:F1Server.Core.Packets.Data")]
 
-// S5122 flags the wildcard CORS policy configured here. It is accepted as-is: the API and the
-// "/live" SignalR hub have no authentication and are already reachable directly by any client
-// (see the Web API and hosting section of AGENTS.md), so CORS adds no real access control in this
-// project - it only stops third-party webpages from making silent cross-origin requests on a
-// visitor's behalf. The API and the Angular frontend also ship as two independently addressable
-// Docker images (see docs/ARCHITECTURE.md), and each self-hosted deployment picks its own
-// hostname/port, so a fixed trusted-origin allow-list cannot be hardcoded here.
-[assembly: SuppressMessage("Vulnerability", "S5122:Restrict this CORS policy by trusted origins", Justification = "The API has no authentication and is already reachable directly by any client, so restricting CORS origins would not add real access control; the API and the Angular frontend also ship as separate Docker images with a self-chosen hostname per deployment, so no fixed origin allow-list can be hardcoded", Scope = "member", Target = "~M:F1Server.WebApi.WebHosting.AddCrossOriginRules(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.Collections.Generic.IReadOnlyList{System.String})")]
-
 // S5332 flags the plain "http://+:4812" URL binding. It only runs in the Development branch of
 // StartWebHosting; the Production branch takes the other path and calls UseHsts()/
 // UseHttpsRedirection() instead, so this binding never applies to a production deployment.

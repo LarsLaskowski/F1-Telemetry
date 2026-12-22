@@ -16,6 +16,8 @@ using F1Server.Service.Tracks;
 using F1Server.WebApi.Core;
 using F1Server.WebApi.Hubs;
 
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Hybrid;
 
 using OpenTelemetry;
@@ -63,10 +65,13 @@ public class WebHosting : IWebHosting
     /// <param name="allowedOrigins">Origins that may call the service from another origin</param>
     internal static void AddCrossOriginRules(IServiceCollection services, IReadOnlyList<string> allowedOrigins)
     {
-        services.AddCors(options => options.AddPolicy(CorsPolicyName,
-                                                      build => build.AllowAnyMethod()
-                                                                    .AllowAnyHeader()
-                                                                    .AllowAnyOrigin()));
+        var policy = new CorsPolicyBuilder().WithOrigins([.. allowedOrigins])
+                                            .AllowAnyMethod()
+                                            .AllowAnyHeader()
+                                            .Build();
+
+        services.AddCors(options => options.AddPolicy(CorsPolicyName, policy));
+        services.Configure<MvcOptions>(options => options.Filters.Add(new CrossOriginPostFilter(policy)));
     }
 
     /// <summary>
@@ -322,7 +327,7 @@ public class WebHosting : IWebHosting
                                                                               };
                                             });
 
-            AddCrossOriginRules(builder.Services, []);
+            AddCrossOriginRules(builder.Services, serviceProvider.GetRequiredService<CrossOriginSettings>().GetAllowedOrigins(builder.Environment.IsDevelopment()));
 
             builder.Services.AddControllersWithViews().AddApplicationPart(typeof(WebHosting).Assembly);
             builder.Services.AddEndpointsApiExplorer();

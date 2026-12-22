@@ -8,6 +8,7 @@ using F1Server.Observability;
 using F1Server.Service;
 using F1Server.Telemetry;
 using F1Server.WebApi;
+using F1Server.WebApi.Core;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -298,6 +299,7 @@ public static class Program
         services.AddSingleton(new F1ServerApplicationData());
         services.AddSingleton(new ObservabilityConfiguration());
         services.AddSingleton(new TelemetryConfiguration());
+        services.AddSingleton(CrossOriginSettings.Read(Environment.GetEnvironmentVariable, Console.Error));
 
         // A packet analyzer reuses its transformations and is therefore stateful, every consumer gets its own instance
         services.AddTransient<PacketAnalyzer>();

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace F1Server.WebApi.Core;
@@ -10,12 +11,10 @@ internal sealed class CrossOriginPostFilter : IAuthorizationFilter
 {
     #region Fields
 
-#pragma warning disable S4487 // Skeleton: removed with the implementation
     /// <summary>
     /// CORS policy that holds the allowed origins
     /// </summary>
     private readonly CorsPolicy _policy;
-#pragma warning restore S4487 // Skeleton: removed with the implementation
 
     #endregion // Fields
 
@@ -34,13 +33,21 @@ internal sealed class CrossOriginPostFilter : IAuthorizationFilter
 
     #region IAuthorizationFilter
 
-#pragma warning disable RH2003 // Skeleton: removed with the implementation
     /// <inheritdoc/>
     public void OnAuthorization(AuthorizationFilterContext context)
     {
-        throw new NotImplementedException();
+        var request = context.HttpContext.Request;
+        var origin = request.Headers.Origin;
+
+        // A browser sends a POST without a preflight unless it has a JSON content type; a preflight covers every other method that changes data
+        if (HttpMethods.IsPost(request.Method)
+            && origin.Count > 0
+            && _policy.IsOriginAllowed(origin.ToString()) == false
+            && request.HasJsonContentType() == false)
+        {
+            context.Result = new StatusCodeResult(StatusCodes.Status403Forbidden);
+        }
     }
-#pragma warning restore RH2003 // Skeleton: removed with the implementation
 
     #endregion // IAuthorizationFilter
 }
