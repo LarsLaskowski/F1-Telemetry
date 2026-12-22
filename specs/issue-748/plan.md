@@ -152,3 +152,27 @@ none: no decision beyond the obvious fix; the behavior goes into the area docume
 ## Out of scope / follow-ups
 
 None.
+
+## Challenge notes
+
+The plan holds up. The root cause, the approach (summary as an entry of the logging queue), the scope and the tier are right. I have three minor test notes and no major objection.
+
+**Checked in the code**
+- **Facts 2, 3 and 5:** confirmed at `F1Server.Service/TelemetryClient.cs:379-413`, `:94-100`, `:844` and `:1027-1037`. The logging queue is written before the packet queue, under one lock. There is one reader. `CheckChangeSession` has no other production caller.
+- **Facts 4 and 6:** confirmed at `F1Server.Data/TelemetryStatistics.cs:150-157` and `F1Server/Program.cs:152-154`.
+- **Writers:** after the change, the logging worker is the only writer of the protocol files. `WriteNewSessionStarts` and `WriteLogProtocol` already run on it.
+
+**Checked by running the unfixed code**
+
+I put a probe test in a scratch copy, not in the repository. It enqueued 200 packets of session A, then made 30 session changes without waiting, and ran 5 times.
+- **AC1 is red in 5 of 5 runs.** The `Session finished` line was at line index 21 to 24 of the protocol, before nearly all of the 200 packet lines.
+- **The metrics defect is red in 5 of 5 runs.** All 30 summaries showed the total of the last session.
+- **One run logged only 199 of 200 packet lines.** I did not trace the cause. It is probably a collision between the two writers, because `OpenProtocolWriter` opens the file with `FileShare.Read`, so a second concurrent writer fails and its line is dropped. The planned single writer would remove that.
+
+**Minor objections**
+
+1. **minor, AC2 test (Tester):** Change through a longer chain of sessions (for example 30), each with a different number of recorded packets, instead of only A → B → C. Assert that each summary shows its own session's total. Keep the backlog of session A in front. The plan calls this test "red today only by a race" and allows deferring it to step 6. With the longer chain it was red in every probe run, so it can be written as a failing test in step 5. I did not probe the three-session version.
+
+2. **minor, AC3 test (Tester):** Do not enqueue any packet of session A, whose protocol path is blocked by the directory; or else assert something that only the failed summary can cause. The plan does not say whether A has packets. A packet of A would also fail at its session start line and log the same `ErrorWritingPacketToFile` event (`TelemetryClient.cs:940-955`, through `WriteSessionStartIfChanged`). The error assertion would then pass even if no summary was ever attempted.
+
+3. **minor, AC1 test (Tester):** Keep the assertion that every enqueued packet has its line, next to the order assertion. It also guards against the lost packet line seen in the probe, which the plan's problem section does not mention. An order-only assertion would miss it.
