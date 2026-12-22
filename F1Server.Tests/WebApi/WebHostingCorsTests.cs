@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 
 using F1Server.Data;
 using F1Server.Service.Championships;
@@ -270,6 +271,52 @@ public class WebHostingCorsTests
                                               }).ConfigureAwait(false))
         {
             Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode, $"A POST without a body of the unlisted origin {origin} must be refused before the action runs!");
+        }
+    }
+
+    /// <summary>
+    /// A POST with a JSON content type of an origin that is not listed, for which a browser sends a preflight first, reaches
+    /// the action, which answers 400 for the session 0
+    /// </summary>
+    /// <param name="contentType">Content type of the request</param>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow("application/json")]
+    [DataRow("application/json; charset=utf-8")]
+    public async Task WebHostingCorsJsonPostFromUnlistedOriginReachesAction(string contentType)
+    {
+        using (var response = await SendAsync([ListedOrigin],
+                                              HttpMethod.Post,
+                                              AddToChampionshipPath,
+                                              ForeignOrigin,
+                                              request => request.Content = new StringContent("{}", MediaTypeHeaderValue.Parse(contentType))).ConfigureAwait(false))
+        {
+            var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode, $"A POST with the content type {contentType} of an unlisted origin must reach the action!");
+            Assert.AreEqual("Invalid session", body, $"The answer to a POST with the content type {contentType} must come from the action!");
+        }
+    }
+
+    /// <summary>
+    /// The negotiation of the hub, a POST that may carry plain text, is answered for an origin that is not listed
+    /// </summary>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public async Task WebHostingCorsHubNegotiateFromUnlistedOriginIsAnswered()
+    {
+        using (var response = await SendAsync([ListedOrigin],
+                                              HttpMethod.Post,
+                                              "live/negotiate?negotiateVersion=1",
+                                              ForeignOrigin,
+                                              request => request.Content = new StringContent(string.Empty)).ConfigureAwait(false))
+        {
+            var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, "A hub negotiation of an unlisted origin must not be refused!");
+            Assert.Contains("\"connectionToken\"", body, "The answer to a hub negotiation must hold a connection token!");
         }
     }
 
