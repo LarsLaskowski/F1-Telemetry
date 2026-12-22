@@ -1,6 +1,6 @@
 # 0030: Cross-origin access is an allow-list that is empty by default
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Area:** Web API
 - **Source:** Issue #757
