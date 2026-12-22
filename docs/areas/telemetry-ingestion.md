@@ -137,6 +137,8 @@ specification `docs/F1 20XX Telemetry.md`):
 - When the session id changes, the `received-packets.log` of the previous session gets a summary between two
   separator lines — packets received in total, errors, and per packet type the number received and the average
   processing time in milliseconds —, followed by a line `Timestamp: <time> UTC # Session finished` padded with `=`.
+  Both follow the lines of all packets of that session received before the change, also when logging is behind, and
+  the numbers are those counted up to the change.
 - Logging runs beside processing and never delays or blocks it.
 
 ### Reading packet files
@@ -161,7 +163,8 @@ specification `docs/F1 20XX Telemetry.md`):
   the packet file and the processing are not affected.
 - A broken replay connection is logged as a warning; a framing error closes the connection without a message.
 - A packet file that cannot be written is logged as an error; the packet is still processed.
-- Packets still queued when the service shuts down are discarded.
+- Packets still queued when the service shuts down are discarded, and with them a session summary still waiting behind
+  queued packets.
 
 ## Related decisions
 

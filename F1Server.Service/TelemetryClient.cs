@@ -34,7 +34,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     private readonly bool _useDatabase;
     private readonly int _port = 20777;
     private readonly Channel<ReceivedPacketData> _packetChannel;
-    private readonly Channel<ReceivedPacketData> _logPacketChannel;
+    private readonly Channel<(ReceivedPacketData? Packet, SessionChangedEventArgs? FinishedSession)> _logPacketChannel;
     private readonly System.Timers.Timer _timeoutTimer;
     private readonly System.Timers.Timer _statisticsTimer;
     private readonly F1ServerApplicationData _applicationData;
@@ -97,7 +97,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                              };
 
         _packetChannel = Channel.CreateUnbounded<ReceivedPacketData>(channelOptions);
-        _logPacketChannel = Channel.CreateUnbounded<ReceivedPacketData>(channelOptions);
+        _logPacketChannel = Channel.CreateUnbounded<(ReceivedPacketData? Packet, SessionChangedEventArgs? FinishedSession)>(channelOptions);
 
         _timeoutTimer = new System.Timers.Timer(ConstData.TimeoutInMs)
                         {
@@ -399,6 +399,8 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                 }
             }
 
+            // The logging queue must be written before the packet queue: the session summary is queued for logging when the
+            // processing worker detects the change, and has to follow every packet received before
             EnqueueLoggingPacket(packetData);
 
             _packetChannel.Writer.TryWrite(packetData);
@@ -779,9 +781,20 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     /// <param name="sessionChangedEventArgs">Eventdata</param>
     private void OnStatisticsSessionChanged(object sender, SessionChangedEventArgs sessionChangedEventArgs)
     {
-        if (sessionChangedEventArgs.LastSessionId > 0)
+        if (sessionChangedEventArgs.LastSessionId > 0 && string.IsNullOrEmpty(PacketLoggingProtocolName) == false)
         {
-            Task.Run(() => WriteLastSessionStatistics(sessionChangedEventArgs.LastSessionId, sessionChangedEventArgs.LastSessionGameVersion, sessionChangedEventArgs.LastSessionMetrics), CancellationToken.None);
+            // The statistics reuse their metrics object, so the next session change would overwrite the numbers
+            var lastSessionMetrics = new PacketsPerSessionMetrics();
+
+            lastSessionMetrics.CopyFrom(sessionChangedEventArgs.LastSessionMetrics);
+
+            var finishedSession = new SessionChangedEventArgs(sessionChangedEventArgs.CurrentSessionGameVersion,
+                                                              sessionChangedEventArgs.LastSessionGameVersion,
+                                                              sessionChangedEventArgs.CurrentSessionId,
+                                                              sessionChangedEventArgs.LastSessionId,
+                                                              lastSessionMetrics);
+
+            EnqueueLoggingEntry((null, finishedSession));
         }
     }
 
@@ -897,69 +910,86 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     }
 
     /// <summary>
-    /// Process current log packets
+    /// Process current log entries in the order they were queued
     /// </summary>
     /// <param name="cancellationToken">Cancellation token</param>
     private void ProcessCurrentLoggingPackets(CancellationToken cancellationToken)
     {
         var runWatch = new Stopwatch();
 
-        while (_logPacketChannel.Reader.TryRead(out var packetData))
+        while (_logPacketChannel.Reader.TryRead(out var entry))
         {
             if (cancellationToken.IsCancellationRequested)
             {
                 break;
             }
 
-            _applicationData.Statistics.TotalPacketsLogged++;
-
-            runWatch.Restart();
-
-            if (packetData.PacketHeader?.UniqueSessionId > 0)
+            if (entry.Packet is not null)
             {
-                var pathToLog = PacketLoggingPath;
+                LogPacket(entry.Packet, runWatch);
+            }
+            else if (entry.FinishedSession is not null)
+            {
+                WriteLastSessionStatistics(entry.FinishedSession.LastSessionId, entry.FinishedSession.LastSessionGameVersion, entry.FinishedSession.LastSessionMetrics);
+            }
+        }
+    }
 
-                pathToLog = ReplaceFilePathTokens(packetData.PacketHeader, pathToLog);
+    /// <summary>
+    /// Writes the file and the protocol line of one dequeued packet and updates the logging statistics
+    /// </summary>
+    /// <param name="packetData">Received packet data</param>
+    /// <param name="runWatch">Reusable stopwatch used to measure the logging time</param>
+    private void LogPacket(ReceivedPacketData packetData, Stopwatch runWatch)
+    {
+        _applicationData.Statistics.TotalPacketsLogged++;
 
-                if (string.IsNullOrWhiteSpace(pathToLog) == false)
+        runWatch.Restart();
+
+        if (packetData.PacketHeader?.UniqueSessionId > 0)
+        {
+            var pathToLog = PacketLoggingPath;
+
+            pathToLog = ReplaceFilePathTokens(packetData.PacketHeader, pathToLog);
+
+            if (string.IsNullOrWhiteSpace(pathToLog) == false)
+            {
+                using (var writeActivity = AppActivity.SrvSource.StartActivity("WriteToFile", ActivityKind.Internal, null))
                 {
-                    using (var writeActivity = AppActivity.SrvSource.StartActivity("WriteToFile", ActivityKind.Internal, null))
+                    writeActivity?.AddTag("f1.packet_id", packetData.PacketNumber);
+                    writeActivity?.AddTag("f1.session_id", packetData.PacketHeader.UniqueSessionId);
+                    writeActivity?.AddTag("f1.packet_type", packetData.PacketHeader.PacketType);
+
+                    try
                     {
-                        writeActivity?.AddTag("f1.packet_id", packetData.PacketNumber);
-                        writeActivity?.AddTag("f1.session_id", packetData.PacketHeader.UniqueSessionId);
-                        writeActivity?.AddTag("f1.packet_type", packetData.PacketHeader.PacketType);
+                        CheckAndCreateLoggingPath(pathToLog);
 
-                        try
-                        {
-                            CheckAndCreateLoggingPath(pathToLog);
+                        File.WriteAllBytes($"{pathToLog}/packet-{packetData.PacketHeader.UniqueSessionId}-{packetData.PacketNumber:D8}", packetData.PacketRawData[..packetData.PacketLength].ToArray());
 
-                            File.WriteAllBytes($"{pathToLog}/packet-{packetData.PacketHeader.UniqueSessionId}-{packetData.PacketNumber:D8}", packetData.PacketRawData[..packetData.PacketLength].ToArray());
+                        WriteSessionStartIfChanged(packetData.PacketHeader);
 
-                            WriteSessionStartIfChanged(packetData.PacketHeader);
+                        WriteLogProtocol(packetData);
 
-                            WriteLogProtocol(packetData);
+                        writeActivity?.SetStatus(ActivityStatusCode.Ok);
+                    }
+                    catch (Exception ex)
+                    {
+                        LastError = ex.ToString();
 
-                            writeActivity?.SetStatus(ActivityStatusCode.Ok);
-                        }
-                        catch (Exception ex)
-                        {
-                            LastError = ex.ToString();
+                        writeActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
+                        writeActivity?.AddException(ex);
 
-                            writeActivity?.SetStatus(ActivityStatusCode.Error, ex.ToString());
-                            writeActivity?.AddException(ex);
-
-                            Logger?.ErrorWritingPacketToFile(ex);
-                        }
+                        Logger?.ErrorWritingPacketToFile(ex);
                     }
                 }
             }
-
-            runWatch.Stop();
-
-            _applicationData.AppMetrics?.PacketLoggingTime.Record(runWatch.Elapsed.TotalMilliseconds);
-
-            _applicationData.Statistics.TotalPacketLogTime += runWatch.Elapsed.TotalMilliseconds;
         }
+
+        runWatch.Stop();
+
+        _applicationData.AppMetrics?.PacketLoggingTime.Record(runWatch.Elapsed.TotalMilliseconds);
+
+        _applicationData.Statistics.TotalPacketLogTime += runWatch.Elapsed.TotalMilliseconds;
     }
 
     /// <summary>
@@ -1023,18 +1053,26 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
         // Is logging active?
         if (UsePacketLogging && string.IsNullOrWhiteSpace(PacketLoggingPath) == false)
         {
-            // Enqueue the packet for logging
-            _logPacketChannel.Writer.TryWrite(packetData);
+            EnqueueLoggingEntry((packetData, null));
 
             _applicationData.AppMetrics?.PacketsLogged.Add(1);
+        }
+    }
 
-            // Start the task processing all incoming logging packets on the first logged packet
-            if (Interlocked.CompareExchange(ref _loggingWorkerStarted, 1, 0) == 0)
+    /// <summary>
+    /// Writes an entry into the logging queue and lazily starts the single long-lived logging task
+    /// </summary>
+    /// <param name="entry">Either a packet to log or a finished session whose summary is due</param>
+    private void EnqueueLoggingEntry((ReceivedPacketData? Packet, SessionChangedEventArgs? FinishedSession) entry)
+    {
+        _logPacketChannel.Writer.TryWrite(entry);
+
+        // Start the task processing all incoming logging entries with the first one
+        if (Interlocked.CompareExchange(ref _loggingWorkerStarted, 1, 0) == 0)
+        {
+            using (ExecutionContext.SuppressFlow())
             {
-                using (ExecutionContext.SuppressFlow())
-                {
-                    Task.Run(() => ProcessPacketLoggingQueue(_ctsLog.Token), _ctsLog.Token);
-                }
+                Task.Run(() => ProcessPacketLoggingQueue(_ctsLog.Token), _ctsLog.Token);
             }
         }
     }
