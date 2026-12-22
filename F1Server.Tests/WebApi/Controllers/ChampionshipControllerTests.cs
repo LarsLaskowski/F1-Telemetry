@@ -552,6 +552,95 @@ public class ChampionshipControllerTests
     }
 
     /// <summary>
+    /// Verifies that the race of a weekend after a sprint weekend is stored as race, and that the sprint race of the
+    /// earlier weekend stays in the sprint slot
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [TestCategory("AC5")]
+    public async Task ChampionshipControllerAddToChampionshipAssignsRaceOfLaterWeekendAsRace()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3824);
+
+        ControllerTestData.AddSession(SessionType.SprintShootout1, isFinished: true, gameVersionId);
+
+        var sprintRaceId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+
+        ControllerTestData.AddSession(SessionType.Qualifying3, isFinished: true, gameVersionId);
+
+        var race2Id = ControllerTestData.AddSession(SessionType.Race2, isFinished: true, gameVersionId);
+        var laterRaceId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+
+        var championshipId = ControllerTestData.AddChampionshipWithState(gameVersionId, ChampionshipMode.Career, false, null);
+
+        ControllerTestData.AddChampionshipTrack(championshipId, null, null, sprintRaceId, race2Id);
+
+        var result = await CreateController().AddToChampionship(laterRaceId).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<OkResult>(result, "Adding the race of the later weekend should succeed!");
+
+        var championshipTrack = await LoadChampionshipTrackAsync(championshipId).ConfigureAwait(false);
+
+        Assert.AreEqual(laterRaceId, championshipTrack.RaceSessionId, "The race of the later weekend should be stored as race!");
+        Assert.AreEqual(sprintRaceId, championshipTrack.SprintSessionId, "The sprint slot should keep the sprint race of the earlier weekend!");
+    }
+
+    /// <summary>
+    /// Verifies that assigning a race to the race slot empties the sprint slot that holds the same session
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task ChampionshipControllerAddToChampionshipEmptiesSprintSlotOfReassignedRace()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3825);
+
+        var raceId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+
+        var championshipId = ControllerTestData.AddChampionshipWithState(gameVersionId, ChampionshipMode.Career, false, null);
+
+        ControllerTestData.AddChampionshipTrack(championshipId, null, null, raceId, null);
+
+        var result = await CreateController().AddToChampionship(raceId).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<OkResult>(result, "Adding the race again should succeed!");
+
+        var championshipTrack = await LoadChampionshipTrackAsync(championshipId).ConfigureAwait(false);
+
+        Assert.AreEqual(raceId, championshipTrack.RaceSessionId, "The race should take the race slot!");
+        Assert.IsNull(championshipTrack.SprintSessionId, "The race must not stay in the sprint slot, or it would score twice!");
+    }
+
+    /// <summary>
+    /// Verifies that assigning a sprint race to the sprint slot empties the race slot that holds the same session
+    /// </summary>
+    /// <returns>Task</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    public async Task ChampionshipControllerAddToChampionshipEmptiesRaceSlotOfReassignedSprintRace()
+    {
+        var gameVersionId = ControllerTestData.AddGameVersion(3826);
+
+        var raceId = ControllerTestData.AddSession(SessionType.Race, isFinished: true, gameVersionId);
+
+        ControllerTestData.AddSession(SessionType.Race2, isFinished: true, gameVersionId);
+
+        var championshipId = ControllerTestData.AddChampionshipWithState(gameVersionId, ChampionshipMode.Career, false, null);
+
+        ControllerTestData.AddChampionshipTrack(championshipId, null, null, null, raceId);
+
+        var result = await CreateController().AddToChampionship(raceId).ConfigureAwait(false);
+
+        Assert.IsInstanceOfType<OkResult>(result, "Adding the sprint race again should succeed!");
+
+        var championshipTrack = await LoadChampionshipTrackAsync(championshipId).ConfigureAwait(false);
+
+        Assert.AreEqual(raceId, championshipTrack.SprintSessionId, "The sprint race should take the sprint slot!");
+        Assert.IsNull(championshipTrack.RaceSessionId, "The sprint race must not stay in the race slot, or it would score twice!");
+    }
+
+    /// <summary>
     /// Verifies that an invalid session id is rejected before the database is queried
     /// </summary>
     /// <returns>Task</returns>

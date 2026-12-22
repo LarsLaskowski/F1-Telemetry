@@ -88,6 +88,7 @@ public class SprintRaceDetectorTests
     /// <param name="shootoutType">Type of the sprint shootout</param>
     [TestMethod]
     [TestCategory("AC6")]
+    [TestCategory("AC3")]
     [DataRow(SessionType.SprintShootout1)]
     [DataRow(SessionType.SprintShootout2)]
     [DataRow(SessionType.SprintShootout3)]
@@ -107,6 +108,65 @@ public class SprintRaceDetectorTests
                                 },
                                 GetSessionTypes(sessions),
                                 "Only the race after the sprint shootout should be reported as sprint race!");
+    }
+
+    /// <summary>
+    /// Verifies that the sprint shootout of an earlier weekend does not mark the race of a later weekend, while the
+    /// sprint race of the earlier weekend is still reported as sprint race
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void SprintRaceDetectorMarkSprintRacesKeepsRaceOfLaterWeekend()
+    {
+        List<SessionViewData> sessions = [
+                                             CreateSession(5, SessionType.Race),
+                                             CreateSession(4, SessionType.Race2),
+                                             CreateSession(3, SessionType.Qualifying3),
+                                             CreateSession(2, SessionType.Race),
+                                             CreateSession(1, SessionType.SprintShootout1)
+                                         ];
+
+        SprintRaceDetector.MarkSprintRaces(sessions, sessions);
+
+        Assert.AreSequenceEqual(new List<SessionType>
+                                {
+                                    SessionType.Race,
+                                    SessionType.Race2,
+                                    SessionType.Qualifying3,
+                                    SessionType.Sprint,
+                                    SessionType.SprintShootout1
+                                },
+                                GetSessionTypes(sessions),
+                                "Only the race of the sprint weekend should be a sprint race, the race of the later weekend must stay a race!");
+    }
+
+    /// <summary>
+    /// Verifies that a sprint shootout does not mark a race when another finished session lies between them by database
+    /// id, independent of the order the sessions are passed in
+    /// </summary>
+    /// <param name="sessionType">Type of the session between the sprint shootout and the race</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow(SessionType.Practice1)]
+    [DataRow(SessionType.Qualifying3)]
+    [DataRow(SessionType.Race)]
+    [DataRow(SessionType.Race2)]
+    [DataRow(SessionType.Race3)]
+    public void SprintRaceDetectorMarkSprintRacesKeepsRaceWithSessionAfterSprintShootout(SessionType sessionType)
+    {
+        var race = CreateSession(4, SessionType.Race);
+
+        // A shootout session stands first and last, so no reliance on the order of the list can pass
+        List<SessionViewData> finishedSessions = [
+                                                     CreateSession(2, SessionType.SprintShootout2),
+                                                     race,
+                                                     CreateSession(3, sessionType),
+                                                     CreateSession(1, SessionType.SprintShootout1)
+                                                 ];
+
+        SprintRaceDetector.MarkSprintRaces([race], finishedSessions);
+
+        Assert.AreEqual(SessionType.Race, race.SessionType, "A sprint shootout must not mark a race when another session lies between them!");
     }
 
     /// <summary>
@@ -177,8 +237,8 @@ public class SprintRaceDetectorTests
                                              CreateSession(6, SessionType.Race3),
                                              CreateSession(5, SessionType.Race2),
                                              CreateSession(4, SessionType.Race),
-                                             CreateSession(3, SessionType.Qualifying3),
-                                             CreateSession(2, SessionType.SprintShootout1),
+                                             CreateSession(3, SessionType.SprintShootout1),
+                                             CreateSession(2, SessionType.Qualifying3),
                                              CreateSession(1, SessionType.Practice1)
                                          ];
 
@@ -189,8 +249,8 @@ public class SprintRaceDetectorTests
                                     SessionType.Race3,
                                     SessionType.Race2,
                                     SessionType.Sprint,
-                                    SessionType.Qualifying3,
                                     SessionType.SprintShootout1,
+                                    SessionType.Qualifying3,
                                     SessionType.Practice1
                                 },
                                 GetSessionTypes(sessions),
