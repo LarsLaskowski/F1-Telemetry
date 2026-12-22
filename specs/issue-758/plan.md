@@ -129,3 +129,36 @@ database access stays in the repositories.
 - The race 2 rule has a similar gap: a race of an earlier weekend is marked by the race 2 of a later one when no race
   was finished between them (sprint race skipped or deleted). Own linked issue: the sessions that may lie between a
   race and its race 2 differ per game year and for F2, which the samples do not settle.
+
+## Challenge notes
+
+The core of the plan holds up. I checked these points by reading code and decoding samples; I ran no build or tests.
+
+- **Root cause (fact 1) and shared use (fact 2):** confirmed. The rule is the unbounded `group.Any` in `/home/user/F1-Telemetry/F1Server.Service/Sessions/SprintRaceDetector.cs`. The three session endpoints and the championship assignment all go through this detector.
+- **Fact 3:** confirmed. `F1-2024-ShanghaiSprint-Session.packet` and `TrackShape/F1-2025-Shanghai-Qualifying3.packets.gz` both contain the bytes `1,10,11,12,15,5,6,7,16`. `PacketToXBase.AdjustSessionType` maps 10–12 to shootout 1–3, 15 to race and 16 to race 2.
+- **"Last finished session" rule:** time trials cannot hide a shootout, because they are not recorded (decision record 0008, `PacketToSessionData.cs:420`).
+- **Need and tier:** the issue describes a real defect, and `standard` fits.
+
+I found no simpler alternative that is also correct. The objections below are all minor.
+
+1. **minor: the mirrored slot case is left open (Dev, Tester).**
+   - **Problem:** Approach step 2 empties the sprint slot when the same session goes to the race slot, but not the reverse. `SetChampionShipSession`, case `Sprint` (`ChampionshipService.cs`), sets only `SprintSessionId`. `MoveSprintRaceAsync` returns early unless the assigned session is a race 2.
+   - **How it is reached:** A race with no stored shootout is assigned to the race slot. Its race 2 then finishes, so the race is now labelled sprint. `IsSessionInChampionshipActiveAsync` checks only the sprint slot and returns false, so the web app allows adding the race again (`sessions.component.ts:226`). After that the same session is in both slots and scores twice.
+   - **Instruction:** In case `Sprint`, also set `RaceSessionId` to `null` when it equals the assigned session id. Add a test for it next to AC5's, and word the sentence in `docs/areas/championships-statistics.md` for both directions. If this is left out on purpose, say so under *Out of scope*.
+   - **Why minor:** it existed before this change, and assigning the race 2 replaces the race slot and so repairs it.
+
+2. **minor: the correction advice is too broad (Lead for record 0029, Dev for the area document).**
+   - **Problem:** The plan ("corrected by assigning the race again") and the last consequence of record 0029 hold only for the newest running championship of the game version. `FindRunningChampionshipAsync` (`ChampionshipService.cs:442-453`) always picks the highest id that is not finished.
+   - **Effect:** For a wrong slot in an older season, assigning the race again leaves that season unchanged. If the newest season contains the track, it overwrites that season's slot instead.
+   - **Instruction:** Limit the sentence to "in the championship that currently receives sessions (record 0015)", and state that slots in older championships stay as they are.
+   - **Why minor:** only the wording changes, not the code.
+
+3. **minor: the F1 23 half of fact 4 is probably moot (Lead).**
+   - **Problem:** The plan and record 0029 treat the F1 23 session order as an open risk. `/home/user/F1-Telemetry/docs/F1 2023 Telemetry.md` (lines 159-161 and 181-183) lists only session types 0–13, with no sprint shootout. The shootout types first appear in the F1 24 document (lines 1472-1476).
+   - **Instruction:** Write that, by the documented F1 23 format, the shootout rule does not apply to F1 23 and only the race 2 rule does. Keep F1 26 as the one unconfirmed order, and drop the F1 23 recording from the Product Manager's follow-up.
+   - **Why minor:** it does not affect the implementation.
+
+4. **minor: fixture trap in AC5's test (Tester).**
+   - **Problem:** The plan prepares the slot with `AddChampionshipTrack`. `ControllerTestData.AddChampionship` already adds an empty championship track for the same `TrackId`. Using both gives two rows for one track, and `SaveSessionToChampionshipAsync` takes one with an unordered `FirstOrDefaultAsync`, possibly the empty one.
+   - **Instruction:** Create the championship with `AddChampionshipWithState(..., isFinished: false, trackId: null)`, then add the single prepared track with `AddChampionshipTrack`. Assert both that the sprint slot is empty and that the race slot holds the session.
+   - **Why minor:** it is a test setup detail and needs no plan change.
