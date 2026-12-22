@@ -195,3 +195,40 @@ changes. The verb rule stays and is complemented.
 - Issue: refuse `/live` connections from web pages of other origins (facts 8 and 9).
 - Issue: check the requested host against DNS rebinding.
 - Issue #756 stays separate.
+
+## Challenge notes
+
+Plan challenge for issue #757 (mode plan, head 081d9bf). The plan holds up: no major objection. I checked its root cause, scope, tier and design against the code and found nothing that would build the wrong thing.
+
+**What I checked**
+- **Bodyless `POST`:** `AddToChampionship` has no body parameter and is the only such `POST`. The other `POST` is `[FromBody]`, and both `DELETE` actions need a preflight. The guard is therefore needed, because an allow-list alone leaves one endpoint the issue names open.
+- **Web app:** all of its `POST` calls to controllers send JSON. `addToChampionship` already posted `{}` in v1.19.1, so record 0030's "also in an older version" holds.
+- **SignalR:** the client uses `withCredentials: false` (`signalr.service.ts:154`), so a policy without credentials is enough for `F1SERVER_URL` deployments.
+- **AC5 parsing:** I probed the parsing rules on .NET 11. Every entry AC5 names was handled as it says; I did not try `ftp://h`.
+- **HTTP test marker:** `AddSessionToChampionshipAsync(0)` returns `InvalidSession` before any database access (`ChampionshipService.cs:231-234`), so `AddToChampionship/0` is a sound marker.
+
+**Minor objections (as instructions)**
+
+1. **Skeleton does not build as described (Dev, step 4).**
+   - The plan keeps the any-origin body under the new name `AddCrossOriginRules` and removes the S5122 suppression only in mode `implement`. That suppression targets `WebHosting.AddCorsPolicy(IServiceCollection)` by signature (`GlobalSuppressions.cs`), so it stops matching once the method is renamed.
+   - I renamed the method in a scratch copy (name only, the parameter list unchanged) and ran a Release build of `F1Server.WebApi`. It failed with `WebHosting.cs(66,64): error S5122: Restrict this CORS policy to trusted origins`.
+   - S5122 is not among the ids `.squad/stack.md` (*Skeleton*) allows in a pragma.
+   - Instruction: in the skeleton, change the existing suppression's `Target` to the new signature `AddCrossOriginRules(IServiceCollection, IReadOnlyList<string>)`. Report it as a deviation, and delete the entry with its comment in mode `implement` as planned.
+   - Minor because it is a one-line fix in a file the plan already changes.
+
+2. **No criterion covers the hub's preflight for a listed origin (Tester).**
+   - AC1 and AC2 cover only controller endpoints. With `F1SERVER_URL` set, the web app also negotiates `/live` cross-origin, and that has to keep working for a listed origin.
+   - Instruction: add a `/live/negotiate` `POST` preflight row to `WebHostingCorsPreflightListedOriginIsAllowed` (header holds the listed origin) and to `WebHostingCorsPreflightUnlistedOriginIsNotAllowed` (no header). The plan's test host already gets the services the hub needs.
+   - Minor because `UseCors` applies the same policy to the hub, so the code as planned should pass.
+
+3. **`F1SERVER_URL` is not the only setup that breaks (Dev: documentation, orchestrator: PR description).**
+   - A web app built with `npm run build` and hosted outside the image takes its API address from `assets/env.js`, default `http://localhost/` (`docs/areas/web-app.md`, *Addresses and server connection*; `F1ServerApp/src/assets/env.js`). It calls cross-origin without `F1SERVER_URL` being involved.
+   - `npm start` always calls `http://localhost:4812/` (`F1ServerApp/src/main.ts`). It now works only if the service runs in Development or lists the dev origin, for example not against a service container published on port 4812.
+   - Instruction: in `docs/areas/web-api.md` and the PR description, state the condition as "whenever the browser calls the service under another origin than the web app's, for example with `F1SERVER_URL` set". Add one sentence with a link to `docs/areas/web-app.md`, at the production and development build bullets.
+   - Minor because it changes wording only.
+
+4. **Integration-surface entry goes stale (Dev reports the text, orchestrator writes it).**
+   - `.squad/project.md` (*Integration surface*, "A new or changed configuration option") lists where `F1SERVER_*` variables are read and which tests pin that. The plan updates only the *Security areas* entry of that file.
+   - Instruction: also add `F1Server.WebApi/Core/CrossOriginSettings.cs` and `F1Server.Tests/WebApi/CrossOriginSettingsTests.cs` to that list, within the file's word limits.
+   - The same list names the `docker-compose` example in `README.md`. It needs no change, because it uses the proxy and sets no `F1SERVER_URL`.
+   - Minor because it is a pointer in a document.
