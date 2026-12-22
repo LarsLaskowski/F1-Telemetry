@@ -196,8 +196,10 @@ Web API and hosting:
   anonymously reachable. Do not describe cookie or OAuth (Google/Facebook/Microsoft) authentication as configured.
 - Mutating actions use the matching HTTP verb (`HttpPost`/`HttpPut`/`HttpDelete`), never `HttpGet`, so a
   state-changing call cannot be triggered by a plain link, an `<img>` tag or a cross-site request.
-- CORS never combines a wildcard/any-origin policy with `AllowCredentials()` unless real credentialed cross-origin
-  requests are introduced.
+- CORS allows only the origins of `F1SERVER_ALLOWED_ORIGINS` (plus the local ones in Development), never any origin,
+  and never `AllowCredentials()` unless real credentialed cross-origin requests are introduced.
+- A controller `POST` of an unlisted origin without a JSON content type is refused, so the web app sends JSON with every
+  `POST`.
 
 Observability: the code lives in `F1Server.Observability`; reuse its abstractions such as `AppMetrics`, extend the
 existing counters, gauges and histograms instead of adding duplicate instruments, and keep the OpenTelemetry

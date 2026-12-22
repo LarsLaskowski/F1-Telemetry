@@ -127,6 +127,8 @@ service. The web app's Championships, Sessions and Server Statistics pages rely 
   `400 Bad Request` before it is evaluated. When the championship cannot be stored, the answer is
   `500 Internal Server Error` with the body `false`.
 - `POST api/Championship/AddToChampionship/{sessionId}` answers:
+  - `403 Forbidden`, and nothing is stored, when the [cross-origin rules](web-api.md#cross-origin-access) refuse the
+    request;
   - `400 Bad Request` with the text `Invalid session` when the id is not greater than `0` or no session has it;
   - `400 Bad Request` with the text `Only qualifying, sprint shootout, sprint and race sessions of F1 cars can be
     added to a championship!` when the session's formula or type cannot be assigned; nothing is stored;
