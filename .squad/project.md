@@ -23,7 +23,8 @@ limits, patterns or sequences.
   never logged; MSSQL certificate trust via `F1SERVER_DB_MSSQL_TRUST_SERVER_CERTIFICATE` —
   [README](../README.md#service-configuration)
 - Anonymous Web API and `/live` hub: no authentication; mutating actions (`ChampionshipController` POST,
-  `SessionsController` DELETE, `TracksController` DELETE (no CORS)) need the matching HTTP verb; CORS in `F1Server.WebApi/WebHosting.cs` —
+  `SessionsController` DELETE, `TracksController` DELETE (no CORS)) need the matching HTTP verb; CORS in `F1Server.WebApi/WebHosting.cs`,
+  allowed origins and `POST` guard in `F1Server.WebApi/Core/CrossOriginSettings.cs` and `CrossOriginPostFilter.cs` —
   [Web API & real-time updates](../docs/ARCHITECTURE.md#web-api--real-time-updates)
 - Parsing of external input: UDP and replay TCP packets in `F1Server.Service/TelemetryClient.cs`, byte parsing in
   `F1Server.Core/PacketAnalyzer.cs` and `F1Server.Core/Packets/PacketToObject/` (`ReadOnlySpan<byte>` bounds, expected
@@ -62,11 +63,12 @@ change with it.
 
 **A new or changed configuration option** touches:
 - the `F1SERVER_*` read in `F1Server/Program.cs` (database: `F1Server.Db/Entity/F1ServerDbContext.cs`,
-  observability: `F1Server.Observability/ObservabilitySettings.cs`)
+  observability: `F1Server.Observability/ObservabilitySettings.cs`, cross-origin access:
+  `F1Server.WebApi/Core/CrossOriginSettings.cs`)
 - the `ENV` defaults of `Dockerfile` (web app: `F1ServerApp/docker_entrypoint.sh` and its templates)
 - the configuration tables and the `docker-compose` example in `README.md`
 - the test that pins the reading (`F1Server.Tests/ServerProgramTests.cs`, `TelemetryConfigurationTests.cs`,
-  `Observability/ObservabilitySettingsTests.cs`)
+  `Observability/ObservabilitySettingsTests.cs`, `WebApi/CrossOriginSettingsTests.cs`)
 
 **A new or changed service / processor** touches:
 - its interface in `F1Server.Core` or `F1Server.Service`

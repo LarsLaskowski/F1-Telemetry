@@ -18,9 +18,10 @@ by deleting database rows by hand. Every endpoint is reachable without authentic
    (`[DisableCors]` on the action); the next recorded session learns the outline again. Unlike the session delete,
    which needs the unpublished session code ([0011](0011-the-session-code-stays-unpublished.md)), it needs no
    secret, so it is kept away from web pages of other origins.
-2. **The same endpoint under the any-origin CORS policy**, stated as it is. Any web page a user on the network opens
-   could delete every learned shape, with the track ids readable from `GET api/Tracks`. Rejected in Security's plan
-   review.
+2. **The same endpoint under the any-origin CORS policy** of that time
+   ([0030](0030-cross-origin-access-is-an-allow-list.md) replaced it), stated as it is. Any web page a user on the
+   network opens could delete every learned shape, with the track ids readable from `GET api/Tracks`. Rejected in
+   Security's plan review.
 3. **Automatic relearning or replacing of a shape** (by age or by a quality measure). Needs a quality measure the
    issue does not define and silently changes outlines users rely on; out of scope.
 4. **Points deleted by an explicit second statement in a transaction.** Works on the in-memory test database too,

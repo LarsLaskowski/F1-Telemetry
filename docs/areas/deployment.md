@@ -51,7 +51,9 @@ The web app image is configured with three environment variables, applied every 
   the web app container forwards them to the service. Only the web app container then has to be reachable by
   browsers, for example through a reverse proxy or a tunnel.
 - With `F1SERVER_URL` set, the browser calls `<F1SERVER_URL>/api/...` and `<F1SERVER_URL>/live` directly, so that URL
-  has to be reachable from the browser; the service allows such cross-origin calls (see [Web API](web-api.md)).
+  has to be reachable from the browser. When it has another origin than the web app, the service allows these calls only
+  if the web app's origin is listed in `F1SERVER_ALLOWED_ORIGINS` of the service (see
+  [Web API](web-api.md#cross-origin-access)).
 - To address the service by its container or service name, both containers have to be attached to the same
   user-defined Docker network (Docker Compose creates one). The default `bridge` network does not resolve container
   names, and a network attached with `docker network connect` is lost when the container is recreated.

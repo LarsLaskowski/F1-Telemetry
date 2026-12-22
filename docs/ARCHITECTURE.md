@@ -267,6 +267,9 @@ the rates, the subscriptions and the client behavior are described in
   (`POST`/`PUT`/`DELETE`, never `GET`) so state-changing calls cannot be triggered
   by a plain link, an `<img>` tag, or another cross-site request — that verb
   discipline is the actual safety net in the absence of auth.
+  It is complemented by a CORS [allow-list](areas/web-api.md#cross-origin-access) that is empty by default (plus the
+  local origins in Development) and by a guard that refuses a controller `POST` of an unlisted origin without a JSON
+  content type ([0030](decisions/0030-cross-origin-access-is-an-allow-list.md)).
 - **Why there is no auth layer at all:** F1-Telemetry is built for private,
   local-network use — a single user or a small group on a trusted LAN running
   their own instance, not a multi-tenant service exposed to the internet. Given

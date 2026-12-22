@@ -12,10 +12,10 @@ A session is deleted only when its database id and its session code match. The s
 64-bit session id. The web app's delete dialog read it into a number field and sent it as a JavaScript number, which
 keeps only 53 bits, so a typical code arrived changed. The issue asks for deletion "with a code the user can see".
 Only the code of the running session is readable today, through the live session data (`sessionGameId`); no endpoint
-returns the code of a stored session. The app has no login and the service allows every origin
-([Web API](../areas/web-api.md)), so the unguessable code is what keeps an anonymous caller, or a web page a user on
-the network opens, from deleting past sessions. Any endpoint that shows the code to the app's user shows it to every
-such caller.
+returns the code of a stored session. The app has no login and the service allowed every origin at the time
+([0030](0030-cross-origin-access-is-an-allow-list.md) limits it since), so the unguessable code is what keeps an
+anonymous caller, or a web page a user on the network opens, from deleting past sessions. Any endpoint that shows the
+code to the app's user shows it to every such caller.
 
 ## Options considered
 

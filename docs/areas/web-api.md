@@ -46,21 +46,38 @@ both Docker images.
 
 ### Cross-origin access
 
-- Every origin may call every endpoint and the `/live` hub cross-origin, with any method and any request header,
-  except deleting a track shape: that endpoint grants no cross-origin access, so a web page of another origin cannot
-  send the `DELETE`. Same-origin calls through the web app's proxy and clients outside a browser can call it.
-  Credentials (cookies, HTTP authentication) are not allowed cross-origin; the web app sends none.
-- The policy only matters when the browser calls the service directly (`F1SERVER_URL` set, see
-  [Deployment](deployment.md)); through the web app's proxy the calls are same-origin.
+- A web page of another origin gets cross-origin access only when its origin is allowed. The allowed origins are the
+  entries of `F1SERVER_ALLOWED_ORIGINS` and, in Development only, `http://localhost:4810`, `http://127.0.0.1:4810` and
+  `http://localhost:4812`. Unset or blank, the variable allows no origin.
+- The variable is a comma-separated list, read at start. Entries are trimmed and blank ones skipped. An entry is an
+  absolute `http` or `https` URL without user info, query, fragment or a path other than `/`, for example
+  `https://f1.example.org`. It is kept as a browser sends an origin: scheme and host in lower case, the port only when
+  it is not the default one.
+- Any other entry (`*`, `null`, a host without scheme, a wildcard host, …) is ignored, the others stay, and the service
+  writes one line to the error output, without the value; `<n>` counts from 1, blank entries included:
+  `Cross-origin access: entry <n> of F1SERVER_ALLOWED_ORIGINS is not an origin such as https://f1.example.org and is ignored`.
+- An allowed origin may call every controller endpoint and the `/live` hub with any method and any request header,
+  except deleting a track shape: that endpoint grants no cross-origin access to any origin. A preflight of any other
+  origin is granted nothing. Credentials (cookies, HTTP authentication) are not allowed cross-origin.
+- A `POST` to a controller endpoint is refused with `403`, before the action runs, when its `Origin` header is not an
+  allowed origin and its content type is not JSON (`application/json` or a `+json` type); a browser can send such a
+  request without a preflight. The service compares the header with the list only, so this also applies through the
+  web app's proxy and to a page served from the service's own address. A request without `Origin` is not refused. The
+  web app sends JSON with every `POST`.
+- The web app's origin has to be allowed whenever the browser calls the service under another origin than the web
+  app's, for example with `F1SERVER_URL` set; which address each build calls is described in
+  [Web app](web-app.md#addresses-and-server-connection).
+- What these rules do not stop: a web page of any origin can open `/live` over WebSocket and read what it sends; a
+  page that reaches the service through DNS rebinding counts as same-origin; a client outside a browser is not
+  restricted at all.
 
 ### No authentication
 
 - No endpoint and not the `/live` hub requires authentication or authorization: everyone who can reach the service
   can read all data and call every changing endpoint (create championships, delete sessions, delete track shapes, …).
-- The service is meant for a private network. Exposing it beyond that exposes every changing endpoint as well;
-  the verb rule above stops only changes triggered by a plain link or a cross-site `GET`: under the any-origin policy
-  a preflighted `POST` or `DELETE` from another site passes, except deleting a track shape, which grants no
-  cross-origin access.
+- The service is meant for a private network. Exposing it beyond that exposes every changing endpoint as well; the
+  verb rule above and [the cross-origin rules](#cross-origin-access) only limit what web pages of other origins can do
+  through a browser.
 
 ### API description
 
@@ -85,13 +102,14 @@ both Docker images.
 - An endpoint that rejects a request without a body of its own (for example the `400` of a health check, or a request
   whose parameters cannot be bound) answers with a problem-details body (`application/problem+json`: `type`, `title`,
   `status`, `traceId`).
+- A `POST` refused by the [cross-origin rules](#cross-origin-access) answers `403` with a problem-details body.
 - An unexpected error answers `500` without error details outside Development; in Development a developer error page
   is shown.
 - How individual endpoints report "not found" or invalid input is described in their domain area.
 
 ## Related decisions
 
-None recorded yet.
+- [0030: Cross-origin access is an allow-list that is empty by default](../decisions/0030-cross-origin-access-is-an-allow-list.md)
 
 ## Not here
 

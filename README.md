@@ -101,6 +101,7 @@ The database schema is created and migrated automatically on startup. On a fresh
 | `F1SERVER_DB_PASSWORD` | Database password. |
 | `F1SERVER_DB_MSSQL_TRUST_SERVER_CERTIFICATE` | MSSQL only. Set to `false` to validate the server's TLS certificate instead of trusting it unconditionally. Defaults to `true`. |
 | `F1SERVER_WEB` | Set to `true` to enable the REST API used by the web interface (port `80`). Needs both `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME`. |
+| `F1SERVER_ALLOWED_ORIGINS` | Optional, empty by default. Comma-separated origins (e.g. `https://f1.example.org`) whose web pages may call the API cross-origin; needed whenever the browser calls the service under another origin than the web app's, for example with `F1SERVER_URL` set (see [Web API](docs/areas/web-api.md#cross-origin-access)). |
 | `F1SERVER_RUN_TELEMETRY_LOGGING` | Set to `true` to write raw packet logs. Only in the container image; requires a volume mounted at `/var/f1-telemetry`. |
 | `F1SERVER_TELEMETRY_HOST` | URL of an InfluxDB server that receives the human players' lap, car telemetry and car status data (e.g. `http://influxdb:8086`); the export is only active when all four `F1SERVER_TELEMETRY_*` variables are set. |
 | `F1SERVER_TELEMETRY_BUCKET` | InfluxDB bucket the telemetry points are written to. |
@@ -116,7 +117,7 @@ A database that cannot be started, or only one of `F1SERVER_DB_HOST` and `F1SERV
 | --- | --- |
 | `F1SERVER_HOST` | Host name of the F1-Telemetry service, reachable from the web app container. |
 | `F1SERVER_PORT` | API port of the service, reachable from the web app container (default `80`, as inside the same Docker network; or the published port such as `4820` when using the Docker host address). |
-| `F1SERVER_URL` | Optional. Leave empty (recommended) so the browser calls `/api` and `/live` on the web app's own origin and nginx proxies them to the service. Only set it if the browser has to reach the service directly under a different, publicly reachable URL. |
+| `F1SERVER_URL` | Optional. Leave empty (recommended) so the browser calls `/api` and `/live` on the web app's own origin and nginx proxies them to the service. Only set it if the browser has to reach the service directly under a different, publicly reachable URL; if that is another origin than the web app's, list the web app's origin in `F1SERVER_ALLOWED_ORIGINS` of the service. |
 
 Because the web app proxies `/api` and `/live` (including SignalR WebSockets), only the
 web app container needs to be exposed, for example through a reverse proxy or a
