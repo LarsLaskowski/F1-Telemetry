@@ -17,3 +17,5 @@ are quoted in full.
 | 2026-12-22 07:20 | 8 Review | Reviewer | VERDICT: BLOCKING 0 \| NON-BLOCKING 2 on 8f0a33daa1e8e555d8e2e1e2b7dadf199126011c — both verbatim, record 0029: current-championship limit (note 2), F1 23 has no shootout (note 3) (opus/medium · 80,965 tokens · 11 tool uses · 993 s · 10 in · 5,330 out · 223,923 cache read · 79,500 cache write · 274,462 weighted) |
 | 2026-12-22 07:20 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] [NON-BLOCKING, verbatim] in record 0029 (current-championship limit; no shootout up to F1 23), commit 2dfacaf |
 | 2026-12-22 07:20 | 7 Gate stamp | Orchestrator | PASS on 2dfacaf9c59e7651eeb14a86f49f93d53761d5a6 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-22 07:21 | 7 Gate stamp | Orchestrator | PASS on 4a10acc524dc26d201dd300b3729f41139376415 (tier standard, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-22 07:21 | 9 PR approval | Orchestrator | approved by checklist |
