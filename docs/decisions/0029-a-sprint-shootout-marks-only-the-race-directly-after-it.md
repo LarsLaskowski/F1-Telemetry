@@ -35,7 +35,9 @@ before that race (option 1). The rule is stated in [Sessions](../areas/sessions.
   the weekend, once finished, still marks the sprint race.
 - A race started without practice or qualifying after a weekend that was abandoned right after its shootout is still
   marked as sprint.
-- The order is confirmed for F1 24 and F1 25 only; no sprint weekend of F1 23 or F1 26 was available. A recording that
-  shows another order would reopen this decision.
+- The order is confirmed for F1 24 and F1 25; no sprint weekend of F1 26 was available. A recording that shows another
+  order would reopen this decision. The documented formats up to F1 23 have no sprint shootout, so there only the race 2
+  rule marks a sprint race.
 - Championship slots filled under the old rule are not migrated. Assigning the race again moves it from the sprint slot
-  to the race slot.
+  to the race slot, but only in the championship that currently receives sessions (record
+  [0015](0015-the-newest-running-championship-receives-sessions.md)); older championships keep their slots.
