@@ -1086,6 +1086,53 @@ public class TelemetryClientLoggingTests
     }
 
     /// <summary>
+    /// Test to verify that a session summary that cannot be written is logged and neither stops the logging of
+    /// further packets nor counts as a logged packet
+    /// </summary>
+    /// <returns>A task representing the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public async Task TelemetryClientSessionSummaryNotWritableKeepsLoggingPackets()
+    {
+        const ulong nextSessionId = SessionId + 1;
+
+        var applicationData = CreateApplicationData(true, out var logger);
+        var rootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var sessionPath = Path.Combine(rootPath, "packets", $"{nextSessionId}");
+        var protocolPath = GetProtocolPath(rootPath, nextSessionId);
+
+        try
+        {
+            // A directory at the path of the protocol file makes the summary fail. No packet of this session is
+            // enqueued, so nothing else can log the error
+            Directory.CreateDirectory(GetProtocolPath(rootPath, SessionId));
+
+            using (var serviceProvider = CreateServiceProvider(applicationData))
+            {
+                using (var telemetryClient = CreateLoggingClient(serviceProvider, rootPath))
+                {
+                    applicationData.Statistics.CheckChangeSession(SessionId, GameVersion);
+                    applicationData.Statistics.CheckChangeSession(nextSessionId, GameVersion);
+
+                    EnqueuePackets(telemetryClient, nextSessionId, 1);
+
+                    await WaitForAsync(() => CountPacketLines(protocolPath) >= 1, TestContext.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            Assert.IsNotNull(logger, "The application data must have a logger!");
+            Assert.Contains(nameof(TelemetryClientLog.ErrorWritingPacketToFile), logger.EventNames, "The failed summary write must be logged!");
+            Assert.AreEqual(1, CountFiles(sessionPath), "The packet logged after the failed summary must get its file!");
+            Assert.AreEqual(1, CountPacketLines(protocolPath), "The packet logged after the failed summary must get its protocol line!");
+            Assert.AreEqual(1, applicationData.Statistics.TotalPacketsLogged, "A summary must not count as a logged packet!");
+        }
+        finally
+        {
+            DeleteDirectory(rootPath);
+        }
+    }
+
+    /// <summary>
     /// Test to verify that a packet file is written although the session start line cannot be written into the protocol
     /// </summary>
     /// <returns>A task representing the asynchronous operation</returns>
