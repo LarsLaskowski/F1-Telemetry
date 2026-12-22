@@ -1,6 +1,6 @@
 # 0029: A sprint shootout marks only the race directly after it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Area:** Sessions
 - **Source:** Issue #758
