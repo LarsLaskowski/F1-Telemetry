@@ -148,7 +148,8 @@ specification `docs/F1 20XX Telemetry.md`):
   named `packet-*` at any depth, in the order of the file names. Each file is one packet, as written by the raw
   packet log.
 - In this mode, packets are evaluated as described above, except that they are not logged; a file that cannot be
-  read or evaluated is reported on the console and the next one follows.
+  read or evaluated is reported on the console and the next one follows. The rule for session id `0` (*Session
+  change detection*) applies across files, also from a previous subfolder.
 
 ## Limits and errors
 
