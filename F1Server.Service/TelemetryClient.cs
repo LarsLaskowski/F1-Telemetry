@@ -272,7 +272,7 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     {
         var retValue = false;
 
-        // Es darf ansonsten nichts weiter laufen
+        // Nothing else may be running
         if (IsConnected == false
             && UsePacketLogging == false
             && recvData?.Length > 0
@@ -281,6 +281,18 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
             var packetData = new ReceivedPacketData();
 
             packetData.SetRawData(recvData);
+
+            bool hasNoSessionId;
+
+            lock (_enqueueLock)
+            {
+                hasNoSessionId = ResolveSessionId(packetData);
+            }
+
+            if (hasNoSessionId)
+            {
+                Logger?.PacketWithoutSessionId(packetData.PacketHeader?.PacketType, packetData.PacketHeader?.UniqueSessionId ?? 0);
+            }
 
             retValue = _packetProcessor.ProcessPacket(packetData);
 
@@ -378,26 +390,11 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
     /// <param name="packetData">Received packet</param>
     internal void EnqueueReceivedPacket(ReceivedPacketData packetData)
     {
-        var hasNoSessionId = packetData.PacketHeader is { UniqueSessionId: 0 };
+        bool hasNoSessionId;
 
         lock (_enqueueLock)
         {
-            var packetHeader = packetData.PacketHeader;
-
-            if (packetHeader is { IsSupportedGameVersion: true })
-            {
-                if (packetHeader.UniqueSessionId == 0)
-                {
-                    if (_lastReceivedSessionId != 0)
-                    {
-                        packetData.InheritSessionId(_lastReceivedSessionId);
-                    }
-                }
-                else
-                {
-                    _lastReceivedSessionId = packetHeader.UniqueSessionId;
-                }
-            }
+            hasNoSessionId = ResolveSessionId(packetData);
 
             // The logging queue must be written before the packet queue: the session summary is queued for logging when the
             // processing worker detects the change, and has to follow every packet received before
@@ -1026,6 +1023,35 @@ public sealed class TelemetryClient : ITelemetryClient, IDisposable
                 writer.WriteLine($"Timestamp: {packetData.Timestamp:yyyy-MM-dd HH:mm:ss.fff} UTC # Number: {packetData.PacketNumber:D10} | Type: {packetData.PacketHeader?.PacketType,-20}| Length: {packetData.PacketLength}");
             }
         }
+    }
+
+    /// <summary>
+    /// Gives a packet without a session id the id of the previous supported packet that had one, and remembers the id of a
+    /// supported packet that has one. The caller holds <see cref="_enqueueLock"/>
+    /// </summary>
+    /// <param name="packetData">Received packet</param>
+    /// <returns>Whether the packet came without a session id</returns>
+    private bool ResolveSessionId(ReceivedPacketData packetData)
+    {
+        var hasNoSessionId = packetData.PacketHeader is { UniqueSessionId: 0 };
+        var packetHeader = packetData.PacketHeader;
+
+        if (packetHeader is { IsSupportedGameVersion: true })
+        {
+            if (packetHeader.UniqueSessionId == 0)
+            {
+                if (_lastReceivedSessionId != 0)
+                {
+                    packetData.InheritSessionId(_lastReceivedSessionId);
+                }
+            }
+            else
+            {
+                _lastReceivedSessionId = packetHeader.UniqueSessionId;
+            }
+        }
+
+        return hasNoSessionId;
     }
 
     /// <summary>

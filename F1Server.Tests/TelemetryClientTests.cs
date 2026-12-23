@@ -170,6 +170,48 @@ public class TelemetryClientTests
     }
 
     /// <summary>
+    /// Test to verify that a file packet without session id is evaluated in the session of the previous packet with an id
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public void TelemetryClientReceiveDataFromFileWithoutSessionIdInheritsLastSessionId()
+    {
+        var sessionIds = ReceiveFiles(CreateHeaderPacket(2025, 111),
+                                      CreateHeaderPacket(2025, 0),
+                                      CreateHeaderPacket(2025, 111),
+                                      CreateHeaderPacket(2025, 222),
+                                      CreateHeaderPacket(2025, 0));
+
+        Assert.AreSequenceEqual(new ulong[] { 111, 222 }, sessionIds, "A file packet without session id must not change the session!");
+    }
+
+    /// <summary>
+    /// Test to verify that a file packet of an unsupported game version does not become the session of later packets without id
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public void TelemetryClientReceiveDataFromFileUnsupportedGameVersionIsNotInherited()
+    {
+        var sessionIds = ReceiveFiles(CreateHeaderPacket(2025, 111),
+                                      CreateHeaderPacket(2027, 333),
+                                      CreateHeaderPacket(2025, 0));
+
+        Assert.AreSequenceEqual(new ulong[] { 111 }, sessionIds, "A packet without session id must take the id of the previous supported packet!");
+    }
+
+    /// <summary>
+    /// Test to verify that a file packet without session id and without predecessor keeps session id zero
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC3")]
+    public void TelemetryClientReceiveDataFromFileWithoutPredecessorKeepsSessionIdZero()
+    {
+        var sessionIds = ReceiveFiles(CreateHeaderPacket(2025, 0));
+
+        Assert.AreSequenceEqual(new ulong[] { 0 }, sessionIds, "Without a predecessor the session id must stay 0!");
+    }
+
+    /// <summary>
     /// Test to verify that the length prefix reader returns the packet length encoded on the shared connection
     /// </summary>
     /// <returns>A task representing the asynchronous operation</returns>
@@ -640,6 +682,36 @@ public class TelemetryClientTests
         BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(7), sessionId);
 
         return packet;
+    }
+
+    /// <summary>
+    /// Passes the packets one after another to a new <see cref="TelemetryClient"/> as file contents
+    /// </summary>
+    /// <param name="packets">Contents of the files</param>
+    /// <returns>Session ids reported by <see cref="TelemetryClient.PacketReceived"/> in the order they were raised</returns>
+    private static List<ulong> ReceiveFiles(params byte[][] packets)
+    {
+        var services = new ServiceCollection();
+        var sessionIds = new List<ulong>();
+
+        services.AddSingleton(new F1ServerApplicationData());
+        services.AddSingleton(new PacketAnalyzer());
+        services.AddSingleton(new TelemetryConfiguration());
+
+        using (var serviceProvider = services.BuildServiceProvider())
+        {
+            using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+            {
+                telemetryClient.PacketReceived += (sender, args) => sessionIds.Add(args.SessionId);
+
+                foreach (var packet in packets)
+                {
+                    telemetryClient.ReceiveDataFromFile(packet);
+                }
+            }
+        }
+
+        return sessionIds;
     }
 
     /// <summary>

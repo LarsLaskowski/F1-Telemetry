@@ -718,6 +718,31 @@ public class TelemetryClientLoggingTests
     }
 
     /// <summary>
+    /// Test to verify that a file packet without session id is logged as such, and a file packet with an id is not
+    /// </summary>
+    [TestMethod]
+    [TestCategory("AC4")]
+    public void TelemetryClientReceiveDataFromFileWithoutSessionIdLogsWarning()
+    {
+        var applicationData = CreateApplicationData(true, out var logger);
+
+        using (var serviceProvider = CreateServiceProvider(applicationData))
+        {
+            using (var telemetryClient = new TelemetryClient(serviceProvider, false, false))
+            {
+                telemetryClient.ReceiveDataFromFile(CreatePacket(PacketTypes.Session, SessionId));
+
+                Assert.IsNotNull(logger, "The application data must have a logger!");
+                Assert.DoesNotContain(nameof(TelemetryClientLog.PacketWithoutSessionId), logger.EventNames, "A packet with an id must not be logged as one without!");
+
+                telemetryClient.ReceiveDataFromFile(CreatePacket(PacketTypes.Session, 0));
+
+                Assert.ContainsSingle(name => name == nameof(TelemetryClientLog.PacketWithoutSessionId), logger.EventNames, "A packet without session id must be logged once!");
+            }
+        }
+    }
+
+    /// <summary>
     /// Test to verify that a packet shorter than a header is enqueued without exception and processed
     /// </summary>
     /// <returns>A task representing the asynchronous operation</returns>
