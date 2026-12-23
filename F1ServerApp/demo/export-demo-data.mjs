@@ -2,7 +2,7 @@
 //
 //   record  Records the live session (SignalR) while a session is replayed into the server
 //   export  Exports the responses of all API endpoints used by the web app
-//   verify  Checks that none of the anonymized names, e-mail addresses and IPv4 addresses is left in the demo data and that the recording is timed by its session time
+//   verify  Checks that none of the anonymized names, e-mail, IPv4 and IPv6 addresses is left in the demo data and that the recording is timed by its session time
 //   retime  Times an existing recording by its session time
 //
 // Every string value is anonymized before it is written, so the real names never reach the disk.
@@ -554,7 +554,7 @@ async function readJsonIfExists(path)
   }
 }
 
-// Checks that none of the names, e-mail addresses and IPv4 addresses is left in the demo data
+// Checks that none of the names and no e-mail, IPv4 or IPv6 address is left in the demo data
 async function verify(options)
 {
   const files = await listFiles(options.outputFolder);
@@ -579,7 +579,7 @@ async function verify(options)
 
   await verifyRecordingTime(options.outputFolder);
 
-  console.log(`${files.length} files checked, none of the ${options.names.length} names and no e-mail or IPv4 address found.`);
+  console.log(`${files.length} files checked, none of the ${options.names.length} names and no e-mail, IPv4 or IPv6 address found.`);
 }
 
 // Checks that the recording plays as long as the session it shows
