@@ -15,6 +15,8 @@ import { parseArgs } from 'node:util';
 
 import * as signalR from '@microsoft/signalr';
 
+import { findAddresses } from './address-finder.mjs';
+
 const scriptFolder = dirname(fileURLToPath(import.meta.url));
 const defaultOutputFolder = resolve(scriptFolder, '..', 'src', 'demo-data');
 const defaultServerUrl = 'http://localhost:4812/';
@@ -22,11 +24,6 @@ const defaultReplacement = 'Demo Driver';
 const recordingFile = join('live', 'recording.json');
 const apiFolder = 'api';
 const stagingFolder = 'api.tmp';
-
-// An e-mail address and an IPv4 address (a longer dotted number is no address), checked by verify
-const emailPattern = /[\w.+-]+@[\w-]+\.[\w.]+/g;
-const ipv4Pattern = /(?<!\d|\d\.)(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)/g;
-const allowedAddresses = ['127.0.0.1', '0.0.0.0'];
 
 // Same maximum as SessionsController.MaxPageSize
 const sessionsPageSize = 100;
@@ -583,17 +580,6 @@ async function verify(options)
   await verifyRecordingTime(options.outputFolder);
 
   console.log(`${files.length} files checked, none of the ${options.names.length} names and no e-mail or IPv4 address found.`);
-}
-
-// Finds the e-mail addresses and the IPv4 addresses of a text, except the local ones
-function findAddresses(content)
-{
-  const emails = [...content.matchAll(emailPattern)].map(match => ({ kind: 'e-mail address', value: match[0] }));
-
-  const addresses = [...content.matchAll(ipv4Pattern)].filter(match => match[0].split('.').every(part => Number(part) <= 255) && allowedAddresses.includes(match[0]) === false)
-                                                      .map(match => ({ kind: 'IPv4 address', value: match[0] }));
-
-  return [...emails, ...addresses];
 }
 
 // Checks that the recording plays as long as the session it shows
