@@ -180,8 +180,9 @@ endpoints it calls are described in the domain areas.
 - The script fails instead of writing unchecked or incomplete data:
   - `record`, `export` and `demo:verify` need at least one `--name`; `record` and `export` also run with
     `--no-anonymize` (with a warning), `demo:retime` needs no name.
-  - `demo:verify` (and so every command that ends with it) also fails when a file holds an e-mail address or an IPv4
-    address other than `127.0.0.1` and `0.0.0.0`.
+  - `demo:verify` (and so every command that ends with it) also fails when a file holds an e-mail address (Unicode
+    letters included), an IPv4 address other than `127.0.0.1` and `0.0.0.0`, or an IPv6 address not written as `::1`
+    or `::`.
   - `export` writes into `demo-data/api.tmp` and replaces `demo-data/api` only after every request succeeded; a
     `404` stops it, except on the two track shape routes, which are skipped for a track without a learned outline.
 - The CI job `build-frontend` also runs `npm run build:demo`, so a change that breaks only the demo fails the pull
