@@ -6,14 +6,14 @@ Security areas touched: none
 
 ## Problem / root cause
 
-`emailPattern` in `F1ServerApp/demo/export-demo-data.mjs` (line 28) uses `\w` without the `u` flag, which covers ASCII
-only, and `findAddresses` (line 658 ff.) knows only that pattern and `ipv4Pattern`: nothing looks for IPv6.
+`emailPattern` in `F1ServerApp/demo/export-demo-data.mjs` (line 27) uses `\w` without the `u` flag, which covers ASCII
+only, and `findAddresses` (line 589 ff.) knows only that pattern and `ipv4Pattern`: nothing looks for IPv6.
 
 ## Verified facts
 
 | # | Claim | Evidence | Status |
 | - | ----- | -------- | ------ |
-| 1 | `a@bücher.de` is not found, `jörg@example.de` only as `rg@example.de` | `\w` in line 28: `ü` ends the domain before the required dot, `ö` ends the local part | confirmed |
+| 1 | `a@bücher.de` is not found, `jörg@example.de` only as `rg@example.de` | `\w` in line 27: `ü` ends the domain before the required dot, `ö` ends the local part | confirmed |
 | 2 | No IPv6 check exists | `findAddresses` reads two patterns only | confirmed |
 | 3 | The class the issue names misses a decomposed letter (`u` plus a combining mark) and scripts that write vowels as marks | marks are `\p{M}`, not `\p{L}`; with `\p{M}` in the class the probe finds the decomposed `bücher.de` whole | confirmed |
 | 4 | The patterns under *Approach* behave as AC1–AC5 say | scratch probe over the listed inputs with Node 22 | confirmed |
@@ -148,3 +148,22 @@ Both unreleased, edited in place by the Lead with this plan:
 
 Addresses hidden by an encoding (a `%40`, a letter written as a JSON Unicode escape) are not decoded: the script writes
 letters as themselves.
+
+## Challenge notes
+
+The plan holds up. I found one minor objection and no major ones.
+
+**Checked independently**
+- **Patterns:** I ran the plan's two patterns plus `isIPv6` over nearly all AC1–AC5 inputs and about 25 extra ones on Node 22. The extras included CIDR, ports, zone ids, embedded IPv4, JSON escapes, adjacent addresses and MAC/fingerprint strings. Every AC input I ran behaved as its criterion says. I did not run `192.168.0.1`, `127.0.0.1`, `0.0.0.0`, `1.2.3.4.5` or `999.1.1.1`, because `ipv4Pattern` stays unchanged.
+- **Fact 5:** confirmed. `src/demo-data` has 129 files and 0 matches of the new patterns.
+- **Fact 7:** confirmed in a scratch copy of `F1ServerApp`. A spec under `src/app/demo/` importing `demo/address-finder.mjs` (which uses `node:net`, with a `.d.mts` beside it) builds and passes under `npm test -- --watch=false`: 21 files, 126 tests. I used a stub module, not the plan's full implementation.
+- **Need:** the defect is real. The current pattern finds nothing in `a@bücher.de` and only `rg@example.de` in `jörg@example.de`. `findAddresses` has no IPv6 check.
+- **Scope:** `findAddresses` has one caller, `verify`. The address kinds are documented only in `docs/areas/web-app.md` and `F1ServerApp/README.md`, plus the script's own comments and decision 0025, and the plan covers all of them.
+- **Tier:** `standard` fits, and the module split is justified against the smaller in-place change.
+
+**Objections**
+1. `minor`: *Problem / root cause* puts `findAddresses` at "line 658 ff.", but it is at line 589 of `F1ServerApp/demo/export-demo-data.mjs`, and its only call is at line 573. Dev: locate it by name. When moving it, take the constants `emailPattern`, `ipv4Pattern` and `allowedAddresses` and the comment above them, and leave no copy in the script. It is minor because the function name is unambiguous.
+
+**Known limits, no action needed**
+- `::ffff:127.0.0.1` (loopback in dual-stack notation) will be reported. That matches the issue, which allows only `::1` and `::`, and the planned documentation wording.
+- An address directly after a `\uXXXX` control escape (`\u001ffe80::1`) is missed. This is negligible in this data.
