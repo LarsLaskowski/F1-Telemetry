@@ -53,9 +53,9 @@ anonymized before it is written, `--name` is repeatable (`"Real Name=Replacement
    `tracks/track/<id>/shape/<gameId>`), which are skipped for a track without a learned outline.
 
 5. `npm run demo:verify -- --name "Max Kane"` checks the data again (record and export do this as well):
-   none of the names, and no e-mail address and no IPv4 address other than `127.0.0.1` and `0.0.0.0` may be
-   left in any file, and the recording has to play as long as the session time it covers (a difference of more
-   than 2 % fails). Then check the demo with `npm run start:demo` and commit `src/demo-data`. A leftover
+   none of the names, no e-mail address (Unicode letters included), no IPv4 address other than `127.0.0.1` and
+   `0.0.0.0` and no IPv6 address not written as `::1` or `::` may be left in any file, and the recording has to
+   play as long as the session time it covers (a difference of more than 2 % fails). Then check the demo with `npm run start:demo` and commit `src/demo-data`. A leftover
    `src/demo-data/api.tmp` of an interrupted export is ignored by Git; delete it before `npm run start:demo`,
    because a local demo build copies it.
 
