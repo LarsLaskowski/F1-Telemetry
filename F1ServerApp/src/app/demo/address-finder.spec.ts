@@ -96,10 +96,10 @@ describe('Address finder of the demo data', () =>
 
   it('AC5: ignores text that is no IPv6 address', () =>
   {
-    const inputs = ['00:01:23', '1:23.456', '2026-12-23T11:37:00', '00:11:22:33:44:55', 'std::dead', 'a::bob', 'fe80::12345'];
+    const inputs = ['00:01:23', '1:23.456', '2026-12-23T11:37:00', '00:11:22:33:44:55', 'std::dead', 'a::bob', 'fe80::12345', '1:2:3:4:5:6:7::8:9', 'fe80::999.1.1.1'];
 
     const findings = inputs.map(input => ({ input, found: findAddresses(`"value": "${input}"`) }));
 
-    expect(findings, 'Times, a MAC address and words with colons are not reported').toEqual(inputs.map(input => ({ input, found: [] })));
+    expect(findings, 'Malformed addresses, times, a MAC address and words with colons are not reported').toEqual(inputs.map(input => ({ input, found: [] })));
   });
 });
