@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-12
 - **Area:** Web app
-- **Source:** Issue #698
+- **Source:** Issue #698, Issue #786
 - **Supersedes:** —
 
 ## Context
@@ -12,14 +12,14 @@
 and published on GitHub Pages. Its anonymization replaces only the names passed with `--name`: without one, `record`
 and `export` only warned and `verify` reported success after checking nothing. `export` deleted the previous export
 before its first request and skipped every `404`, so an unreachable server or a renamed route left the folder empty or
-incomplete. The script is run by hand and has no test runner
+incomplete. The script is run by hand and its commands have no unit test
 ([0020](0020-the-demo-data-script-is-checked-by-running-it.md)), so a mistake shows only in the committed data.
 
 ## Options considered
 
 1. **Fail closed** — `verify` needs at least one name, `record` and `export` need one unless the operator opts out
-   explicitly, `verify` also rejects e-mail and IPv4 addresses without any name, `export` writes into a staging folder
-   and replaces the previous export only after every request succeeded, and a `404` is an error except on the
+   explicitly, `verify` also rejects e-mail, IPv4 and IPv6 addresses without any name, `export` writes into a staging
+   folder and replaces the previous export only after every request succeeded, and a `404` is an error except on the
    endpoints where "not found" is an expected answer.
 2. **Keep the warnings and rely on the operator** — no change to the workflow, but a forgotten or misspelled name
    still reaches the repository unnoticed.
@@ -37,7 +37,9 @@ exit code before anything replaces the previous export, and writing data without
 
 - The documented workflow already passes `--name` to every command and keeps working; a recording or export of a
   server without real names needs `--no-anonymize`, and `retime`, which rewrites only the recording, needs no name.
-- The e-mail and IPv4 check is a pattern match: it catches no other kind of private value, and a string that looks like
-  an address (a version number with four parts) fails `verify` until the data changes.
+- The address check is a pattern match: it catches no other kind of private value, and a string that looks like an
+  address (a version number with four parts, eight or more colon-separated hexadecimal groups such as a certificate
+  fingerprint) fails `verify` until the data changes. Of the IPv6 addresses only the spellings `::1` and `::` are
+  allowed; a longer spelling of the same address is reported.
 - A track shape endpoint that starts answering `404` for another reason is still skipped silently; the list of optional
   endpoints in the script is the place to revisit.
