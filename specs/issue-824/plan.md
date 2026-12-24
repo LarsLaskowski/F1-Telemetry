@@ -212,3 +212,36 @@ changes. The verb rule and the cross-origin rules stay and are complemented.
 ## Out of scope / follow-ups
 
 - Issue #756 stays separate and cannot rely on this check (record 0032).
+
+## Challenge notes
+
+Plan challenge for issue #824 (`/home/user/F1-Telemetry/specs/issue-824/plan.md`, head 0a32ff0): the approach holds up. I have three minor objections and no major one.
+
+**Read and confirmed**
+I read the repository code, and ASP.NET Core at `v11.0.1`. For `System.Uri` and nginx I read the main branches. Nothing was built or run, because there is no SDK here.
+- **Facts 1 to 8 and 11 hold.** This covers the filter's position in the pipeline, the `PostConfigure` fallback to `*`, port and case handling, the wildcard forms and `CheckHostName`.
+- **No other caller of the API is affected.** Both health checks use `localhost`. `F1ReplayClient`, `F1PacketTester` and `F1SessionFolderRename` make no HTTP calls to the API.
+- **One list is enough.** nginx passes `$host` on both proxied paths and serves only static files itself, so not adding a second list to the web app image is justified.
+- **Tier `security` is right.** "No change" is not an option after the Product Manager's decision.
+
+**Objections**
+
+1. **minor: the planned text on which name to list is wrong for `F1SERVER_URL`.**
+   - The plan (*Documentation updates*, *Accepted host names*) says to list "the name in the browser's address bar, also for `F1SERVER_URL`".
+   - With `F1SERVER_URL` set, the browser calls the service directly under that URL (`F1ServerApp/src/assets/env.template.js`: `apiUrl = "${F1SERVER_URL}/"`; `docs/areas/web-app.md`, *Addresses and server connection*). The service then receives the host of `F1SERVER_URL`, while the address bar shows the web app's host. An operator who follows the sentence gets `400` on every call.
+   - Instruction for the Dev: in `docs/areas/web-api.md` and the `README.md` row write "List the host name the browser sends its API calls to: the web app's name in the address bar or, when `F1SERVER_URL` is set, the host of that URL, unless a proxy in front replaces the host. `F1SERVER_ALLOWED_ORIGINS` then still names the web app's origin." Also say that any other client that calls the service by container name or IP address (a monitor, a script) needs that name listed too.
+   - It is minor because only the documentation wording changes, not the design.
+
+2. **minor: no planned test notices when `StartWebHosting` never applies the check.**
+   - The Tester notes say "the way from the variable to the filter is tested". The HTTP tests build their own `WebApplication` and call `WebHosting.AddRequestRules` themselves.
+   - No test calls the real `StartWebHosting` (`F1Server.WebApi/WebHosting.cs:311`) or `Program.StartupServiceProvider` (private, `F1Server/Program.cs:401`). Both files are in `COVERAGE_EXCLUDES`, so the *Coverage gate* stays silent as well.
+   - If line 341 keeps calling `AddCrossOriginRules`, every AC test passes and a configured list protects nothing, without any message.
+   - Instruction for the Dev: `AddRequestRules` reads `AllowedHostSettings` with `GetRequiredService`, so a missing registration fails instead of leaving the check off.
+   - Instruction for the Reviewer: confirm in the diff that `StartWebHosting` calls `AddRequestRules(builder, serviceProvider)` in place of the old line, and that `Program.cs` registers `AllowedHostSettings`. Do not take the green tests as proof of either.
+   - It is minor because the plan already prescribes both edits; only the check on them is missing.
+
+3. **minor: the trailing-dot sentence is true only for direct access.**
+   - The plan wants to document that "a name in another form (a trailing dot) counts as another name". nginx removes a trailing dot when it builds `$host` (`ngx_http_validate_host`: `if (dot_pos == host_len - 1) host_len--`).
+   - Through the web app, `f1.example.org.` therefore arrives as `f1.example.org` and is accepted. An entry written `f1.example.org.` passes AC4 but never matches there.
+   - Instruction for the Dev: write "List names without a trailing dot. Called directly, the service treats a name with one as another name; the web app's proxy removes it." No code or criterion changes.
+   - It is minor because it affects one sentence about a rare form of the name, and nothing is wrongly let through.
