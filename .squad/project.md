@@ -25,7 +25,7 @@ limits, patterns or sequences.
 - Anonymous Web API and `/live` hub: no authentication; mutating actions (`ChampionshipController` POST,
   `SessionsController` DELETE, `TracksController` DELETE (no CORS)) need the matching HTTP verb; CORS in `F1Server.WebApi/WebHosting.cs`,
   allowed origins and `POST` guard in `F1Server.WebApi/Core/CrossOriginSettings.cs` and `CrossOriginPostFilter.cs`,
-  `/live` guard in `F1Server.WebApi/Core/CrossOriginHubMiddleware.cs` —
+  `/live` guard in `F1Server.WebApi/Core/CrossOriginHubMiddleware.cs`, accepted host names in `F1Server.WebApi/Core/AllowedHostSettings.cs` —
   [Web API & real-time updates](../docs/ARCHITECTURE.md#web-api--real-time-updates)
 - Parsing of external input: UDP and replay TCP packets in `F1Server.Service/TelemetryClient.cs`, byte parsing in
   `F1Server.Core/PacketAnalyzer.cs` and `F1Server.Core/Packets/PacketToObject/` (`ReadOnlySpan<byte>` bounds, expected
@@ -65,11 +65,11 @@ change with it.
 **A new or changed configuration option** touches:
 - the `F1SERVER_*` read in `F1Server/Program.cs` (database: `F1Server.Db/Entity/F1ServerDbContext.cs`,
   observability: `F1Server.Observability/ObservabilitySettings.cs`, cross-origin access:
-  `F1Server.WebApi/Core/CrossOriginSettings.cs`)
+  `F1Server.WebApi/Core/CrossOriginSettings.cs`, accepted host names: `F1Server.WebApi/Core/AllowedHostSettings.cs`)
 - the `ENV` defaults of `Dockerfile` (web app: `F1ServerApp/docker_entrypoint.sh` and its templates)
 - the configuration tables and the `docker-compose` example in `README.md`
 - the test that pins the reading (`F1Server.Tests/ServerProgramTests.cs`, `TelemetryConfigurationTests.cs`,
-  `Observability/ObservabilitySettingsTests.cs`, `WebApi/CrossOriginSettingsTests.cs`)
+  `Observability/ObservabilitySettingsTests.cs`, `WebApi/CrossOriginSettingsTests.cs`, `WebApi/AllowedHostSettingsTests.cs`)
 
 **A new or changed service / processor** touches:
 - its interface in `F1Server.Core` or `F1Server.Service`

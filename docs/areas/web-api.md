@@ -3,9 +3,9 @@
 ## Scope
 
 The rules every HTTP endpoint and the SignalR hub of the service share: when the HTTP API runs and where it listens,
-routing, response formats, HTTP caching, cross-origin access, the missing authentication, the API description and the
-health endpoints. The web app relies on it, and so does every other HTTP client of the service and the health checks of
-both Docker images.
+routing, response formats, HTTP caching, cross-origin access, accepted host names, the missing authentication, the API
+description and the health endpoints. The web app relies on it, and so does every other HTTP client of the service and
+the health checks of both Docker images.
 
 ## Behavior
 
@@ -72,17 +72,43 @@ both Docker images.
 - The web app's origin has to be allowed whenever the browser calls the service under another origin than the web
   app's, for example with `F1SERVER_URL` set; which address each build calls is described in
   [Web app](web-app.md#addresses-and-server-connection).
-- What these rules do not stop: a page that reaches the service through DNS rebinding counts as same-origin; a client
-  outside a browser is not restricted at all; behind a proxy that removes `Origin`, neither of the two refusals above
-  applies.
+- What these rules do not stop: a page that reaches the service through DNS rebinding counts as same-origin, so only the
+  [accepted host names](#accepted-host-names), once listed, refuse it; a client outside a browser is not restricted at
+  all; behind a proxy that removes `Origin`, neither of the two refusals above applies.
+
+### Accepted host names
+
+- `F1SERVER_ALLOWED_HOSTS` lists the host names under which the service may be requested. It protects against DNS
+  rebinding, where the name of a foreign page points to the service's address. Unset or without any entry, the variable
+  restricts nothing: every host is accepted, unless ASP.NET Core's own `AllowedHosts` setting limits it. With an entry,
+  the variable's list is the one that counts.
+- The variable is a comma-separated list, read at start. Entries are trimmed and blank ones skipped. An entry is a DNS
+  name of ASCII characters (an international name in its punycode form), an IPv4 address, or an IPv6 address with or
+  without brackets, which is kept in its shortest form in brackets. It has no scheme, port, path or user info.
+- Any other entry, among them `*`, `*.example.org` and the addresses `0.0.0.0` and `::`, is ignored, the others stay,
+  and the service writes one line to the error output, without the value; `<n>` counts from 1, blank entries included:
+  `Host check: entry <n> of F1SERVER_ALLOWED_HOSTS is not a host name such as f1.example.org and is ignored`.
+- A list with at least one entry also accepts the local names `localhost`, `127.0.0.1` and `[::1]`, so the health
+  checks of both images, which request `localhost`, keep working. If no entry is valid, only the local names are
+  accepted.
+- The service compares the requested host (the `Host` header) without its port and regardless of letter case.
+  `X-Forwarded-Host` plays no part.
+- List the host name the browser sends its API calls to: the web app's name in the address bar or, when `F1SERVER_URL`
+  is set, the host of that URL, unless a proxy in front replaces the host. `F1SERVER_ALLOWED_ORIGINS` then still names
+  the web app's origin. Any other client that calls the service by container name or IP address (a monitor, a script)
+  needs that name listed too.
+- List names without a trailing dot. Called directly, the service treats a name with one as another name; the web app's
+  proxy removes it.
+- What the check does not stop: a client outside a browser sends any host it likes, a request without a `Host` is not
+  refused, and behind a proxy that replaces the requested host the service cannot recognize a foreign name.
 
 ### No authentication
 
 - No endpoint and not the `/live` hub requires authentication or authorization: everyone who can reach the service
   can read all data and call every changing endpoint (create championships, delete sessions, delete track shapes, …).
 - The service is meant for a private network. Exposing it beyond that exposes every changing endpoint as well; the
-  verb rule above and [the cross-origin rules](#cross-origin-access) only limit what web pages of other origins can do
-  through a browser.
+  verb rule above, [the cross-origin rules](#cross-origin-access) and the [host check](#accepted-host-names) only limit
+  what foreign web pages can do through a browser.
 
 ### API description
 
@@ -109,6 +135,8 @@ both Docker images.
   `status`, `traceId`).
 - A `POST` refused by the [cross-origin rules](#cross-origin-access) answers `403` with a problem-details body.
 - A hub request refused by those rules answers `403` with a plain-text body (`Status Code: 403; Forbidden`).
+- A request for a host that is not [accepted](#accepted-host-names), whatever its path, answers `400` with a short HTML
+  body, before a controller action or the hub runs.
 - An unexpected error answers `500` without error details outside Development; in Development a developer error page
   is shown.
 - How individual endpoints report "not found" or invalid input is described in their domain area.
@@ -117,6 +145,7 @@ both Docker images.
 
 - [0030: Cross-origin access is an allow-list that is empty by default](../decisions/0030-cross-origin-access-is-an-allow-list.md)
 - [0031: A web page needs a connection token to open the live hub](../decisions/0031-web-pages-need-a-connection-token-for-live.md)
+- [0032: The accepted host names are an opt-in list](../decisions/0032-accepted-host-names-are-an-opt-in-list.md)
 
 ## Not here
 

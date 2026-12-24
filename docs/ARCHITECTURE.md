@@ -271,7 +271,9 @@ the rates, the subscriptions and the client behavior are described in
   local origins in Development), by a guard that refuses a controller `POST` of an unlisted origin without a JSON
   content type ([0030](decisions/0030-cross-origin-access-is-an-allow-list.md)) and by one that refuses a `/live` hub
   request of an unlisted origin without a connection token
-  ([0031](decisions/0031-web-pages-need-a-connection-token-for-live.md)).
+  ([0031](decisions/0031-web-pages-need-a-connection-token-for-live.md)). An opt-in
+  [host check](areas/web-api.md#accepted-host-names) against DNS rebinding refuses requests for unlisted host names
+  once `F1SERVER_ALLOWED_HOSTS` is set ([0032](decisions/0032-accepted-host-names-are-an-opt-in-list.md)).
 - **Why there is no auth layer at all:** F1-Telemetry is built for private,
   local-network use — a single user or a small group on a trusted LAN running
   their own instance, not a multi-tenant service exposed to the internet. Given

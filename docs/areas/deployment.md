@@ -63,6 +63,9 @@ The web app image is configured with three environment variables, applied every 
 - The web app container listens on port `80` and forwards the paths `/api` and `/live` and every path below them
   (`/api/...`, `/live/...`) to `http://F1SERVER_HOST:F1SERVER_PORT`, with the original path, over HTTP/1.1. It passes
   the headers `Host`, `X-Real-IP`, `X-Forwarded-For` and `X-Forwarded-Host` on.
+- The requested host name reaches the service this way, so the service's
+  [host check](web-api.md#accepted-host-names) covers the web app's `/api` and `/live`. The web app's own files are
+  served for any host.
 - For `/live` it also forwards WebSocket upgrades (`Upgrade` and `Connection` headers), does not buffer responses and
   keeps a connection open for up to 1 hour without data from the service.
 - A service that refuses the connection is answered with `502`, one that does not answer in time with `504`, each with
