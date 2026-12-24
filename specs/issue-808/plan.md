@@ -26,11 +26,13 @@ the console and container logs. The OTLP endpoints already go through `Program.F
 | 7 | A path keeps a raw `@` as `@` and an escaped one as `%40` in `UriFormat.UriEscaped` | probe | confirmed |
 | 8 | A value the client refuses throws `UriFormatException` whose message does not contain the value | probe; `TelemetryWriter` constructor | confirmed |
 | 9 | `CheckTelemetry` is the only place that prints the value; `InfluxDbHost` is otherwise read only by the `TelemetryWriter` constructor | search for `InfluxDbHost` and `F1SERVER_TELEMETRY_HOST` | confirmed |
+| 10 | For `ftp`, `gopher`, `nntp`, `telnet` and `vsmacros` .NET knows no query: `?token=…` comes back from `FormatEndpoint` as `%3Ftoken=…`; cutting there leaves no query in any of 19 probed schemes | probe | confirmed |
+| 11 | The OTLP lines are not affected by fact 10: only `http` and `https` endpoints are accepted | `ObservabilitySettings` in `F1Server.Observability` | confirmed |
 
 ## Acceptance criteria
 
 - AC1: When the value is an absolute URL with a host, and no `@` follows its authority (AC3), the host line shows scheme, host, non-default port and path, as
-  the OTLP lines do; no part of its user info, query or fragment appears in the output.
+  the OTLP lines do, the path only up to its first escaped question mark (`%3F`); no part of its user info, query or fragment appears in the output.
 - AC2: When the value is not such a URL but a host, optionally with user info, port, path or query, the host line shows
   only the host name or address.
 - AC3: When no host can be told apart from a possible credential, the host line shows exactly
@@ -53,7 +55,8 @@ Rows (value → printed host). Each test also asserts that no secret part of its
 
 - AC1: `http://user:secret@influxdb:8086` → `http://influxdb:8086/`; `http://influxdb:8086` → `http://influxdb:8086/`;
   `https://influxdb.example/base?token=secret#frag` → `https://influxdb.example/base`;
-  `ftp://user:secret@influxdb/x` → `ftp://influxdb/x`.
+  `ftp://user:secret@influxdb/x` → `ftp://influxdb/x`; `ftp://influxdb/x?token=secret` → `ftp://influxdb/x` (fact 10);
+  `http://influxdb/x%3ftoken=secret` → `http://influxdb/x` (the cut ignores case).
 - AC2: `influxdb` and `influxdb:8086` → `influxdb`; `192.168.1.5:8086` → `192.168.1.5`; `[::1]:8086` → `[::1]`;
   `user:secret@influxdb:8086`, `token@influxdb:8086` and `influxdb:8086/?token=secret` → `influxdb`.
 - AC3, each guard with an input only it rejects:
@@ -79,7 +82,8 @@ Rows (value → printed host). Each test also asserts that no secret part of its
 - A new private static method `FormatTelemetryHost`, taking the configured string and returning the printed one,
   never returns the raw value:
   1. The value parses as an absolute `Uri` **and** its `Host` is not empty (facts 4 and 5): return
-     `FormatEndpoint(uri)`, or the placeholder when an `@` follows the authority (fact 6).
+     `FormatEndpoint(uri)` cut before its first `%3F`, compared without regard to case (fact 10), or the placeholder when
+     an `@` follows the authority (fact 6).
   2. Otherwise, when the value does not contain `Uri.SchemeDelimiter` and parses as an absolute `Uri` with
      `Uri.UriSchemeHttp` and `Uri.SchemeDelimiter` put in front: return `uri.Host`, or the placeholder when an `@`
      follows the authority.
@@ -98,6 +102,7 @@ Accepted forms, from the probe:
 | `//user:pw@host`, `\\user:pw@host\x`, `/path`, `file:///x`, `user:pw@`, blanks only | placeholder |
 | `http://a@b@host`, `http:/user:pw@host`, `http//user:pw@host`, a password with raw `/`, `?` or `#` | placeholder |
 | `http:user:pw@host` | host only |
+| `?` in a URL whose scheme has no query (`ftp`, `gopher`, `nntp`, `telnet`, `vsmacros`), or a typed `%3F` | redacted URL, cut there |
 
 A credential without any delimiter (the variable set to only a token) looks like a host name and is printed as one; no
 rule can tell them apart.
@@ -113,6 +118,7 @@ Early draft PR: no
 - **Cut the string at the last `@`:** leaks for `influxdb:8086/?token=a@secret`. Lost.
 - **Put the `@` check into `FormatEndpoint`:** also changes the OTLP lines, which this issue does not ask for; see
   *Out of scope / follow-ups*. Lost.
+- **The placeholder instead of the cut at `%3F`:** as safe, but hides the host, which can be told apart here. Lost.
 - **Refuse a host with credentials at start-up:** changes which configurations work. Lost.
 
 ## Affected projects and types
@@ -193,3 +199,9 @@ start-up order stay.
 - Proposed issue "An InfluxDB host that is no URL ends the service with an unhandled exception": the `TelemetryWriter`
   constructor lets the `UriFormatException` of `new InfluxDBClient` through (value `influxdb`), and `Program.Main` does
   not catch it.
+
+## Amendments
+
+| Criterion | Change | Reason | Step | Decided by |
+| --------- | ------ | ------ | ---- | ---------- |
+| AC1 | the path is shown only up to its first `%3F`; two rows added | schemes without a query in .NET printed the query as part of the path (fact 10) | 6 | Lead |
