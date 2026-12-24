@@ -26,6 +26,16 @@ public static class Program
     #region Constants
 
     /// <summary>
+    /// Result text of a successful configuration step
+    /// </summary>
+    private const string SuccessMessage = "successfully!";
+
+    /// <summary>
+    /// Result text of a failed configuration step
+    /// </summary>
+    private const string FailureMessage = "failed!";
+
+    /// <summary>
     /// Root directory of the raw packet logs in the container
     /// </summary>
     private const string PacketLoggingRoot = "/var/f1-telemetry";
@@ -274,6 +284,49 @@ public static class Program
     }
 
     /// <summary>
+    /// Configures telemetry settings for the application based on environment variables
+    /// </summary>
+    /// <param name="serviceProvider">The <see cref="IServiceProvider"/> instance used to resolve the <see cref="TelemetryConfiguration"/> service</param>
+    internal static void CheckTelemetry(IServiceProvider serviceProvider)
+    {
+        var telemetryConfig = serviceProvider.GetRequiredService<TelemetryConfiguration>();
+
+        var telemetryHost = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_HOST");
+        var telemetryBucket = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_BUCKET");
+        var telemetryOrg = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_ORGANIZATION");
+        var telemetryToken = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_TOKEN");
+
+        if (string.IsNullOrEmpty(telemetryHost) == false
+            && string.IsNullOrEmpty(telemetryBucket) == false
+            && string.IsNullOrEmpty(telemetryOrg) == false
+            && string.IsNullOrEmpty(telemetryToken) == false)
+        {
+            Console.Write("Configuring live telemetry...");
+
+            Console.WriteLine(telemetryConfig.SetConfigurationData(telemetryHost, telemetryBucket, telemetryOrg, telemetryToken) ? SuccessMessage : FailureMessage);
+
+            Console.WriteLine($"   Host        : {telemetryHost}");
+            Console.WriteLine($"   Bucket      : {telemetryBucket}");
+            Console.WriteLine($"   Organization: {telemetryOrg}");
+            Console.WriteLine("   Token:      : available");
+        }
+        else
+        {
+            Console.WriteLine("Live telemetry not available!");
+        }
+    }
+
+    /// <summary>
+    /// Writes the start-up lines of the live telemetry configuration
+    /// </summary>
+    /// <param name="configuration">The <see cref="TelemetryConfiguration"/> to describe</param>
+    /// <param name="output">The <see cref="TextWriter"/> the lines are written to</param>
+    internal static void WriteTelemetrySettings(TelemetryConfiguration configuration, TextWriter output)
+    {
+        // Skeleton: removed with the implementation
+    }
+
+    /// <summary>
     /// Formats an endpoint for output as scheme, host, non-default port and path, without user info, query and fragment
     /// </summary>
     /// <param name="endpoint">The endpoint to format, or <c>null</c> when it is not set</param>
@@ -334,56 +387,23 @@ public static class Program
 
             applicationData.IsTracingConfigured = observabilityConfig.ConfigureTracing();
 
-            Console.WriteLine(applicationData.IsTracingConfigured ? "successfully!" : "failed!");
+            Console.WriteLine(applicationData.IsTracingConfigured ? SuccessMessage : FailureMessage);
 
             Console.Write("Configuring metrics...");
 
             applicationData.IsMetricsConfigured = observabilityConfig.ConfigureMetrics(serviceProvider);
 
-            Console.WriteLine(applicationData.IsMetricsConfigured ? "successfully!" : "failed!");
+            Console.WriteLine(applicationData.IsMetricsConfigured ? SuccessMessage : FailureMessage);
 
             Console.Write("Configuring logging...");
 
             applicationData.IsLoggingConfigured = observabilityConfig.ConfigureLogging(serviceProvider);
 
-            Console.WriteLine(applicationData.IsLoggingConfigured ? "successfully!" : "failed!");
+            Console.WriteLine(applicationData.IsLoggingConfigured ? SuccessMessage : FailureMessage);
         }
         else
         {
             Console.WriteLine("Observability not available!");
-        }
-    }
-
-    /// <summary>
-    /// Configures telemetry settings for the application based on environment variables
-    /// </summary>
-    /// <param name="serviceProvider">The <see cref="IServiceProvider"/> instance used to resolve the <see cref="TelemetryConfiguration"/> service</param>
-    private static void CheckTelemetry(IServiceProvider serviceProvider)
-    {
-        var telemetryConfig = serviceProvider.GetRequiredService<TelemetryConfiguration>();
-
-        var telemetryHost = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_HOST");
-        var telemetryBucket = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_BUCKET");
-        var telemetryOrg = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_ORGANIZATION");
-        var telemetryToken = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_TOKEN");
-
-        if (string.IsNullOrEmpty(telemetryHost) == false
-            && string.IsNullOrEmpty(telemetryBucket) == false
-            && string.IsNullOrEmpty(telemetryOrg) == false
-            && string.IsNullOrEmpty(telemetryToken) == false)
-        {
-            Console.Write("Configuring live telemetry...");
-
-            Console.WriteLine(telemetryConfig.SetConfigurationData(telemetryHost, telemetryBucket, telemetryOrg, telemetryToken) ? "successfully!" : "failed!");
-
-            Console.WriteLine($"   Host        : {telemetryHost}");
-            Console.WriteLine($"   Bucket      : {telemetryBucket}");
-            Console.WriteLine($"   Organization: {telemetryOrg}");
-            Console.WriteLine("   Token:      : available");
-        }
-        else
-        {
-            Console.WriteLine("Live telemetry not available!");
         }
     }
 
