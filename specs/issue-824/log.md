@@ -20,3 +20,6 @@ are quoted in full.
 | 2026-12-24 15:54 | 6 Coverage skipped | Orchestrator | coverage already passed; documentation only since |
 | 2026-12-24 15:54 | 6 Documentation | Orchestrator | written in 6 Implement docs |
 | 2026-12-24 15:55 | 7 Gate stamp | Orchestrator | PASS on bb29bb810c54dc304c3b5a8a3b0a4d54903529b0 (tier security): Format check pass; Analyzer gate pass; Test with coverage pass; Coverage gate pass; decision-check.py pass; scope-check.py pass · figure-check.py 0 hit(s) |
+| 2026-12-24 15:56 | 8 Security diff | Security | VERDICT: APPROVED — no findings; wiring confirmed by reading, unusual entry spellings measured (opus/medium · 76,836 tokens · 10 tool uses · 46 s · 10 in · 5,443 out · 188,181 cache read · 75,057 cache write · 260,911 weighted) |
+| 2026-12-24 15:56 | 8 Review | Reviewer | VERDICT: BLOCKING 0 \| NON-BLOCKING 1 on bb29bb810c54dc304c3b5a8a3b0a4d54903529b0 — [NON-BLOCKING, verbatim] docs/areas/web-api.md: statement about a request without a Host is wrong for HTTP/1.1 (opus/medium · 82,573 tokens · 11 tool uses · 53 s · 10 in · 6,222 out · 207,765 cache read · 81,424 cache write · 286,576 weighted) |
+| 2026-12-24 15:57 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] docs/areas/web-api.md:102 (rewrapped) |

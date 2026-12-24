@@ -99,8 +99,9 @@ the health checks of both Docker images.
   needs that name listed too.
 - List names without a trailing dot. Called directly, the service treats a name with one as another name; the web app's
   proxy removes it.
-- What the check does not stop: a client outside a browser sends any host it likes, a request without a `Host` is not
-  refused, and behind a proxy that replaces the requested host the service cannot recognize a foreign name.
+- What the check does not stop: a client outside a browser sends any host it likes, a request with an empty `Host`, or
+  an HTTP/1.0 request without one, is not refused, and behind a proxy that replaces the requested host the service cannot
+  recognize a foreign name.
 
 ### No authentication
 
