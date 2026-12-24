@@ -40,6 +40,11 @@ public static class Program
     /// </summary>
     private const string PacketLoggingRoot = "/var/f1-telemetry";
 
+    /// <summary>
+    /// Text printed instead of a telemetry host that cannot be told apart from a possible credential
+    /// </summary>
+    private const string UnreadableHost = "(not a valid URL)";
+
     #endregion // Constants
 
     #region Fields
@@ -305,10 +310,7 @@ public static class Program
 
             Console.WriteLine(telemetryConfig.SetConfigurationData(telemetryHost, telemetryBucket, telemetryOrg, telemetryToken) ? SuccessMessage : FailureMessage);
 
-            Console.WriteLine($"   Host        : {telemetryHost}");
-            Console.WriteLine($"   Bucket      : {telemetryBucket}");
-            Console.WriteLine($"   Organization: {telemetryOrg}");
-            Console.WriteLine("   Token:      : available");
+            WriteTelemetrySettings(telemetryConfig, Console.Out);
         }
         else
         {
@@ -317,13 +319,17 @@ public static class Program
     }
 
     /// <summary>
-    /// Writes the start-up lines of the live telemetry configuration
+    /// Writes the start-up lines of the live telemetry configuration; the host is written without user info, query and
+    /// fragment, and the token only as available
     /// </summary>
     /// <param name="configuration">The <see cref="TelemetryConfiguration"/> to describe</param>
     /// <param name="output">The <see cref="TextWriter"/> the lines are written to</param>
     internal static void WriteTelemetrySettings(TelemetryConfiguration configuration, TextWriter output)
     {
-        // Skeleton: removed with the implementation
+        output.WriteLine("   Host        : " + FormatTelemetryHost(configuration.InfluxDbHost));
+        output.WriteLine("   Bucket      : " + configuration.Bucket);
+        output.WriteLine("   Organization: " + configuration.Organization);
+        output.WriteLine("   Token:      : available");
     }
 
     /// <summary>
@@ -339,6 +345,43 @@ public static class Program
         }
 
         return endpoint.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
+    }
+
+    /// <summary>
+    /// Formats the configured telemetry host for output without any credential: a URL as <see cref="FormatEndpoint"/>
+    /// does, any other value as its host only
+    /// </summary>
+    /// <param name="host">The configured host</param>
+    /// <returns>The printable host, or <see cref="UnreadableHost"/> when none can be told apart from a credential</returns>
+    private static string FormatTelemetryHost(string host)
+    {
+        // "name:port" and "user:password@name" parse as absolute URIs too, with the first part as scheme and no host
+        if (Uri.TryCreate(host, UriKind.Absolute, out var uri)
+            && string.IsNullOrEmpty(uri.Host) == false)
+        {
+            return HasAtSignAfterAuthority(uri) ? UnreadableHost : FormatEndpoint(uri);
+        }
+
+        if (host.Contains(Uri.SchemeDelimiter, StringComparison.Ordinal) == false
+            && Uri.TryCreate($"{Uri.UriSchemeHttp}{Uri.SchemeDelimiter}{host}", UriKind.Absolute, out var prefixedUri)
+            && HasAtSignAfterAuthority(prefixedUri) == false)
+        {
+            return prefixedUri.Host;
+        }
+
+        return UnreadableHost;
+    }
+
+    /// <summary>
+    /// Checks for an at sign behind the authority; an unescaped slash, question mark or number sign in a password ends
+    /// the authority early and moves the rest of the password there
+    /// </summary>
+    /// <param name="uri">The parsed URI</param>
+    /// <returns>Whether path, query or fragment hold an unescaped at sign</returns>
+    private static bool HasAtSignAfterAuthority(Uri uri)
+    {
+        return uri.GetComponents(UriComponents.PathAndQuery | UriComponents.Fragment, UriFormat.UriEscaped)
+                  .Contains('@');
     }
 
     /// <summary>
