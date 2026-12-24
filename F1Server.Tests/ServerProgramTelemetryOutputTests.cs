@@ -175,6 +175,8 @@ public class ServerProgramTelemetryOutputTests
     [DataRow("http://influxdb:8086", "http://influxdb:8086/")]
     [DataRow("https://influxdb.example/base?token=secret#frag", "https://influxdb.example/base")]
     [DataRow("ftp://user:secret@influxdb/x", "ftp://influxdb/x")]
+    [DataRow("ftp://influxdb/x?token=secret", "ftp://influxdb/x")]
+    [DataRow("http://influxdb/x%3ftoken=secret", "http://influxdb/x")]
     public void ProgramWriteTelemetrySettingsAbsoluteUrlPrintsRedactedUrl(string host, string expectedHost)
     {
         AssertPrintedHost(host, expectedHost);
