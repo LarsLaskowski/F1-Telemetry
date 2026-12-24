@@ -37,12 +37,10 @@ internal sealed class CrossOriginPostFilter : IAuthorizationFilter
     public void OnAuthorization(AuthorizationFilterContext context)
     {
         var request = context.HttpContext.Request;
-        var origin = request.Headers.Origin;
 
         // A browser sends a POST without a preflight unless it has a JSON content type; a preflight covers every other method that changes data
         if (HttpMethods.IsPost(request.Method)
-            && origin.Count > 0
-            && _policy.IsOriginAllowed(origin.ToString()) == false
+            && CrossOriginRequest.HasUnlistedOrigin(request, _policy)
             && request.HasJsonContentType() == false)
         {
             context.Result = new StatusCodeResult(StatusCodes.Status403Forbidden);

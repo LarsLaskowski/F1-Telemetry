@@ -199,6 +199,8 @@ Web API and hosting:
   and never `AllowCredentials()` unless real credentialed cross-origin requests are introduced.
 - A controller `POST` of an unlisted origin without a JSON content type is refused, so the web app sends JSON with every
   `POST`.
+- A `/live` hub request of an unlisted origin without a connection token is refused, so the web app never sets
+  `skipNegotiation`.
 
 Observability: the code lives in `F1Server.Observability`; reuse its abstractions such as `AppMetrics`, extend the
 existing counters, gauges and histograms instead of adding duplicate instruments, and keep the OpenTelemetry

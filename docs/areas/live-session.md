@@ -12,6 +12,8 @@ described here as well.
 ### The `/live` hub
 
 - The SignalR hub is reachable at the path `/live` and uses JSON messages with camel-case field names.
+- A web page of an origin that is not allowed connects only with the token of a negotiation; see
+  [Cross-origin access](web-api.md#cross-origin-access).
 - A client can invoke two hub methods, both without arguments:
   - `SubscribeLivePositions` registers the connection as a subscriber of the live positions,
     and then sends the current snapshot to the calling connection only, when there is one.
@@ -139,7 +141,8 @@ described here as well.
 
 ## Limits and errors
 
-- The hub and the live endpoints accept every client without authentication; see [Web API](web-api.md).
+- The hub and the live endpoints accept every client without authentication, except that the hub refuses a web page of
+  an unlisted origin without a connection token; see [Web API](web-api.md#cross-origin-access).
 - `GET api/LiveSessionData` answers `200 OK` with default values (`dbId` `0`, empty `drivers` and `timeTable`) while
   no live session data exists.
 - No live positions are produced for games before F1 2021, for sessions the server does not record and after a

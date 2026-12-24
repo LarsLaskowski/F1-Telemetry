@@ -71,7 +71,18 @@ public class WebHosting : IWebHosting
                                             .Build();
 
         services.AddCors(options => options.AddPolicy(CorsPolicyName, policy));
+        services.AddSingleton(policy);
         services.Configure<MvcOptions>(options => options.Filters.Add(new CrossOriginPostFilter(policy)));
+    }
+
+    /// <summary>
+    /// Adds the cross-origin rules to the request pipeline, after the routing that selects the endpoint
+    /// </summary>
+    /// <param name="app">Application builder</param>
+    internal static void UseCrossOriginRules(IApplicationBuilder app)
+    {
+        app.UseCors(CorsPolicyName);
+        app.UseMiddleware<CrossOriginHubMiddleware>();
     }
 
     /// <summary>
@@ -363,7 +374,7 @@ public class WebHosting : IWebHosting
             _webApplication.UseRouting();
             _webApplication.UseStatusCodePages();
 
-            _webApplication.UseCors(CorsPolicyName);
+            UseCrossOriginRules(_webApplication);
 
             _webApplication.UseResponseCaching();
 

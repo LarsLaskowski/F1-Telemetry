@@ -64,12 +64,17 @@ both Docker images.
   request without a preflight. The service compares the header with the list only, so this also applies through the
   web app's proxy and to a page served from the service's own address. A request without `Origin` is not refused. The
   web app sends JSON with every `POST`.
+- A request to the `/live` hub without a connection token (`id` in the query, missing or empty) is refused with `403`,
+  and opens no connection, when its `Origin` header is not an allowed origin; the negotiation itself is not refused. A
+  page of the web app's own origin reads the token from the negotiation behind any proxy, so a WebSocket with the token
+  connects whatever its `Origin`. A page of an unlisted origin cannot read the token, so one that skips the
+  negotiation has to be listed. A WebSocket without a token connects when it has no `Origin` or an allowed one.
 - The web app's origin has to be allowed whenever the browser calls the service under another origin than the web
   app's, for example with `F1SERVER_URL` set; which address each build calls is described in
   [Web app](web-app.md#addresses-and-server-connection).
-- What these rules do not stop: a web page of any origin can open `/live` over WebSocket and read what it sends; a
-  page that reaches the service through DNS rebinding counts as same-origin; a client outside a browser is not
-  restricted at all.
+- What these rules do not stop: a page that reaches the service through DNS rebinding counts as same-origin; a client
+  outside a browser is not restricted at all; behind a proxy that removes `Origin`, neither of the two refusals above
+  applies.
 
 ### No authentication
 
@@ -103,6 +108,7 @@ both Docker images.
   whose parameters cannot be bound) answers with a problem-details body (`application/problem+json`: `type`, `title`,
   `status`, `traceId`).
 - A `POST` refused by the [cross-origin rules](#cross-origin-access) answers `403` with a problem-details body.
+- A hub request refused by those rules answers `403` with a plain-text body (`Status Code: 403; Forbidden`).
 - An unexpected error answers `500` without error details outside Development; in Development a developer error page
   is shown.
 - How individual endpoints report "not found" or invalid input is described in their domain area.
@@ -110,6 +116,7 @@ both Docker images.
 ## Related decisions
 
 - [0030: Cross-origin access is an allow-list that is empty by default](../decisions/0030-cross-origin-access-is-an-allow-list.md)
+- [0031: A web page needs a connection token to open the live hub](../decisions/0031-web-pages-need-a-connection-token-for-live.md)
 
 ## Not here
 
