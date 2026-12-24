@@ -7,7 +7,6 @@ internal static class VariableEntryReader
 {
     #region Static methods
 
-#pragma warning disable RH2003 // Skeleton: removed with the implementation
     /// <summary>
     /// Splits the value into its entries and normalizes each entry that is not blank
     /// </summary>
@@ -17,9 +16,32 @@ internal static class VariableEntryReader
     /// <returns>The normalized valid entries</returns>
     internal static List<string> Read(string? value, Func<string, string?> normalizeEntry, Action<int> reportInvalidEntry)
     {
-        throw new NotImplementedException();
+        var entries = value?.Split(',') ?? [];
+        var normalizedEntries = new List<string>();
+
+        for (var index = 0; index < entries.Length; index++)
+        {
+            var entry = entries[index].Trim();
+
+            if (entry.Length == 0)
+            {
+                continue;
+            }
+
+            var normalizedEntry = normalizeEntry(entry);
+
+            if (normalizedEntry is null)
+            {
+                reportInvalidEntry(index + 1);
+            }
+            else
+            {
+                normalizedEntries.Add(normalizedEntry);
+            }
+        }
+
+        return normalizedEntries;
     }
-#pragma warning restore RH2003
 
     #endregion // Static methods
 }
