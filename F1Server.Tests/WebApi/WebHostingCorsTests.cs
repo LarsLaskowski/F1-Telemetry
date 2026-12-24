@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.WebSockets;
+using System.Text.Json;
 
 using F1Server.Data;
 using F1Server.Service.Championships;
@@ -103,6 +104,25 @@ public class WebHostingCorsTests
     #region Methods
 
     /// <summary>
+    /// Runs a client against a started web application
+    /// </summary>
+    /// <typeparam name="TResult">Type of the result of the client</typeparam>
+    /// <param name="allowedOrigins">Origins the web application allows</param>
+    /// <param name="runClient">Client to run, called with the address of the web application</param>
+    /// <returns>The result of the client</returns>
+    private async Task<TResult> RunWithWebApplicationAsync<TResult>(IReadOnlyList<string> allowedOrigins, Func<string, Task<TResult>> runClient)
+    {
+        var webApplication = CreateCorsWebApplication(allowedOrigins);
+
+        await using (webApplication.ConfigureAwait(false))
+        {
+            await webApplication.StartAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            return await runClient(webApplication.Urls.First()).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Sends a request to a started web application
     /// </summary>
     /// <param name="allowedOrigins">Origins the web application allows</param>
@@ -111,42 +131,59 @@ public class WebHostingCorsTests
     /// <param name="origin">Value of the <c>Origin</c> header</param>
     /// <param name="configureRequest">Completes the request</param>
     /// <returns>The buffered answer, disposed by the caller</returns>
-    private async Task<HttpResponseMessage> SendAsync(IReadOnlyList<string> allowedOrigins,
-                                                      HttpMethod method,
-                                                      string path,
-                                                      string origin,
-                                                      Action<HttpRequestMessage> configureRequest)
+    private Task<HttpResponseMessage> SendAsync(IReadOnlyList<string> allowedOrigins,
+                                                HttpMethod method,
+                                                string path,
+                                                string origin,
+                                                Action<HttpRequestMessage> configureRequest)
     {
-        var webApplication = CreateCorsWebApplication(allowedOrigins);
+        return RunWithWebApplicationAsync(allowedOrigins, address => SendToAddressAsync($"{address}/{path}", method, origin, configureRequest));
+    }
 
-        await using (webApplication.ConfigureAwait(false))
+    /// <summary>
+    /// Sends a request to an address
+    /// </summary>
+    /// <param name="address">Address of the request</param>
+    /// <param name="method">Method of the request</param>
+    /// <param name="origin">Value of the <c>Origin</c> header</param>
+    /// <param name="configureRequest">Completes the request</param>
+    /// <returns>The buffered answer, disposed by the caller</returns>
+    private async Task<HttpResponseMessage> SendToAddressAsync(string address,
+                                                               HttpMethod method,
+                                                               string origin,
+                                                               Action<HttpRequestMessage> configureRequest)
+    {
+        using (var handler = new HttpClientHandler
+                             {
+                                 UseProxy = false
+                             })
         {
-            await webApplication.StartAsync(TestContext.CancellationToken).ConfigureAwait(false);
-
-            var address = webApplication.Urls.First();
-
-            using (var handler = new HttpClientHandler
-                                 {
-                                     UseProxy = false
-                                 })
+            using (var client = new HttpClient(handler))
             {
-                using (var client = new HttpClient(handler))
+                using (var request = new HttpRequestMessage(method, address))
                 {
-                    using (var request = new HttpRequestMessage(method, $"{address}/{path}"))
-                    {
-                        request.Headers.Add("Origin", origin);
+                    request.Headers.Add("Origin", origin);
 
-                        configureRequest(request);
+                    configureRequest(request);
 
-                        var response = await client.SendAsync(request, TestContext.CancellationToken).ConfigureAwait(false);
-
-                        await webApplication.StopAsync(TestContext.CancellationToken).ConfigureAwait(false);
-
-                        return response;
-                    }
+                    return await client.SendAsync(request, TestContext.CancellationToken).ConfigureAwait(false);
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Sends a hub negotiation, a POST that may carry plain text, to a web application
+    /// </summary>
+    /// <param name="address">Address of the web application</param>
+    /// <param name="origin">Value of the <c>Origin</c> header</param>
+    /// <returns>The buffered answer, disposed by the caller</returns>
+    private Task<HttpResponseMessage> NegotiateAsync(string address, string origin)
+    {
+        return SendToAddressAsync($"{address}/live/negotiate?negotiateVersion=1",
+                                  HttpMethod.Post,
+                                  origin,
+                                  request => request.Content = new StringContent(string.Empty));
     }
 
     /// <summary>
@@ -192,33 +229,71 @@ public class WebHostingCorsTests
     /// <summary>
     /// Opens a WebSocket to the hub of a web application that allows <see cref="ListedOrigin"/>, without a negotiation before
     /// </summary>
-    /// <param name="origin">Value of the <c>Origin</c> header</param>
+    /// <param name="origin">Value of the <c>Origin</c> header, <see langword="null"/> for a request without the header</param>
     /// <returns>Status code of the answer to the handshake, 101 for a connection</returns>
-    private async Task<HttpStatusCode> ConnectWebSocketWithoutTokenAsync(string origin)
+    private Task<HttpStatusCode> ConnectWebSocketWithoutTokenAsync(string? origin)
     {
-        var webApplication = CreateCorsWebApplication([ListedOrigin]);
+        return RunWithWebApplicationAsync([ListedOrigin], address => ConnectWebSocketAsync(address, origin, string.Empty));
+    }
 
-        await using (webApplication.ConfigureAwait(false))
+    /// <summary>
+    /// Negotiates with the hub of a web application that allows <see cref="ListedOrigin"/> and opens a WebSocket with the
+    /// connection token of the answer
+    /// </summary>
+    /// <param name="origin">Value of the <c>Origin</c> header of both requests</param>
+    /// <returns>Status code of the answer to the handshake, 101 for a connection</returns>
+    private Task<HttpStatusCode> ConnectWebSocketWithNegotiatedTokenAsync(string origin)
+    {
+        return RunWithWebApplicationAsync([ListedOrigin],
+                                          async address =>
+                                          {
+                                              using (var response = await NegotiateAsync(address, origin).ConfigureAwait(false))
+                                              {
+                                                  var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+                                                  using (var negotiation = JsonDocument.Parse(body))
+                                                  {
+                                                      var token = negotiation.RootElement.GetProperty("connectionToken").GetString();
+
+                                                      Assert.IsFalse(string.IsNullOrEmpty(token), "The negotiation must return a connection token to connect with!");
+
+                                                      return await ConnectWebSocketAsync(address, origin, $"id={Uri.EscapeDataString(token)}").ConfigureAwait(false);
+                                                  }
+                                              }
+                                          });
+    }
+
+    /// <summary>
+    /// Opens a WebSocket to the hub
+    /// </summary>
+    /// <param name="address">Address of the web application</param>
+    /// <param name="origin">Value of the <c>Origin</c> header, <see langword="null"/> for a request without the header</param>
+    /// <param name="query">Query of the request, empty for none</param>
+    /// <returns>Status code of the answer to the handshake, 101 for a connection</returns>
+    private async Task<HttpStatusCode> ConnectWebSocketAsync(string address, string? origin, string query)
+    {
+        var hubAddress = new UriBuilder(address)
+                         {
+                             Scheme = "ws",
+                             Path = "live",
+                             Query = query
+                         };
+
+        using (var webSocket = new ClientWebSocket())
         {
-            await webApplication.StartAsync(TestContext.CancellationToken).ConfigureAwait(false);
+            webSocket.Options.CollectHttpResponseDetails = true;
+            webSocket.Options.Proxy = null;
 
-            var address = new UriBuilder(webApplication.Urls.First())
-                          {
-                              Scheme = "ws",
-                              Path = "live"
-                          };
-
-            using (var webSocket = new ClientWebSocket())
+            // A header set to null would be sent with an empty value
+            if (origin is not null)
             {
-                webSocket.Options.CollectHttpResponseDetails = true;
-                webSocket.Options.Proxy = null;
                 webSocket.Options.SetRequestHeader("Origin", origin);
-
-                // A refused handshake throws; the status code tells the results apart and stays 0 without an answer
-                await webSocket.ConnectAsync(address.Uri, TestContext.CancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-
-                return webSocket.HttpStatusCode;
             }
+
+            // A refused handshake throws; the status code tells the results apart and stays 0 without an answer
+            await webSocket.ConnectAsync(hubAddress.Uri, TestContext.CancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+            return webSocket.HttpStatusCode;
         }
     }
 
@@ -343,11 +418,7 @@ public class WebHostingCorsTests
     [TestCategory("AC4")]
     public async Task WebHostingCorsHubNegotiateFromUnlistedOriginIsAnswered()
     {
-        using (var response = await SendAsync([ListedOrigin],
-                                              HttpMethod.Post,
-                                              "live/negotiate?negotiateVersion=1",
-                                              ForeignOrigin,
-                                              request => request.Content = new StringContent(string.Empty)).ConfigureAwait(false))
+        using (var response = await RunWithWebApplicationAsync([ListedOrigin], address => NegotiateAsync(address, ForeignOrigin)).ConfigureAwait(false))
         {
             var body = await response.Content.ReadAsStringAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
@@ -368,6 +439,55 @@ public class WebHostingCorsTests
         var statusCode = await ConnectWebSocketWithoutTokenAsync(ForeignOrigin).ConfigureAwait(false);
 
         Assert.AreEqual(HttpStatusCode.Forbidden, statusCode, "A WebSocket without a connection token of an unlisted origin must be refused!");
+    }
+
+    /// <summary>
+    /// A WebSocket with the connection token of a negotiation connects although its origin is neither listed nor the requested
+    /// host, which is how the web app arrives through its proxy
+    /// </summary>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC2")]
+    public async Task WebHostingCorsWebSocketWithTokenFromUnlistedOriginConnects()
+    {
+        var statusCode = await ConnectWebSocketWithNegotiatedTokenAsync(ForeignOrigin).ConfigureAwait(false);
+
+        Assert.AreEqual(HttpStatusCode.SwitchingProtocols, statusCode, "A WebSocket with a negotiated connection token must connect from an unlisted origin!");
+    }
+
+    /// <summary>
+    /// The answer to a hub negotiation of an origin that is not listed grants no access, so a browser withholds the connection
+    /// token from the page
+    /// </summary>
+    /// <param name="origin">Origin of the request</param>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(ForeignOrigin)]
+    [DataRow("null")]
+    public async Task WebHostingCorsHubNegotiateFromUnlistedOriginGrantsNoAccess(string origin)
+    {
+        using (var response = await RunWithWebApplicationAsync([ListedOrigin], address => NegotiateAsync(address, origin)).ConfigureAwait(false))
+        {
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, $"The hub must answer the negotiation of the unlisted origin {origin}!");
+            Assert.IsEmpty(GetAllowOriginValues(response), $"The answer to a negotiation of the unlisted origin {origin} must not get Access-Control-Allow-Origin!");
+        }
+    }
+
+    /// <summary>
+    /// A WebSocket without a connection token connects for a client that sends no origin and for a listed origin
+    /// </summary>
+    /// <param name="origin">Origin of the request, <see langword="null"/> for a request without the header</param>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC4")]
+    [DataRow(null)]
+    [DataRow(ListedOrigin)]
+    public async Task WebHostingCorsWebSocketWithoutTokenConnects(string? origin)
+    {
+        var statusCode = await ConnectWebSocketWithoutTokenAsync(origin).ConfigureAwait(false);
+
+        Assert.AreEqual(HttpStatusCode.SwitchingProtocols, statusCode, $"A WebSocket without a connection token must connect with the origin '{origin ?? "none"}'!");
     }
 
     /// <summary>

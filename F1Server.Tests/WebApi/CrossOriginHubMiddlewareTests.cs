@@ -3,6 +3,7 @@ using F1Server.WebApi.Hubs;
 
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 
 namespace F1Server.Tests.WebApi;
@@ -69,6 +70,17 @@ public class CrossOriginHubMiddlewareTests
         return new Endpoint(null, new EndpointMetadataCollection(metadata), "Test endpoint");
     }
 
+    /// <summary>
+    /// Gets the endpoints the rule does not cover
+    /// </summary>
+    /// <returns>Description and endpoint of each case</returns>
+    private static IEnumerable<(string Description, Endpoint? Endpoint)> GetOtherEndpoints()
+    {
+        yield return ("hub negotiation", CreateEndpoint(new HubMetadata(typeof(LiveSessionHub)), new NegotiateMetadata()));
+        yield return ("endpoint without hub metadata", CreateEndpoint());
+        yield return ("no endpoint", null);
+    }
+
     #endregion // Static methods
 
     #region Test methods
@@ -100,6 +112,24 @@ public class CrossOriginHubMiddlewareTests
 
         Assert.AreEqual(StatusCodes.Status403Forbidden, statusCode, $"A hub request of the unlisted origin '{origin}' with the query '{query}' must be answered with 403!");
         Assert.IsFalse(isNextCalled, $"A hub request of the unlisted origin '{origin}' with the query '{query}' must not reach the hub!");
+    }
+
+    /// <summary>
+    /// A request of an unlisted origin without a connection token reaches the next delegate when it is the negotiation of the
+    /// hub, goes to another endpoint or to none
+    /// </summary>
+    /// <param name="description">Description of the endpoint</param>
+    /// <param name="endpoint">Endpoint of the request</param>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC5")]
+    [DynamicData(nameof(GetOtherEndpoints))]
+    public async Task CrossOriginHubMiddlewareOtherEndpointIsNotRefused(string description, Endpoint? endpoint)
+    {
+        var (statusCode, isNextCalled) = await RunMiddlewareAsync(endpoint, ForeignOrigin, string.Empty).ConfigureAwait(false);
+
+        Assert.AreEqual(StatusCodes.Status200OK, statusCode, $"The rule must not change the answer of a request to: {description}!");
+        Assert.IsTrue(isNextCalled, $"The rule must pass on a request to: {description}!");
     }
 
     #endregion // Test methods
