@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.WebSockets;
 
 using F1Server.Data;
 using F1Server.Service.Championships;
@@ -76,7 +77,9 @@ public class WebHostingCorsTests
         var webApplication = builder.Build();
 
         webApplication.UseRouting();
-        webApplication.UseCors(WebHosting.CorsPolicyName);
+
+        WebHosting.UseCrossOriginRules(webApplication);
+
         webApplication.MapControllers();
         webApplication.MapHub<LiveSessionHub>("/live");
 
@@ -184,6 +187,39 @@ public class WebHostingCorsTests
                                                             string origin)
     {
         return SendPreflightAsync([ListedOrigin], requestMethod, $"api/Tracks/Track/{trackDbId}/Shape/{gameVersionDbId}", origin);
+    }
+
+    /// <summary>
+    /// Opens a WebSocket to the hub of a web application that allows <see cref="ListedOrigin"/>, without a negotiation before
+    /// </summary>
+    /// <param name="origin">Value of the <c>Origin</c> header</param>
+    /// <returns>Status code of the answer to the handshake, 101 for a connection</returns>
+    private async Task<HttpStatusCode> ConnectWebSocketWithoutTokenAsync(string origin)
+    {
+        var webApplication = CreateCorsWebApplication([ListedOrigin]);
+
+        await using (webApplication.ConfigureAwait(false))
+        {
+            await webApplication.StartAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            var address = new UriBuilder(webApplication.Urls.First())
+                          {
+                              Scheme = "ws",
+                              Path = "live"
+                          };
+
+            using (var webSocket = new ClientWebSocket())
+            {
+                webSocket.Options.CollectHttpResponseDetails = true;
+                webSocket.Options.Proxy = null;
+                webSocket.Options.SetRequestHeader("Origin", origin);
+
+                // A refused handshake throws; the status code tells the results apart and stays 0 without an answer
+                await webSocket.ConnectAsync(address.Uri, TestContext.CancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+                return webSocket.HttpStatusCode;
+            }
+        }
     }
 
     #endregion // Methods
@@ -318,6 +354,20 @@ public class WebHostingCorsTests
             Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, "A hub negotiation of an unlisted origin must not be refused!");
             Assert.Contains("\"connectionToken\"", body, "The answer to a hub negotiation must hold a connection token!");
         }
+    }
+
+    /// <summary>
+    /// A WebSocket to the hub without a connection token, which a browser opens without a preflight, is refused for an origin
+    /// that is not listed
+    /// </summary>
+    /// <returns>A task that represents the asynchronous operation</returns>
+    [TestMethod]
+    [TestCategory("AC1")]
+    public async Task WebHostingCorsWebSocketWithoutTokenFromUnlistedOriginIsForbidden()
+    {
+        var statusCode = await ConnectWebSocketWithoutTokenAsync(ForeignOrigin).ConfigureAwait(false);
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, statusCode, "A WebSocket without a connection token of an unlisted origin must be refused!");
     }
 
     /// <summary>
