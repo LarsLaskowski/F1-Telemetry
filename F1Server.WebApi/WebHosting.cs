@@ -85,6 +85,18 @@ public class WebHosting : IWebHosting
         app.UseMiddleware<CrossOriginHubMiddleware>();
     }
 
+#pragma warning disable RH2003 // Skeleton: removed with the implementation
+    /// <summary>
+    /// Registers the rules that decide which requests are answered: the cross-origin rules and the accepted host names
+    /// </summary>
+    /// <param name="builder">Builder of the web application</param>
+    /// <param name="serviceProvider">Services that provide the settings</param>
+    internal static void AddRequestRules(WebApplicationBuilder builder, IServiceProvider serviceProvider)
+    {
+        throw new NotImplementedException();
+    }
+#pragma warning restore RH2003
+
     /// <summary>
     /// Configures the tracer provider of the web host: the HTTP instrumentation only, without the sources of the service
     /// </summary>
