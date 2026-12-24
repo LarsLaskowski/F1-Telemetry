@@ -29,12 +29,13 @@ the console and container logs. The OTLP endpoints already go through `Program.F
 
 ## Acceptance criteria
 
-- AC1: When the value is an absolute URL with a host, the host line shows scheme, host, non-default port and path, as
+- AC1: When the value is an absolute URL with a host, and no `@` follows its authority (AC3), the host line shows scheme, host, non-default port and path, as
   the OTLP lines do; no part of its user info, query or fragment appears in the output.
 - AC2: When the value is not such a URL but a host, optionally with user info, port, path or query, the host line shows
   only the host name or address.
 - AC3: When no host can be told apart from a possible credential, the host line shows exactly
-  `(not a valid URL)` and nothing of the value.
+  `(not a valid URL)` and nothing of the value. That includes every value with an unescaped `@` after the authority
+  (in path, query or fragment), also one the connection works with.
 - AC4: The bucket, organization and token lines are unchanged, and the configuration used for the connection keeps the
   value as given, credentials included.
 
@@ -45,7 +46,8 @@ the console and container logs. The OTLP endpoints already go through `Program.F
 | AC1 | `ProgramWriteTelemetrySettingsAbsoluteUrlPrintsRedactedUrl` | `F1Server.Tests/ServerProgramTelemetryOutputTests.cs` |
 | AC2 | `ProgramWriteTelemetrySettingsHostWithoutSchemePrintsOnlyHost` | `F1Server.Tests/ServerProgramTelemetryOutputTests.cs` |
 | AC3 | `ProgramWriteTelemetrySettingsUnreadableHostPrintsPlaceholder` | `F1Server.Tests/ServerProgramTelemetryOutputTests.cs` |
-| AC4 | `ProgramWriteTelemetrySettingsWritesAllLinesAndKeepsConfiguration` | `F1Server.Tests/ServerProgramTelemetryOutputTests.cs` |
+| AC1, AC4 | `ProgramCheckTelemetryHostWithCredentialsPrintsRedactedHostAndKeepsConfiguration` | `F1Server.Tests/ServerProgramTelemetryOutputTests.cs` |
+| AC4 | `ProgramWriteTelemetrySettingsWritesAllLines` | `F1Server.Tests/ServerProgramTelemetryOutputTests.cs` |
 
 Rows (value → printed host). Each test also asserts that no secret part of its value appears in the whole output.
 
@@ -55,10 +57,18 @@ Rows (value → printed host). Each test also asserts that no secret part of its
 - AC2: `influxdb` and `influxdb:8086` → `influxdb`; `192.168.1.5:8086` → `192.168.1.5`; `[::1]:8086` → `[::1]`;
   `user:secret@influxdb:8086`, `token@influxdb:8086` and `influxdb:8086/?token=secret` → `influxdb`.
 - AC3, each guard with an input only it rejects:
-  - `@` after the authority of a URL: `http://user:12/cret@influxdb:8086`, `http://user:12?cret@influxdb:8086`
+  - `@` after the authority of a URL: `http://user:12/cret@influxdb:8086`, `http://user:12?cret@influxdb:8086`,
+    `http://user:12#cret@influxdb:8086` (only the fragment component holds its `@`),
+    `http://influxdb:8086/?org=me@example.com`
   - `@` after the authority without a scheme: `user:12/cret@influxdb:8086`
   - `://` in a value that is no URL: `http://influxdb:port` (without the guard it prints `http`)
   - not parseable at all: `user:se/cret@influxdb:8086`, `secret value`
+- `ProgramCheckTelemetry…` proves the start-up path itself: it sets the four `F1SERVER_TELEMETRY_*` variables (host
+  `http://user:secret@influxdb:8086`), captures `Console.Out`, calls `CheckTelemetry` with a provider holding a real
+  `TelemetryConfiguration`, and restores variables and console in `finally`, as
+  `ServerProgramDatabaseConfigurationTests.RunWithEnvironment` does. It asserts the line
+  `   Host        : http://influxdb:8086/`, no secret part in the output, and `InfluxDbHost` equal to the value as given. It fails on
+  the current code.
 
 ## Approach
 
@@ -109,7 +119,7 @@ Early draft PR: no
 
 | Project | Type / file | Change |
 | ------- | ----------- | ------ |
-| `F1Server` | `Program` in `F1Server/Program.cs` | new `WriteTelemetrySettings`, private helpers and constant; `CheckTelemetry` calls it |
+| `F1Server` | `Program` in `F1Server/Program.cs` | new `WriteTelemetrySettings`, private helpers and constant; `CheckTelemetry` becomes internal and calls it |
 | `F1Server.Tests` | `ServerProgramTelemetryOutputTests` | new |
 
 ## Signatures (for the Dev's skeleton)
@@ -117,7 +127,11 @@ Early draft PR: no
 - `internal static void WriteTelemetrySettings(TelemetryConfiguration configuration, TextWriter output)` in `Program`,
   beside `WriteObservabilitySettings`
 
-The skeleton rewrites only `F1Server/Program.cs`; its body stays empty and `CheckTelemetry` untouched until step 6.
+- `internal static void CheckTelemetry(IServiceProvider serviceProvider)` in `Program`: private today, only the
+  visibility changes; it moves up to the other internal methods
+
+The skeleton rewrites only `F1Server/Program.cs`: the body of `WriteTelemetrySettings` stays empty and the body of
+`CheckTelemetry` untouched until step 6.
 
 ## Test files
 
@@ -128,19 +142,19 @@ Existing test code that calls a changed signature: none.
 
 Files of the change no unit test can cover: none. `F1Server/Program.cs` is already in `COVERAGE_EXCLUDES`
 (`.squad/tools/squad_settings.py`, start-up wiring), so the *Coverage gate* does not measure the new code: the rows
-above are its only proof, and every one of them is written. The call in the private `CheckTelemetry` has no test; the
-Reviewer confirms that no other line prints the value.
+above are its only proof, and every one of them is written. The Reviewer confirms that no other line prints the value.
 
 ## Areas
 
-`docs/areas/observability.md (+45 words)`: *InfluxDB export*, what the start-up line shows of the host.
+`docs/areas/observability.md (+65 words)`: *InfluxDB export*, what the start-up line shows of the host.
 
 ## Documentation updates
 
 - `docs/areas/observability.md`, *InfluxDB export*, the sentence "At startup the service prints the host, bucket and
   organization; the token is only reported as available, never printed." (Dev): add that the host is printed without
   user name, password, query and fragment, that a value without a scheme shows only its host, and that a value neither
-  can be read from shows `(not a valid URL)`.
+  can be read from shows `(not a valid URL)`, as does one with an unescaped `@` after the host, even when the
+  connection works.
 - Checked, no change: *Console output* of the same document ("Passwords and tokens are never printed") becomes true for
   this line; the `README.md` table and `docs/ARCHITECTURE.md` (*Observability*) do not describe the printed value.
 
@@ -159,6 +173,18 @@ start-up order stay.
 ## Decision records
 
 - none: no decision beyond the obvious fix
+
+## Challenge
+
+- Major 1, no test fails while `CheckTelemetry` prints the raw value: accepted. `CheckTelemetry` becomes internal and
+  gets its own test over the environment variables, which also proves the second half of AC4.
+- Minor 2, AC1 contradicts the `@` rule: accepted, the rule stays. AC1 excludes the case, AC3 names it with a row, and
+  the documentation update says that such a value can still connect.
+- Minor 3, no fragment row for the `@` guard: accepted, row added to AC3.
+
+## Security review
+
+- `APPROVED`; its one note, the missing fragment row, is resolved by the same AC3 row.
 
 ## Out of scope / follow-ups
 
