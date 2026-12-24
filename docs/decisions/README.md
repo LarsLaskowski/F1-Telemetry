@@ -97,5 +97,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0028](0028-a-failed-invalid-session-removal-is-retried.md) | A failed invalid-session removal is retried with the Participants packets | Accepted | 2026-12-21 |
 | [0029](0029-a-sprint-shootout-marks-only-the-race-directly-after-it.md) | A sprint shootout marks only the race directly after it | Accepted | 2026-12-22 |
 | [0030](0030-cross-origin-access-is-an-allow-list.md) | Cross-origin access is an allow-list that is empty by default | Accepted | 2026-12-22 |
-| [0031](0031-web-pages-need-a-connection-token-for-live.md) | A web page needs a connection token to open the live hub | Proposed | 2026-12-24 |
+| [0031](0031-web-pages-need-a-connection-token-for-live.md) | A web page needs a connection token to open the live hub | Accepted | 2026-12-24 |
 <!-- project:end index -->

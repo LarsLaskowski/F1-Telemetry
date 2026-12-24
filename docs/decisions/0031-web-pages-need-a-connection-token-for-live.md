@@ -1,6 +1,6 @@
 # 0031: A web page needs a connection token to open the live hub
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Web API
 - **Source:** Issue #823
