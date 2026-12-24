@@ -26,9 +26,24 @@ public static class Program
     #region Constants
 
     /// <summary>
+    /// Result text of a successful configuration step
+    /// </summary>
+    private const string SuccessMessage = "successfully!";
+
+    /// <summary>
+    /// Result text of a failed configuration step
+    /// </summary>
+    private const string FailureMessage = "failed!";
+
+    /// <summary>
     /// Root directory of the raw packet logs in the container
     /// </summary>
     private const string PacketLoggingRoot = "/var/f1-telemetry";
+
+    /// <summary>
+    /// Text printed instead of a telemetry host that cannot be told apart from a possible credential
+    /// </summary>
+    private const string UnreadableHost = "(not a valid URL)";
 
     #endregion // Constants
 
@@ -274,6 +289,50 @@ public static class Program
     }
 
     /// <summary>
+    /// Configures telemetry settings for the application based on environment variables
+    /// </summary>
+    /// <param name="serviceProvider">The <see cref="IServiceProvider"/> instance used to resolve the <see cref="TelemetryConfiguration"/> service</param>
+    internal static void CheckTelemetry(IServiceProvider serviceProvider)
+    {
+        var telemetryConfig = serviceProvider.GetRequiredService<TelemetryConfiguration>();
+
+        var telemetryHost = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_HOST");
+        var telemetryBucket = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_BUCKET");
+        var telemetryOrg = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_ORGANIZATION");
+        var telemetryToken = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_TOKEN");
+
+        if (string.IsNullOrEmpty(telemetryHost) == false
+            && string.IsNullOrEmpty(telemetryBucket) == false
+            && string.IsNullOrEmpty(telemetryOrg) == false
+            && string.IsNullOrEmpty(telemetryToken) == false)
+        {
+            Console.Write("Configuring live telemetry...");
+
+            Console.WriteLine(telemetryConfig.SetConfigurationData(telemetryHost, telemetryBucket, telemetryOrg, telemetryToken) ? SuccessMessage : FailureMessage);
+
+            WriteTelemetrySettings(telemetryConfig, Console.Out);
+        }
+        else
+        {
+            Console.WriteLine("Live telemetry not available!");
+        }
+    }
+
+    /// <summary>
+    /// Writes the start-up lines of the live telemetry configuration; the host is written without user info, query and
+    /// fragment, and the token only as available
+    /// </summary>
+    /// <param name="configuration">The <see cref="TelemetryConfiguration"/> to describe</param>
+    /// <param name="output">The <see cref="TextWriter"/> the lines are written to</param>
+    internal static void WriteTelemetrySettings(TelemetryConfiguration configuration, TextWriter output)
+    {
+        output.WriteLine("   Host        : " + FormatTelemetryHost(configuration.InfluxDbHost));
+        output.WriteLine("   Bucket      : " + configuration.Bucket);
+        output.WriteLine("   Organization: " + configuration.Organization);
+        output.WriteLine("   Token:      : available");
+    }
+
+    /// <summary>
     /// Formats an endpoint for output as scheme, host, non-default port and path, without user info, query and fragment
     /// </summary>
     /// <param name="endpoint">The endpoint to format, or <c>null</c> when it is not set</param>
@@ -286,6 +345,53 @@ public static class Program
         }
 
         return endpoint.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
+    }
+
+    /// <summary>
+    /// Formats the configured telemetry host for output without any credential: a URL as <see cref="FormatEndpoint"/>
+    /// does, any other value as its host only
+    /// </summary>
+    /// <param name="host">The configured host</param>
+    /// <returns>The printable host, or <see cref="UnreadableHost"/> when none can be told apart from a credential</returns>
+    private static string FormatTelemetryHost(string host)
+    {
+        // "name:port" and "user:password@name" parse as absolute URIs too, with the first part as scheme and no host
+        if (Uri.TryCreate(host, UriKind.Absolute, out var uri)
+            && string.IsNullOrEmpty(uri.Host) == false)
+        {
+            if (HasAtSignAfterAuthority(uri))
+            {
+                return UnreadableHost;
+            }
+
+            var url = FormatEndpoint(uri);
+
+            // For schemes such as ftp .NET knows no query and escapes the ? into the path, so the text is cut there
+            var queryStart = url.IndexOf("%3F", StringComparison.OrdinalIgnoreCase);
+
+            return queryStart < 0 ? url : url[..queryStart];
+        }
+
+        if (host.Contains(Uri.SchemeDelimiter, StringComparison.Ordinal) == false
+            && Uri.TryCreate($"{Uri.UriSchemeHttp}{Uri.SchemeDelimiter}{host}", UriKind.Absolute, out var prefixedUri)
+            && HasAtSignAfterAuthority(prefixedUri) == false)
+        {
+            return prefixedUri.Host;
+        }
+
+        return UnreadableHost;
+    }
+
+    /// <summary>
+    /// Checks for an at sign behind the authority; an unescaped slash, question mark or number sign in a password ends
+    /// the authority early and moves the rest of the password there
+    /// </summary>
+    /// <param name="uri">The parsed URI</param>
+    /// <returns>Whether path, query or fragment hold an unescaped at sign</returns>
+    private static bool HasAtSignAfterAuthority(Uri uri)
+    {
+        return uri.GetComponents(UriComponents.PathAndQuery | UriComponents.Fragment, UriFormat.UriEscaped)
+                  .Contains('@');
     }
 
     /// <summary>
@@ -334,56 +440,23 @@ public static class Program
 
             applicationData.IsTracingConfigured = observabilityConfig.ConfigureTracing();
 
-            Console.WriteLine(applicationData.IsTracingConfigured ? "successfully!" : "failed!");
+            Console.WriteLine(applicationData.IsTracingConfigured ? SuccessMessage : FailureMessage);
 
             Console.Write("Configuring metrics...");
 
             applicationData.IsMetricsConfigured = observabilityConfig.ConfigureMetrics(serviceProvider);
 
-            Console.WriteLine(applicationData.IsMetricsConfigured ? "successfully!" : "failed!");
+            Console.WriteLine(applicationData.IsMetricsConfigured ? SuccessMessage : FailureMessage);
 
             Console.Write("Configuring logging...");
 
             applicationData.IsLoggingConfigured = observabilityConfig.ConfigureLogging(serviceProvider);
 
-            Console.WriteLine(applicationData.IsLoggingConfigured ? "successfully!" : "failed!");
+            Console.WriteLine(applicationData.IsLoggingConfigured ? SuccessMessage : FailureMessage);
         }
         else
         {
             Console.WriteLine("Observability not available!");
-        }
-    }
-
-    /// <summary>
-    /// Configures telemetry settings for the application based on environment variables
-    /// </summary>
-    /// <param name="serviceProvider">The <see cref="IServiceProvider"/> instance used to resolve the <see cref="TelemetryConfiguration"/> service</param>
-    private static void CheckTelemetry(IServiceProvider serviceProvider)
-    {
-        var telemetryConfig = serviceProvider.GetRequiredService<TelemetryConfiguration>();
-
-        var telemetryHost = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_HOST");
-        var telemetryBucket = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_BUCKET");
-        var telemetryOrg = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_ORGANIZATION");
-        var telemetryToken = Environment.GetEnvironmentVariable("F1SERVER_TELEMETRY_TOKEN");
-
-        if (string.IsNullOrEmpty(telemetryHost) == false
-            && string.IsNullOrEmpty(telemetryBucket) == false
-            && string.IsNullOrEmpty(telemetryOrg) == false
-            && string.IsNullOrEmpty(telemetryToken) == false)
-        {
-            Console.Write("Configuring live telemetry...");
-
-            Console.WriteLine(telemetryConfig.SetConfigurationData(telemetryHost, telemetryBucket, telemetryOrg, telemetryToken) ? "successfully!" : "failed!");
-
-            Console.WriteLine($"   Host        : {telemetryHost}");
-            Console.WriteLine($"   Bucket      : {telemetryBucket}");
-            Console.WriteLine($"   Organization: {telemetryOrg}");
-            Console.WriteLine("   Token:      : available");
-        }
-        else
-        {
-            Console.WriteLine("Live telemetry not available!");
         }
     }
 

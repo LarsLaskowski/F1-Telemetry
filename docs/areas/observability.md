@@ -114,6 +114,11 @@ Tempo, Loki or InfluxDB) rely on it.
 
 - The export is independent of OpenTelemetry and of `F1SERVER_OTLP_TARGET`. At startup the service prints the host,
   bucket and organization; the token is only reported as available, never printed.
+- The host line shows no user name, password, query or fragment of a URL: it shows scheme, host, non-default port and
+  path, the path only up to its first escaped question mark (`%3F`). Of a value without a scheme, such as
+  `influxdb:8086`, it shows only the host name or address. It shows `(not a valid URL)` when no host can be told apart
+  from a credential, and for a value with an unescaped `@` after the host part (in path, query or fragment), even when
+  the connection with it works. The connection uses the value as configured.
 - Points are written for every car driven by a human player of a session the service records, one point per packet:
 
   | Measurement | Written for every | Tags | Fields |
