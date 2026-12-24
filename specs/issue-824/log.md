@@ -24,3 +24,6 @@ are quoted in full.
 | 2026-12-24 15:56 | 8 Review | Reviewer | VERDICT: BLOCKING 0 \| NON-BLOCKING 1 on bb29bb810c54dc304c3b5a8a3b0a4d54903529b0 — [NON-BLOCKING, verbatim] docs/areas/web-api.md: statement about a request without a Host is wrong for HTTP/1.1 (opus/medium · 82,573 tokens · 11 tool uses · 53 s · 10 in · 6,222 out · 207,765 cache read · 81,424 cache write · 286,576 weighted) |
 | 2026-12-24 15:57 | 8 Verbatim fix | Orchestrator | verbatim: [NON-BLOCKING, verbatim] docs/areas/web-api.md:102 (rewrapped) |
 | 2026-12-24 15:57 | 7 Gate stamp | Orchestrator | PASS on 7fa99068a67c86dc5b6fde81df6fd04ac0d6173c (tier security, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-24 15:57 | 7 Gate stamp | Orchestrator | PASS on 0cbd66f3437932f1eb30f0f1ba35c15e23c299a0 (tier security, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-24 15:57 | 9 PR approval | Orchestrator | approved by checklist |
+| 2026-12-24 15:57 | 10 Triage skipped | Orchestrator | no follow-up issues |
