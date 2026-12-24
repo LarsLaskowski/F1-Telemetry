@@ -406,6 +406,7 @@ public static class Program
         services.AddSingleton(new ObservabilityConfiguration());
         services.AddSingleton(new TelemetryConfiguration());
         services.AddSingleton(CrossOriginSettings.Read(Environment.GetEnvironmentVariable, Console.Error));
+        services.AddSingleton(AllowedHostSettings.Read(Environment.GetEnvironmentVariable, Console.Error));
 
         // A packet analyzer reuses its transformations and is therefore stateful, every consumer gets its own instance
         services.AddTransient<PacketAnalyzer>();

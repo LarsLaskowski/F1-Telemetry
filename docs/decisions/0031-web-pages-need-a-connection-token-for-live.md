@@ -44,4 +44,5 @@ are in [Web API](../areas/web-api.md#cross-origin-access).
 - The negotiation itself stays open to every origin, because the service cannot tell the web app there; its answer is
   unreadable for a foreign page.
 - The token is not bound to a client. Whoever can fetch one outside a browser reaches the hub directly anyway.
-- DNS rebinding makes a foreign page same-origin and still passes, as for the rules of 0030.
+- DNS rebinding makes a foreign page same-origin and still passes, as for the rules of 0030, unless the operator lists
+  the accepted host names ([0032](0032-accepted-host-names-are-an-opt-in-list.md)).

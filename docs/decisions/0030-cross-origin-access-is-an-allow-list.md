@@ -45,8 +45,8 @@ controller `POST` from an unlisted origin without a JSON content type is refused
 - Every later `POST` endpoint is covered without a step of its own, and the web app has to keep sending JSON with it.
 - CORS does not apply to WebSockets, so the allow-list alone leaves `/live` open to a web page of another origin;
   [0031](0031-web-pages-need-a-connection-token-for-live.md) closes that.
-- DNS rebinding makes a foreign page same-origin and passes both rules; only a check of the requested host would stop
-  it (follow-up issue).
+- DNS rebinding makes a foreign page same-origin and passes both rules; only a check of the requested host
+  stops it, which [0032](0032-accepted-host-names-are-an-opt-in-list.md) adds as an option.
 - It is no access control: a client outside a browser reaches everything as before.
 - Deleting a track shape keeps granting no origin access
   ([0022](0022-a-learned-track-shape-can-be-deleted.md)).

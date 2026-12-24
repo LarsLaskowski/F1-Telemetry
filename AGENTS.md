@@ -202,6 +202,7 @@ Web API and hosting:
   `POST`.
 - A `/live` hub request of an unlisted origin without a connection token is refused, so the web app never sets
   `skipNegotiation`.
+- `F1SERVER_ALLOWED_HOSTS` is an opt-in list of accepted host names, so no code may rely on the host check being active.
 
 Observability: the code lives in `F1Server.Observability`; reuse its abstractions such as `AppMetrics`, extend the
 existing counters, gauges and histograms instead of adding duplicate instruments, and keep the OpenTelemetry

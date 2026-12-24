@@ -51,27 +51,9 @@ public sealed class CrossOriginSettings
     /// <returns>The settings</returns>
     public static CrossOriginSettings Read(Func<string, string?> readVariable, TextWriter errorOutput)
     {
-        var entries = readVariable(AllowedOriginsVariable)?.Split(',') ?? [];
-        var origins = new List<string>();
-
-        for (var index = 0; index < entries.Length; index++)
-        {
-            var entry = entries[index].Trim();
-
-            if (entry.Length == 0)
-            {
-                continue;
-            }
-
-            if (TryGetOrigin(entry, out var origin))
-            {
-                origins.Add(origin);
-            }
-            else
-            {
-                errorOutput.WriteLine($"Cross-origin access: entry {index + 1} of {AllowedOriginsVariable} is not an origin such as https://f1.example.org and is ignored");
-            }
-        }
+        var origins = VariableEntryReader.Read(readVariable(AllowedOriginsVariable),
+                                               GetOrigin,
+                                               position => errorOutput.WriteLine($"Cross-origin access: entry {position} of {AllowedOriginsVariable} is not an origin such as https://f1.example.org and is ignored"));
 
         return new CrossOriginSettings(origins);
     }
@@ -80,9 +62,11 @@ public sealed class CrossOriginSettings
     /// Converts an entry to the form in which a browser sends an origin
     /// </summary>
     /// <param name="entry">Trimmed entry of the variable</param>
-    /// <param name="origin">Lower-case scheme and host with the port only when it is not the default one, empty when the entry is no origin</param>
-    /// <returns>Whether the entry is an <c>http</c> or <c>https</c> URL without user info, path, query and fragment</returns>
-    private static bool TryGetOrigin(string entry, out string origin)
+    /// <returns>
+    /// Lower-case scheme and host with the port only when it is not the default one, or <see langword="null"/> when the entry is
+    /// no <c>http</c> or <c>https</c> URL without user info, path, query and fragment
+    /// </returns>
+    private static string? GetOrigin(string entry)
     {
         if (Uri.TryCreate(entry, UriKind.Absolute, out var uri)
             && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
@@ -90,14 +74,10 @@ public sealed class CrossOriginSettings
             && uri.PathAndQuery == "/"
             && uri.Fragment.Length == 0)
         {
-            origin = uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
-
-            return true;
+            return uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
         }
 
-        origin = string.Empty;
-
-        return false;
+        return null;
     }
 
     #endregion // Static methods

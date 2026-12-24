@@ -17,6 +17,7 @@ using F1Server.WebApi.Core;
 using F1Server.WebApi.Hubs;
 
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Hybrid;
 
@@ -83,6 +84,25 @@ public class WebHosting : IWebHosting
     {
         app.UseCors(CorsPolicyName);
         app.UseMiddleware<CrossOriginHubMiddleware>();
+    }
+
+    /// <summary>
+    /// Registers the rules that decide which requests are answered: the cross-origin rules and the accepted host names
+    /// </summary>
+    /// <param name="builder">Builder of the web application</param>
+    /// <param name="serviceProvider">Services that provide the settings</param>
+    internal static void AddRequestRules(WebApplicationBuilder builder, IServiceProvider serviceProvider)
+    {
+        AddCrossOriginRules(builder.Services, serviceProvider.GetRequiredService<CrossOriginSettings>().GetAllowedOrigins(builder.Environment.IsDevelopment()));
+
+        var allowedHosts = serviceProvider.GetRequiredService<AllowedHostSettings>().AllowedHosts;
+
+        // An empty list stays unset, so that the framework's own AllowedHosts setting keeps working
+        if (allowedHosts.Count > 0)
+        {
+            // The host filter of the framework runs in front of the whole pipeline
+            builder.Services.Configure<HostFilteringOptions>(options => options.AllowedHosts = [.. allowedHosts]);
+        }
     }
 
     /// <summary>
@@ -338,7 +358,7 @@ public class WebHosting : IWebHosting
                                                                               };
                                             });
 
-            AddCrossOriginRules(builder.Services, serviceProvider.GetRequiredService<CrossOriginSettings>().GetAllowedOrigins(builder.Environment.IsDevelopment()));
+            AddRequestRules(builder, serviceProvider);
 
             builder.Services.AddControllersWithViews().AddApplicationPart(typeof(WebHosting).Assembly);
             builder.Services.AddEndpointsApiExplorer();
