@@ -359,7 +359,17 @@ public static class Program
         if (Uri.TryCreate(host, UriKind.Absolute, out var uri)
             && string.IsNullOrEmpty(uri.Host) == false)
         {
-            return HasAtSignAfterAuthority(uri) ? UnreadableHost : FormatEndpoint(uri);
+            if (HasAtSignAfterAuthority(uri))
+            {
+                return UnreadableHost;
+            }
+
+            var url = FormatEndpoint(uri);
+
+            // For schemes such as ftp .NET knows no query and escapes the ? into the path, so the text is cut there
+            var queryStart = url.IndexOf("%3F", StringComparison.OrdinalIgnoreCase);
+
+            return queryStart < 0 ? url : url[..queryStart];
         }
 
         if (host.Contains(Uri.SchemeDelimiter, StringComparison.Ordinal) == false
