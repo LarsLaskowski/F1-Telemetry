@@ -1,6 +1,6 @@
 # 0032: The accepted host names are an opt-in list
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Area:** Web API
 - **Source:** Issue #824

@@ -98,5 +98,5 @@ once in the [area document](../areas/README.md) of the record's area, and the re
 | [0029](0029-a-sprint-shootout-marks-only-the-race-directly-after-it.md) | A sprint shootout marks only the race directly after it | Accepted | 2026-12-22 |
 | [0030](0030-cross-origin-access-is-an-allow-list.md) | Cross-origin access is an allow-list that is empty by default | Accepted | 2026-12-22 |
 | [0031](0031-web-pages-need-a-connection-token-for-live.md) | A web page needs a connection token to open the live hub | Accepted | 2026-12-24 |
-| [0032](0032-accepted-host-names-are-an-opt-in-list.md) | The accepted host names are an opt-in list | Proposed | 2026-12-24 |
+| [0032](0032-accepted-host-names-are-an-opt-in-list.md) | The accepted host names are an opt-in list | Accepted | 2026-12-24 |
 <!-- project:end index -->
