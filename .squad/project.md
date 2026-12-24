@@ -24,7 +24,8 @@ limits, patterns or sequences.
   [README](../README.md#service-configuration)
 - Anonymous Web API and `/live` hub: no authentication; mutating actions (`ChampionshipController` POST,
   `SessionsController` DELETE, `TracksController` DELETE (no CORS)) need the matching HTTP verb; CORS in `F1Server.WebApi/WebHosting.cs`,
-  allowed origins and `POST` guard in `F1Server.WebApi/Core/CrossOriginSettings.cs` and `CrossOriginPostFilter.cs` —
+  allowed origins and `POST` guard in `F1Server.WebApi/Core/CrossOriginSettings.cs` and `CrossOriginPostFilter.cs`,
+  `/live` guard in `F1Server.WebApi/Core/CrossOriginHubMiddleware.cs` —
   [Web API & real-time updates](../docs/ARCHITECTURE.md#web-api--real-time-updates)
 - Parsing of external input: UDP and replay TCP packets in `F1Server.Service/TelemetryClient.cs`, byte parsing in
   `F1Server.Core/PacketAnalyzer.cs` and `F1Server.Core/Packets/PacketToObject/` (`ReadOnlySpan<byte>` bounds, expected
