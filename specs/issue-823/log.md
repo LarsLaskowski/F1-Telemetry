@@ -19,3 +19,4 @@ are quoted in full.
 | 2026-12-24 12:13 | 8 Security diff | Security | VERDICT: APPROVED, no findings (opus/medium · 73,286 tokens · 12 tool uses · 70 s · 10 in · 6,277 out · 179,867 cache read · 71,618 cache write · 259,822 weighted) |
 | 2026-12-24 12:13 | 9 PR approval | Lead | RESULT: APPROVED — plan deviation (wording in web-api.md) accepted as built (opus/medium · 43,169 tokens · 3 tool uses · 8 s · 4 in · 866 out · 24,786 cache read · 42,545 cache write · 117,509 weighted) |
 | 2026-12-24 12:13 | 7 Gate stamp | Orchestrator | PASS on 83228f651a352468df39e6667d74a02e2f2ebe74 (tier security, verbatim): Format check pass; decision-check.py pass; scope-check.py pass |
+| 2026-12-24 12:13 | 10 Triage skipped | Orchestrator | no follow-up issues (DNS rebinding is already #824) |
