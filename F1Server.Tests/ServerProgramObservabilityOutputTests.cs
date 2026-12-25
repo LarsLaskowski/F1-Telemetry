@@ -135,20 +135,7 @@ public class ServerProgramObservabilityOutputTests
     [DataRow("https://user:pw@otel.example:4318/v1/traces?x=secret", "https://otel.example:4318/v1/traces")]
     public void ProgramWriteObservabilitySettingsEndpointWithCredentialsPrintsRedactedEndpoint(string endpoint, string expectedEndpoint)
     {
-        var output = WriteSettings((TargetVariable, OpenTelemetryTarget),
-                                   (TracesVariable, endpoint),
-                                   (MetricsVariable, endpoint),
-                                   (LoggingVariable, endpoint));
-
-        string[] expectedLines = [
-                                     "Observability enabled:",
-                                     "   Target          : OpenTelemetry",
-                                     "   Traces endpoint : " + expectedEndpoint,
-                                     "   Metrics endpoint: " + expectedEndpoint,
-                                     "   Logging endpoint: " + expectedEndpoint
-                                 ];
-
-        Assert.AreSequenceEqual(expectedLines, GetLines(output), $"The endpoint {endpoint} must be printed as {expectedEndpoint} for every signal");
+        var output = AssertPrintedEndpoint(endpoint, expectedEndpoint);
 
         foreach (var secretPart in _secretParts)
         {
