@@ -202,5 +202,24 @@ public class ServerProgramObservabilityOutputTests
         }
     }
 
+    /// <summary>
+    /// An endpoint without an unescaped at sign after the authority is printed as scheme, host, port and path, also with
+    /// an escaped at sign, dot segments, backslashes, an upper-case scheme or a leading blank
+    /// </summary>
+    /// <param name="endpoint">The configured endpoint of all three signals</param>
+    /// <param name="expectedEndpoint">The printed endpoint</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("http://otel:4317/a%40b", "http://otel:4317/a%40b")]
+    [DataRow("http://otel:4317/a/../b", "http://otel:4317/b")]
+    [DataRow(@"http:\\user:secret@otel:4317", "http://otel:4317/")]
+    [DataRow(@"http:\/user:secret@otel:4317", "http://otel:4317/")]
+    [DataRow("HTTP://user:secret@otel:4317", "http://otel:4317/")]
+    [DataRow(" http://user:secret@otel:4317", "http://otel:4317/")]
+    public void ProgramWriteObservabilitySettingsEndpointWithoutAtSignAfterAuthorityPrintsEndpoint(string endpoint, string expectedEndpoint)
+    {
+        AssertPrintedEndpoint(endpoint, expectedEndpoint);
+    }
+
     #endregion // Test methods
 }
