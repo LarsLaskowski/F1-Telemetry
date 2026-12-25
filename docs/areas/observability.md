@@ -37,6 +37,8 @@ Tempo, Loki or InfluxDB) rely on it.
   the console instead. Metrics and logs are always sent over OTLP to their endpoint, whatever the target. The service
   Docker image sets `F1SERVER_OTLP_TARGET` to `3`, so there an endpoint variable is all that is needed.
 - At startup the service prints the target and the three endpoints, each without user name, password, query or fragment.
+  An endpoint with an unescaped `@` after the host part (in path, query or fragment) shows `(not a valid URL)` instead,
+  even when the export with it works.
 - Settings are read once at startup; changing them needs a restart.
 
 ### Export
