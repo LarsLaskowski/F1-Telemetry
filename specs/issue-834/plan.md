@@ -58,7 +58,8 @@ check as it stands would leave this hole in the OTLP lines; the InfluxDB line ha
   and, all → `http://otel:4317/`: `http:\\user:secret@otel:4317`, `http:\/user:secret@otel:4317`,
   `HTTP://user:secret@otel:4317`, ` http://user:secret@otel:4317` (leading blank). These pass before the fix too; they
   guard against hiding too much. A lost backslash makes the value invalid, so `WriteSettings` fails on its error line.
-  The existing tests stay unchanged and must pass.
+  The existing tests keep their names, rows and assertions and must pass; the one that prints a redacted endpoint
+  takes its five expected lines from the shared helper too (*Test files*).
 - AC3, rows added to `…UnreadableHostPrintsPlaceholder`: `http://user:12/cret@influxdb:8086/..` (fails before the fix),
   `//user/cret@influxdb:8086`, `//user/cr:et@influxdb`.
 - AC3, new `…BackslashBeforeAtSignPrintsPlaceholder`, verbatim strings: `\\user\cret@influxdb\..` (fails before the
