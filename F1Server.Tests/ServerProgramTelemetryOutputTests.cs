@@ -203,8 +203,8 @@ public class ServerProgramTelemetryOutputTests
 
     /// <summary>
     /// A value whose host cannot be told apart from a possible credential is printed as the placeholder: an unescaped
-    /// at sign after the authority with and without a scheme, a scheme in a value that is no URL, and a value that
-    /// cannot be parsed at all
+    /// at sign after the authority with and without a scheme, also before dot segments, a scheme in a value that
+    /// is no URL, and a value that cannot be parsed at all
     /// </summary>
     /// <param name="host">The configured host</param>
     [TestMethod]
@@ -217,8 +217,30 @@ public class ServerProgramTelemetryOutputTests
     [DataRow("http://influxdb:port")]
     [DataRow("user:se/cret@influxdb:8086")]
     [DataRow("secret value")]
+    [DataRow("http://user:12/cret@influxdb:8086/..")]
+    [DataRow("//user/cret@influxdb:8086")]
+    [DataRow("//user/cr:et@influxdb")]
     public void ProgramWriteTelemetrySettingsUnreadableHostPrintsPlaceholder(string host)
     {
+        AssertPrintedHost(host, Placeholder);
+    }
+
+    /// <summary>
+    /// A value with a backslash between the authority and an unescaped at sign is printed as the placeholder, also when
+    /// dot segments follow the at sign
+    /// </summary>
+    /// <param name="host">The configured host</param>
+    /// <param name="expectedBackslashes">Number of backslashes the host must hold, so that a lost one is noticed</param>
+    [TestMethod]
+    [TestCategory("AC3")]
+    [DataRow(@"\\user\cret@influxdb\..", 4)]
+    [DataRow(@"\\user\cret@influxdb", 3)]
+    [DataRow(@"\\user\cret:x@influxdb", 3)]
+    [DataRow(@"file://user\cret@influxdb", 1)]
+    public void ProgramWriteTelemetrySettingsBackslashBeforeAtSignPrintsPlaceholder(string host, int expectedBackslashes)
+    {
+        Assert.AreEqual(expectedBackslashes, host.Count(c => c == '\\'), $"The host {host} must keep its backslashes!");
+
         AssertPrintedHost(host, Placeholder);
     }
 

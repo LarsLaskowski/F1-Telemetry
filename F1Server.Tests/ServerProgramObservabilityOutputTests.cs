@@ -35,6 +35,11 @@ public class ServerProgramObservabilityOutputTests
     /// </summary>
     private const string OpenTelemetryTarget = "3";
 
+    /// <summary>
+    /// Text printed when an endpoint may hold a credential outside its user info
+    /// </summary>
+    private const string Placeholder = "(not a valid URL)";
+
     #endregion // Constants
 
     #region Fields
@@ -43,7 +48,7 @@ public class ServerProgramObservabilityOutputTests
     /// Parts of a credential, query or fragment of the AC1 inputs that never appear in the output, in their given,
     /// escaped and decoded forms
     /// </summary>
-    private static readonly string[] _secretParts = ["secret", "pw", "user", "token", "us%65r", "s%40cret", "s@cret", "@", "api_key", "frag", "?", "#"];
+    private static readonly string[] _secretParts = ["secret", "pw", "user", "token", "us%65r", "s%40cret", "s@cret", "@", "api_key", "frag", "?", "#", "12", "cret", "me@"];
 
     #endregion // Fields
 
@@ -85,6 +90,32 @@ public class ServerProgramObservabilityOutputTests
         return lines.Length > 0 && lines[^1].Length == 0 ? lines[..^1] : lines;
     }
 
+    /// <summary>
+    /// Asserts that an endpoint configured for all three signals is printed as expected in the five start-up lines
+    /// </summary>
+    /// <param name="endpoint">The configured endpoint of all three signals</param>
+    /// <param name="expectedEndpoint">The printed endpoint</param>
+    /// <returns>The written output</returns>
+    private static string AssertPrintedEndpoint(string endpoint, string expectedEndpoint)
+    {
+        var output = WriteSettings((TargetVariable, OpenTelemetryTarget),
+                                   (TracesVariable, endpoint),
+                                   (MetricsVariable, endpoint),
+                                   (LoggingVariable, endpoint));
+
+        string[] expectedLines = [
+                                     "Observability enabled:",
+                                     "   Target          : OpenTelemetry",
+                                     "   Traces endpoint : " + expectedEndpoint,
+                                     "   Metrics endpoint: " + expectedEndpoint,
+                                     "   Logging endpoint: " + expectedEndpoint
+                                 ];
+
+        Assert.AreSequenceEqual(expectedLines, GetLines(output), $"The endpoint {endpoint} must be printed as {expectedEndpoint} for every signal");
+
+        return output;
+    }
+
     #endregion // Static methods
 
     #region Test methods
@@ -104,20 +135,7 @@ public class ServerProgramObservabilityOutputTests
     [DataRow("https://user:pw@otel.example:4318/v1/traces?x=secret", "https://otel.example:4318/v1/traces")]
     public void ProgramWriteObservabilitySettingsEndpointWithCredentialsPrintsRedactedEndpoint(string endpoint, string expectedEndpoint)
     {
-        var output = WriteSettings((TargetVariable, OpenTelemetryTarget),
-                                   (TracesVariable, endpoint),
-                                   (MetricsVariable, endpoint),
-                                   (LoggingVariable, endpoint));
-
-        string[] expectedLines = [
-                                     "Observability enabled:",
-                                     "   Target          : OpenTelemetry",
-                                     "   Traces endpoint : " + expectedEndpoint,
-                                     "   Metrics endpoint: " + expectedEndpoint,
-                                     "   Logging endpoint: " + expectedEndpoint
-                                 ];
-
-        Assert.AreSequenceEqual(expectedLines, GetLines(output), $"The endpoint {endpoint} must be printed as {expectedEndpoint} for every signal");
+        var output = AssertPrintedEndpoint(endpoint, expectedEndpoint);
 
         foreach (var secretPart in _secretParts)
         {
@@ -145,6 +163,49 @@ public class ServerProgramObservabilityOutputTests
                                  ];
 
         Assert.AreSequenceEqual(expectedLines, GetLines(output), "The start-up lines of a plain endpoint must be unchanged");
+    }
+
+    /// <summary>
+    /// An endpoint with an unescaped at sign after the authority is printed as the placeholder for all three signals,
+    /// also when dot segments follow the at sign, and no part of the value appears anywhere in the output
+    /// </summary>
+    /// <param name="endpoint">The configured endpoint of all three signals</param>
+    [TestMethod]
+    [TestCategory("AC1")]
+    [DataRow("http://user:12/cret@otel:4317")]
+    [DataRow("http://user:12?cret@otel:4317")]
+    [DataRow("http://user:12#cret@otel:4317")]
+    [DataRow("https://us/er:12@otel:4317")]
+    [DataRow("http://otel:4317/?u=me@example.com")]
+    [DataRow("http://user:12/cret@otel:4317/..")]
+    [DataRow("http://user:12/cret@otel:4317/a/%2e%2e/..")]
+    public void ProgramWriteObservabilitySettingsAtSignAfterAuthorityPrintsPlaceholder(string endpoint)
+    {
+        var output = AssertPrintedEndpoint(endpoint, Placeholder);
+
+        foreach (var secretPart in _secretParts)
+        {
+            Assert.DoesNotContain(secretPart, output, $"The output for {endpoint} must not contain '{secretPart}'");
+        }
+    }
+
+    /// <summary>
+    /// An endpoint without an unescaped at sign after the authority is printed as scheme, host, port and path, also with
+    /// an escaped at sign, dot segments, backslashes, an upper-case scheme or a leading blank
+    /// </summary>
+    /// <param name="endpoint">The configured endpoint of all three signals</param>
+    /// <param name="expectedEndpoint">The printed endpoint</param>
+    [TestMethod]
+    [TestCategory("AC2")]
+    [DataRow("http://otel:4317/a%40b", "http://otel:4317/a%40b")]
+    [DataRow("http://otel:4317/a/../b", "http://otel:4317/b")]
+    [DataRow(@"http:\\user:secret@otel:4317", "http://otel:4317/")]
+    [DataRow(@"http:\/user:secret@otel:4317", "http://otel:4317/")]
+    [DataRow("HTTP://user:secret@otel:4317", "http://otel:4317/")]
+    [DataRow(" http://user:secret@otel:4317", "http://otel:4317/")]
+    public void ProgramWriteObservabilitySettingsEndpointWithoutAtSignAfterAuthorityPrintsEndpoint(string endpoint, string expectedEndpoint)
+    {
+        AssertPrintedEndpoint(endpoint, expectedEndpoint);
     }
 
     #endregion // Test methods
