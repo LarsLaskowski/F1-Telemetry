@@ -142,6 +142,10 @@ squad lesson.
 
 ## Image build check
 
+Behind a session proxy each network step needs its CA (`.squad/orchestration.md`, *An artifact the Product Manager
+cannot build*): `RUN --mount=type=secret,id=ca,required=true SSL_CERT_FILE=/run/secrets/ca dotnet restore …`, and the same
+prefix on `RUN dotnet build …`, which restores again.
+
 The Dockerfile copies the project files first, restores, then copies the sources and publishes with
 `--no-restore`. The .NET SDK decides at restore time what the publish output holds (content items, static web
 assets, the `_framework/` scripts of a Blazor app), so a publish from the full working tree can contain files
