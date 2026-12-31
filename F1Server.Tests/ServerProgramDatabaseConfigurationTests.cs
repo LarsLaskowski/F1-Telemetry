@@ -1,5 +1,6 @@
 using F1Server.Data;
 using F1Server.Observability;
+using F1Server.Tests.Data;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -33,63 +34,6 @@ public class ServerProgramDatabaseConfigurationTests
     #endregion // Constants
 
     #region Static methods
-
-    /// <summary>
-    /// Runs an action with the given environment variables and captures its console output; the environment
-    /// variables and the console writers are restored afterwards
-    /// </summary>
-    /// <typeparam name="T">Result type of the action</typeparam>
-    /// <param name="variables">Environment variables set while the action runs; a <see langword="null"/> value unsets one</param>
-    /// <param name="action">Action to run</param>
-    /// <param name="output">Captured standard output</param>
-    /// <param name="errorOutput">Captured standard error output</param>
-    /// <returns>Result of the action</returns>
-    private static T RunWithEnvironment<T>(IReadOnlyDictionary<string, string?> variables, Func<T> action, out string output, out string errorOutput)
-    {
-        var originalValues = variables.Keys.ToDictionary(name => name, Environment.GetEnvironmentVariable);
-        var originalOut = Console.Out;
-        var originalError = Console.Error;
-
-        try
-        {
-            using (var outWriter = new StringWriter())
-            {
-                using (var errorWriter = new StringWriter())
-                {
-                    SetEnvironmentVariables(variables);
-
-                    Console.SetOut(outWriter);
-                    Console.SetError(errorWriter);
-
-                    var result = action();
-
-                    output = outWriter.ToString();
-                    errorOutput = errorWriter.ToString();
-
-                    return result;
-                }
-            }
-        }
-        finally
-        {
-            Console.SetOut(originalOut);
-            Console.SetError(originalError);
-
-            SetEnvironmentVariables(originalValues);
-        }
-    }
-
-    /// <summary>
-    /// Sets the given environment variables
-    /// </summary>
-    /// <param name="variables">Environment variables; a <see langword="null"/> value unsets one</param>
-    private static void SetEnvironmentVariables(IReadOnlyDictionary<string, string?> variables)
-    {
-        foreach (var variable in variables)
-        {
-            Environment.SetEnvironmentVariable(variable.Key, variable.Value);
-        }
-    }
 
     /// <summary>
     /// Creates the database environment variables of a test
@@ -137,15 +81,15 @@ public class ServerProgramDatabaseConfigurationTests
     {
         var lastError = $"F1Server.Core.Exceptions.DbException: Connection failed{Environment.NewLine}   at F1Server.Db.Entity.F1ServerDbContext.BuildOptions()";
 
-        RunWithEnvironment(new Dictionary<string, string?>(),
-                           () =>
-                           {
-                               Program.WriteDatabaseStartupFailure(lastError);
+        ProgramEnvironment.RunWithEnvironment(new Dictionary<string, string?>(),
+                                              () =>
+                                              {
+                                                  Program.WriteDatabaseStartupFailure(lastError);
 
-                               return true;
-                           },
-                           out var output,
-                           out var errorOutput);
+                                                  return true;
+                                              },
+                                              out var output,
+                                              out var errorOutput);
 
         Assert.AreEqual($"Database start-up failed, the service stops:{Environment.NewLine}{lastError}{Environment.NewLine}", errorOutput, "The header line and the unchanged error text must be written to standard error!");
         Assert.AreEqual(string.Empty, output, "Nothing may be written to standard output!");
@@ -158,7 +102,7 @@ public class ServerProgramDatabaseConfigurationTests
     [TestCategory("AC7")]
     public void ProgramCheckDatabaseConfigurationHostAndNameReturnsConfigured()
     {
-        var state = RunWithEnvironment(CreateDatabaseVariables("db", "f1telemetry"), Program.CheckDatabaseConfiguration, out var output, out var errorOutput);
+        var state = ProgramEnvironment.RunWithEnvironment(CreateDatabaseVariables("db", "f1telemetry"), Program.CheckDatabaseConfiguration, out var output, out var errorOutput);
 
         var expectedOutput = string.Join(Environment.NewLine,
                                          "Database information found:",
@@ -184,7 +128,7 @@ public class ServerProgramDatabaseConfigurationTests
     [DataRow(" ", " ")]
     public void ProgramCheckDatabaseConfigurationNothingSetReturnsNotConfigured(string? host, string? name)
     {
-        var state = RunWithEnvironment(CreateDatabaseVariables(host, name), Program.CheckDatabaseConfiguration, out var output, out var errorOutput);
+        var state = ProgramEnvironment.RunWithEnvironment(CreateDatabaseVariables(host, name), Program.CheckDatabaseConfiguration, out var output, out var errorOutput);
 
         Assert.AreEqual(DatabaseConfigurationState.NotConfigured, state, "Without host and name no database is configured!");
         Assert.AreEqual($"   Database information not exists!{Environment.NewLine}", output, "The missing database information must be reported!");
@@ -206,7 +150,7 @@ public class ServerProgramDatabaseConfigurationTests
     [DataRow(" ", "f1telemetry", HostVariable)]
     public void ProgramCheckDatabaseConfigurationOnlyOneSetReturnsIncomplete(string? host, string? name, string missingVariable)
     {
-        var state = RunWithEnvironment(CreateDatabaseVariables(host, name), Program.CheckDatabaseConfiguration, out var output, out var errorOutput);
+        var state = ProgramEnvironment.RunWithEnvironment(CreateDatabaseVariables(host, name), Program.CheckDatabaseConfiguration, out var output, out var errorOutput);
 
         Assert.AreEqual(DatabaseConfigurationState.Incomplete, state, "Only one of host and name must be an incomplete configuration!");
         Assert.AreEqual($"Database configuration incomplete, the service stops: {missingVariable} is not set{Environment.NewLine}", errorOutput, "The missing variable must be named on standard error!");
@@ -220,7 +164,7 @@ public class ServerProgramDatabaseConfigurationTests
     [TestCategory("AC7")]
     public void ProgramMainIncompleteDatabaseConfigurationReturnsOne()
     {
-        var exitCode = RunWithEnvironment(CreateDatabaseVariables("db", null), () => Program.Main([]), out _, out var errorOutput);
+        var exitCode = ProgramEnvironment.RunWithEnvironment(CreateDatabaseVariables("db", null), () => Program.Main([]), out _, out var errorOutput);
 
         Assert.AreEqual(1, exitCode, $"An incomplete database configuration must end the program with exit code 1: {errorOutput}");
     }
@@ -240,7 +184,7 @@ public class ServerProgramDatabaseConfigurationTests
                             [WebVariable] = webValue
                         };
 
-        var activateWeb = RunWithEnvironment(variables, () => Program.CheckWebConfiguration(true), out var output, out _);
+        var activateWeb = ProgramEnvironment.RunWithEnvironment(variables, () => Program.CheckWebConfiguration(true), out var output, out _);
 
         Assert.IsTrue(activateWeb, "The web interface must be activated with a database!");
         Assert.AreEqual($"   Activating web interface{Environment.NewLine}", output, "The activation must be reported!");
@@ -258,7 +202,7 @@ public class ServerProgramDatabaseConfigurationTests
                             [WebVariable] = "true"
                         };
 
-        var activateWeb = RunWithEnvironment(variables, () => Program.CheckWebConfiguration(false), out var output, out _);
+        var activateWeb = ProgramEnvironment.RunWithEnvironment(variables, () => Program.CheckWebConfiguration(false), out var output, out _);
 
         Assert.IsFalse(activateWeb, "The web interface must not be activated without a database!");
         Assert.AreEqual($"   No web interface: F1SERVER_WEB needs F1SERVER_DB_HOST and F1SERVER_DB_NAME{Environment.NewLine}", output, "The reason for the missing web interface must be written!");
@@ -283,7 +227,7 @@ public class ServerProgramDatabaseConfigurationTests
                             [WebVariable] = webValue
                         };
 
-        var activateWeb = RunWithEnvironment(variables, () => Program.CheckWebConfiguration(hasDatabase), out var output, out _);
+        var activateWeb = ProgramEnvironment.RunWithEnvironment(variables, () => Program.CheckWebConfiguration(hasDatabase), out var output, out _);
 
         Assert.IsFalse(activateWeb, $"The web interface must not be activated with F1SERVER_WEB '{webValue}'!");
         Assert.AreEqual($"   No web interface{Environment.NewLine}", output, "The missing web interface must be reported!");
