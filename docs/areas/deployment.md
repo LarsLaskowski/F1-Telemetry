@@ -28,9 +28,8 @@ both. Operators who run the images (with Docker Compose, `docker run` or behind 
   plain HTTP. Publishing it is only needed when something other than the web app container calls the service, or
   when the web app container reaches the service through the Docker host.
 - The image runs the service in container mode: it keeps running without a terminal and does not wait for a key press.
-  If the telemetry ports cannot be opened at startup, the service process ends and the container stops. An
-  incomplete database configuration or a failed database start-up ends the process with exit code 1 and stops the
-  container; a restart policy starts it again.
+  Telemetry ports that cannot be opened at startup, an incomplete database configuration and a failed database
+  start-up end the process with exit code 1 and stop the container; a restart policy starts it again.
 - The image declares one volume, `/var/f1-telemetry`, where the raw packet log is written (see
   [Telemetry ingestion](telemetry-ingestion.md)).
 - The image sets defaults for variables owned by other areas: the HTTP API switch `F1SERVER_WEB`
