@@ -100,12 +100,19 @@ public static class Program
             return 1;
         }
 
-        StartProgram(args, runInDocker, telemetryClient);
+        var hasError = StartProgram(args, runInDocker, telemetryClient);
 
         telemetryClient.PacketReceived -= OnPacketReceived;
         telemetryClient.StatisticsOutput -= OnStatisticsOutput;
 
         Console.WriteLine("Exit!");
+
+        if (hasError)
+        {
+            ShutdownObservability(serviceProvider);
+
+            return 1;
+        }
 
         return 0;
     }
@@ -483,7 +490,8 @@ public static class Program
     /// <param name="args">Arguments</param>
     /// <param name="runInDocker">Run in docker?</param>
     /// <param name="telemetryClient">Telemetry client</param>
-    private static void StartProgram(string[] args, bool runInDocker, TelemetryClient telemetryClient)
+    /// <returns>Whether the telemetry reception could not be started</returns>
+    private static bool StartProgram(string[] args, bool runInDocker, TelemetryClient telemetryClient)
     {
         var hasError = false;
 
@@ -520,6 +528,8 @@ public static class Program
 
             Console.ReadKey();
         }
+
+        return hasError;
     }
 
     /// <summary>

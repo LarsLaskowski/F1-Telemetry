@@ -154,7 +154,8 @@ specification `docs/F1 20XX Telemetry.md`):
 ## Limits and errors
 
 - If the UDP or the TCP port cannot be opened, the service prints `Error start receiving` with the reason and receives
-  nothing; in the container the process then exits.
+  nothing. The process then ends with exit code 1, after the configured OpenTelemetry output is flushed: at once in
+  the container, elsewhere after a key press.
 - A rejected header, a packet shorter than the minimum size of its type and an error while evaluating a packet are
   each reported as a processing error: on the console as `Processing error occurred: <reason>`, in the log and in
   the metrics ([Observability](observability.md)). The reason names the received and the expected minimum length for

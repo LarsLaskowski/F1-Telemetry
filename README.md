@@ -110,7 +110,7 @@ The database schema is created and migrated automatically on startup. On a fresh
 | `F1SERVER_TELEMETRY_TOKEN` | InfluxDB API token with write access to the bucket. |
 | `TZ` | Time zone of the container. The service stores and reports every timestamp in UTC, so `TZ` does not change them. |
 
-A database that cannot be started, or only one of `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME`, stops the service with exit code 1 (see [Storage](docs/areas/storage.md)).
+A database that cannot be started, or only one of `F1SERVER_DB_HOST` and `F1SERVER_DB_NAME`, stops the service with exit code 1 (see [Storage](docs/areas/storage.md)). So do telemetry ports that cannot be opened (see [Telemetry ingestion](docs/areas/telemetry-ingestion.md#limits-and-errors)).
 
 ### Web interface configuration
 
