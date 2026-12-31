@@ -63,6 +63,25 @@ COVERAGE_EXCLUDES = ["**/Migrations/*.cs", "F1Server/Program.cs", "F1Server.WebA
                      "F1Server.Observability/ObservabilityConfiguration.cs"]
 COVERAGE_TEST_PATHSPECS = ["F1Server.Tests/*", "F1ServerApp/*.spec.ts"]  # a diff touching these is gated on overall coverage too
 
+# Files that are inputs of the image build: a diff that changes one makes squad-next.py name the *Image build check*.
+IMAGE_BUILD_INPUTS = [
+    "Dockerfile*",
+    ".dockerignore",
+    "*.csproj",
+    "*.props",
+    "*.razor",
+    "packages.lock.json",
+    "*/wwwroot/*",
+    "nuget.config",
+    "F1ServerApp/package*.json",
+    "F1ServerApp/conf/*",
+    "F1ServerApp/docker_entrypoint.sh",
+    "*.globalconfig",
+    ".editorconfig",
+    "global.json",
+    "F1ServerApp/angular.json",
+]
+
 # Size warnings (config-check.py, plan-check.py, decision-check.py): a file or a change past its limit is reported with
 # what it needs.
 PROJECT_MAX_GROWTH = 200  # words .squad/project.md may gain in one change (against the merge base with BASE_REF)
