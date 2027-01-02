@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-
+﻿using F1Server.Core.Observability;
 using F1Server.Data;
 using F1Server.Db.Entity;
 
@@ -191,9 +190,7 @@ public class ServerHealthController : ControllerBase
         {
             if (_appData.IsTracingConfigured)
             {
-                var activitySource = new ActivitySource("F1-Telemetry");
-
-                isTracingEnabled = activitySource.HasListeners();
+                isTracingEnabled = AppActivity.SrvSource.HasListeners();
 
                 if (isTracingEnabled == false)
                 {
