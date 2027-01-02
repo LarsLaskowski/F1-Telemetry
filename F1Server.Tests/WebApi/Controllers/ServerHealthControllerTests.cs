@@ -209,18 +209,20 @@ public class ServerHealthControllerTests
     }
 
     /// <summary>
-    /// Verifies that configured tracing with an attached activity listener reports a healthy server
+    /// Verifies that configured tracing with an attached listener reports a healthy server and creates no activity source
     /// </summary>
     [TestMethod]
+    [TestCategory("AC1")]
     public void ServerHealthControllerGetConfiguredTracingWithListenerReturnsOk()
     {
         var appData = CreateReceivingAppData();
+        var knownSources = new HashSet<ActivitySource>();
 
         appData.IsTracingConfigured = true;
 
         using var listener = new ActivityListener
                              {
-                                 ShouldListenTo = source => source.Name == AppActivity.SrvSource.Name,
+                                 ShouldListenTo = knownSources.Add,
                                  Sample = (ref options) => ActivitySamplingResult.AllData
                              };
 
@@ -229,6 +231,7 @@ public class ServerHealthControllerTests
         var result = CreateController(appData).Get();
 
         Assert.IsInstanceOfType<OkResult>(result, "Configured tracing with an attached listener should report a healthy server!");
+        Assert.IsEmpty(knownSources.Where(source => source.Name == AppActivity.SrvSource.Name && source != AppActivity.SrvSource), "The health check should not create an activity source of its own!");
     }
 
     /// <summary>
